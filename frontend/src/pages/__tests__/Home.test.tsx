@@ -115,6 +115,74 @@ describe('Home page body data', () => {
     expect(within(screen.getByTestId('body-height_cm')).getByRole('link', { name: '身体測定で登録する' })).toHaveAttribute('href', '/body')
   })
 })
+describe('Home page weekly summary', () => {
+  const session = (id: string, date: string, kcal: Array<number | undefined>) => ({
+    id,
+    date,
+    exerciseId: '1',
+    sets: kcal.map((value) => ({ exerciseId: '1', exerciseName: 'スクワット', type: 'reps' as const, reps: 10, estimatedCaloriesKcal: value })),
+  })
+
+  beforeEach(() => {
+    // 2026-12-23 (Wednesday) 08:00 local time
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 23, 8, 0))
+    vi.mocked(getCurrentAccount).mockReset().mockResolvedValue(member)
+    vi.mocked(listBodyMeasurements).mockReset().mockResolvedValue([])
+    vi.mocked(listRecords).mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('shows the number of sessions and the estimated calories from Monday to Sunday of this week', async () => {
+    vi.mocked(listRecords).mockResolvedValue([
+      session('3', '2026-12-23', [120.4, 30]),
+      session('2', '2026-12-21', [1000.2]),
+      session('1', '2026-12-20', [999]),
+    ])
+    renderHome()
+
+    expect(await screen.findByTestId('weekly-sessions')).toHaveTextContent('2回')
+    expect(screen.getByTestId('weekly-kcal')).toHaveTextContent('1,151kcal')
+    expect(screen.getByTestId('weekly-range')).toHaveTextContent('12/21（月）〜12/27（日）')
+    expect(screen.queryByText('推定できないセットは含みません')).not.toBeInTheDocument()
+  })
+
+  test('shows zero when nothing was recorded this week', async () => {
+    vi.mocked(listRecords).mockResolvedValue([session('1', '2026-12-20', [50])])
+    renderHome()
+
+    expect(await screen.findByTestId('weekly-sessions')).toHaveTextContent('0回')
+    expect(screen.getByTestId('weekly-kcal')).toHaveTextContent('0kcal')
+  })
+
+  test('says when the calories leave out sets that could not be estimated', async () => {
+    vi.mocked(listRecords).mockResolvedValue([session('1', '2026-12-22', [40, undefined])])
+    renderHome()
+
+    expect(await screen.findByTestId('weekly-kcal')).toHaveTextContent('40kcal')
+    expect(screen.getByText('推定できないセットは含みません')).toBeInTheDocument()
+  })
+
+  test('shows no estimate when no set of this week has one', async () => {
+    vi.mocked(listRecords).mockResolvedValue([session('1', '2026-12-22', [undefined])])
+    renderHome()
+
+    expect(await screen.findByTestId('weekly-kcal')).toHaveTextContent('推定なし')
+    expect(screen.getByTestId('weekly-sessions')).toHaveTextContent('1回')
+  })
+
+  test('does not show a misleading zero when the records could not be loaded', async () => {
+    vi.mocked(listRecords).mockRejectedValue(new Error('network'))
+    renderHome()
+
+    expect(await screen.findByText(/まだ記録がありません/)).toBeInTheDocument()
+    expect(screen.queryByTestId('weekly-sessions')).not.toBeInTheDocument()
+  })
+})
+
 describe('Home page when not logged in', () => {
   beforeEach(() => {
     vi.mocked(getCurrentAccount).mockReset().mockRejectedValue(new Error('unauthenticated'))
