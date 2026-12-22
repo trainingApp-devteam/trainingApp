@@ -1,10 +1,10 @@
 import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Record from '../Record'
 import { getLatestBodyWeight } from '../../api/bodyMeasurements'
 import { MemoryRouter } from 'react-router-dom'
-import { createRecord } from '../../api/records'
+import { createRecord, getPreviousSets } from '../../api/records'
 import { listRoutines } from '../../api/routines'
 
 vi.mock('../../api/exercises', async (importOriginal) => {
@@ -21,6 +21,7 @@ vi.mock('../../api/records', () => ({
   createRecord: vi.fn(async () => ({ id: 'r1' })),
   withCalorieEstimates: vi.fn(async (sets: unknown[]) => sets),
   previewCalories: vi.fn(async () => null),
+  getPreviousSets: vi.fn(async () => null),
 }))
 vi.mock('../../api/routines', () => ({ listRoutines: vi.fn(async () => []) }))
 vi.mock('../../api/bodyMeasurements', () => ({ getLatestBodyWeight: vi.fn(async () => null) }))
@@ -222,6 +223,47 @@ describe('Record page', () => {
     expect(body.sets[0]).toMatchObject({ exerciseId: 'e1', type: 'reps', reps: 8 })
   })
 
+  test('shows the note field while running, not while creating the menu, and saves the trimmed note', async () => {
+    const user = await renderRecord()
+    expect(screen.queryByLabelText('メモ')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    await user.click(screen.getByRole('button', { name: '実行開始' }))
+    const note = screen.getByLabelText('メモ')
+    expect(note).toHaveAttribute('maxLength', '1000')
+    await user.type(note, '  肩が少し重かった  ')
+    expect(screen.getByText('12/1000')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '完了して記録' }))
+
+    expect(createRecord).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(createRecord).mock.calls[0][0].note).toBe('肩が少し重かった')
+  })
+
+  test('sends no note when the note field is left blank', async () => {
+    const user = await renderRecord()
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    await user.click(screen.getByRole('button', { name: '実行開始' }))
+    await user.type(screen.getByLabelText('メモ'), '   ')
+    await user.click(screen.getByRole('button', { name: '完了して記録' }))
+
+    expect(vi.mocked(createRecord).mock.calls[0][0].note).toBeUndefined()
+  })
+
+  test('keeps the note written while running one exercise at a time and saves it with the record', async () => {
+    const user = await renderRecord('/record?flow=step')
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    await user.click(screen.getByRole('button', { name: 'この種目を実行' }))
+    await user.type(screen.getByLabelText('メモ'), '調子が良い')
+    await user.click(screen.getByRole('button', { name: 'この種目を完了' }))
+
+    // back on the set-up screen with a completed exercise, the note is still there
+    expect(screen.getByLabelText('メモ')).toHaveValue('調子が良い')
+    await user.type(screen.getByLabelText('メモ'), '。脚は次回')
+    await user.click(screen.getByRole('button', { name: '完了して記録' }))
+
+    expect(vi.mocked(createRecord).mock.calls[0][0].note).toBe('調子が良い。脚は次回')
+  })
+
   test('keeps the completed exercises when the next exercise is stopped midway', async () => {
     const user = await renderRecord('/record?flow=step')
 
@@ -285,5 +327,121 @@ describe('Record page', () => {
     } finally {
       window.history.pushState({}, '', '/')
     }
+  })
+
+  describe('rest timer between sets', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    async function startTwoSets() {
+      const user = await renderRecord()
+      await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+      await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+      await user.click(screen.getByRole('button', { name: '実行開始' }))
+      return user
+    }
+
+    test('starts a 60 second rest after moving to the next set, and shows when it is over', async () => {
+      await startTwoSets()
+      // no rest before the first set
+      expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'セット間の休憩' })).toHaveValue('60')
+
+      vi.useFakeTimers()
+      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('1:00')
+
+      act(() => { vi.advanceTimersByTime(30_000) })
+      expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('0:30')
+
+      fireEvent.click(screen.getByRole('button', { name: '+15秒' }))
+      expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('0:45')
+
+      act(() => { vi.advanceTimersByTime(45_000) })
+      expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+      expect(within(screen.getByRole('region', { name: '休憩' })).getByRole('status')).toHaveTextContent('休憩終了')
+    })
+
+    test('can end the rest early, and does not rest after the last set', async () => {
+      await startTwoSets()
+      vi.useFakeTimers()
+      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      fireEvent.click(screen.getByRole('button', { name: '休憩を終える' }))
+      expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
+      vi.useRealTimers()
+
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: '完了して記録' })) })
+      expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
+      expect(createRecord).toHaveBeenCalledTimes(1)
+    })
+
+    test('remembers the chosen rest length, and "なし" turns the rest off', async () => {
+      const user = await startTwoSets()
+      await user.selectOptions(screen.getByRole('combobox', { name: 'セット間の休憩' }), '0')
+      expect(localStorage.getItem('trainingApp.restSeconds')).toBe('0')
+
+      await user.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
+    })
+
+    test('uses the rest length chosen last time', async () => {
+      localStorage.setItem('trainingApp.restSeconds', '90')
+      await startTwoSets()
+      expect(screen.getByRole('combobox', { name: 'セット間の休憩' })).toHaveValue('90')
+      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('1:30')
+    })
+  })
+})
+
+describe('Record page: previous sets of the selected exercise', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(getLatestBodyWeight).mockReset().mockResolvedValue(null)
+    vi.mocked(createRecord).mockClear()
+    vi.mocked(getPreviousSets).mockReset().mockResolvedValue({
+      date: '2026-12-18',
+      sets: [
+        { exerciseId: 'e1', type: 'reps', reps: 8, weight: 60 },
+        { exerciseId: 'e1', type: 'reps', reps: 10, weight: 55 },
+      ],
+    })
+  })
+  afterEach(() => {
+    vi.mocked(getPreviousSets).mockReset().mockResolvedValue(null)
+  })
+
+  test('shows the previous sets without changing the inputs, and fills them only on request', async () => {
+    const user = await renderRecord()
+
+    const previous = await screen.findByRole('region', { name: '前回の記録' })
+    expect(getPreviousSets).toHaveBeenCalledWith('e1')
+    expect(previous).toHaveTextContent('前回（12/18）: 60kg×8回 / 55kg×10回')
+    // the inputs keep their defaults until the button is pressed
+    expect(screen.getByLabelText('回数')).toHaveValue(8)
+    expect(screen.getByLabelText('負荷（kg・任意）')).toHaveValue(null)
+
+    await user.clear(screen.getByLabelText('回数'))
+    await user.type(screen.getByLabelText('回数'), '12')
+    await user.click(within(previous).getByRole('button', { name: '前回の値を入れる' }))
+
+    expect(screen.getByLabelText('回数')).toHaveValue(8)
+    expect(screen.getByLabelText('負荷（kg・任意）')).toHaveValue(60)
+  })
+
+  test('says so when the exercise has no previous record', async () => {
+    vi.mocked(getPreviousSets).mockResolvedValue(null)
+    await renderRecord()
+
+    expect(await screen.findByText('この種目の前回の記録はありません')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '前回の値を入れる' })).not.toBeInTheDocument()
+  })
+
+  test('shows nothing when the previous record cannot be read', async () => {
+    vi.mocked(getPreviousSets).mockRejectedValue(new Error('network'))
+    await renderRecord()
+
+    await vi.waitFor(() => expect(getPreviousSets).toHaveBeenCalled())
+    expect(screen.queryByLabelText('前回の記録')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

@@ -80,7 +80,10 @@ export const handlers = [
     const page = Number(req.url.searchParams.get('page') || 0)
     const size = Number(req.url.searchParams.get('size') || 20)
     const start = page * size
-    return res(ctx.json({ content: sessions.slice(start, start + size).map(sessionResponse), page, size, totalElements: sessions.length, totalPages: Math.ceil(sessions.length / size) }))
+    // 実APIと同じく、exerciseId を指定するとその種目を含む記録だけにする（記録画面の前回値表示で使う）
+    const exerciseId = req.url.searchParams.get('exerciseId')
+    const matched = exerciseId ? sessions.filter((session) => (session.exercises || []).some((exercise: Record<string, any>) => String(exercise.exerciseId) === exerciseId)) : sessions
+    return res(ctx.json({ content: matched.slice(start, start + size).map(sessionResponse), page, size, totalElements: matched.length, totalPages: Math.ceil(matched.length / size) }))
   }),
   rest.post('/api/v1/training-sessions', async (req, res, ctx) => {
     const body = await req.json()

@@ -761,6 +761,40 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.points[0].maxWeightKg").value(100));
     }
 
+    @Test
+    void returnsTheNewestOwnSessionWithTheExerciseForThePreviousValues() throws Exception {
+        // 記録画面の前回値表示は GET /training-sessions?exerciseId=…&page=0&size=1 の先頭を使う
+        MockHttpSession ownerSession = login(owner);
+        MockHttpSession otherSession = login(other);
+        long squat = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'squat'", Long.class);
+        long bench = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'bench_press'", Long.class);
+        createSession(ownerSession, """
+                {"trainingDate":"2026-10-01","exercises":[{"exerciseId":%d,"sets":[{"reps":5,"weightKg":50}]}]}
+                """.formatted(squat));
+        createSession(ownerSession, """
+                {"trainingDate":"2026-10-03","exercises":[{"exerciseId":%d,"sets":[{"reps":10,"weightKg":40}]},{"exerciseId":%d,"sets":[{"reps":8,"weightKg":60},{"reps":6,"weightKg":65}]}]}
+                """.formatted(bench, squat));
+        createSession(ownerSession, """
+                {"trainingDate":"2026-10-05","exercises":[{"exerciseId":%d,"sets":[{"reps":12,"weightKg":30}]}]}
+                """.formatted(bench));
+        createSession(otherSession, """
+                {"trainingDate":"2026-10-09","exercises":[{"exerciseId":%d,"sets":[{"reps":3,"weightKg":120}]}]}
+                """.formatted(squat));
+
+        mockMvc.perform(get("/api/v1/training-sessions")
+                        .param("exerciseId", String.valueOf(squat))
+                        .param("page", "0")
+                        .param("size", "1")
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].trainingDate").value("2026-10-03"))
+                .andExpect(jsonPath("$.content[0].exercises[1].exerciseId").value(squat))
+                .andExpect(jsonPath("$.content[0].exercises[1].sets[0].weightKg").value(60))
+                .andExpect(jsonPath("$.content[0].exercises[1].sets[1].reps").value(6));
+    }
+
     private void createSession(MockHttpSession session, String body) throws Exception {
         mockMvc.perform(post("/api/v1/training-sessions")
                         .session(session)
