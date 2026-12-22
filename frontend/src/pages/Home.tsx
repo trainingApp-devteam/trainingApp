@@ -4,6 +4,7 @@ import { listRecords, RecordItem } from '../api/records'
 import { BodyMeasurement, latestMeasurements, listBodyMeasurements, MeasurementType } from '../api/bodyMeasurements'
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime } from '../utils/date'
+import { formatMonthDayWithWeekday, summarizeWeek } from '../utils/weeklySummary'
 import { ui } from '../styles/ui'
 
 const bodyItems: Array<{ type: MeasurementType; label: string; unit: string }> = [
@@ -54,20 +55,62 @@ function BodyStats({ measurements, heightCm }: { measurements: BodyMeasurement[]
   )
 }
 
+// 今週（月曜日〜日曜日、端末のローカル日付）のトレーニング回数と推定消費カロリーの合計
+function WeeklySummaryCard({ records }: { records: RecordItem[] }): JSX.Element {
+  const summary = summarizeWeek(records)
+  return (
+    <section aria-labelledby="weekly-summary-heading" className="mb-6">
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
+        <h2 id="weekly-summary-heading" className="text-lg font-semibold text-gray-100">今週のトレーニング</h2>
+        <span className="text-sm text-gray-300" data-testid="weekly-range">{formatMonthDayWithWeekday(summary.from)}〜{formatMonthDayWithWeekday(summary.to)}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className={ui.card} data-testid="weekly-sessions">
+          <div className="text-sm font-medium text-gray-300">回数</div>
+          <div className="mt-1 text-4xl font-bold text-white sm:text-5xl">
+            {summary.sessionCount}<span className="ml-1 text-xl font-medium text-gray-300">回</span>
+          </div>
+        </div>
+        <div className={ui.card} data-testid="weekly-kcal">
+          <div className="text-sm font-medium text-gray-300">推定消費カロリー</div>
+          {summary.sessionCount > 0 && summary.estimatedCaloriesKcal === null ? (
+            <div className="mt-1 text-2xl font-semibold text-gray-200">推定なし</div>
+          ) : (
+            <div className="mt-1 text-4xl font-bold text-white sm:text-5xl">
+              {(summary.estimatedCaloriesKcal ?? 0).toLocaleString('ja-JP')}<span className="ml-1 text-xl font-medium text-gray-300">kcal</span>
+            </div>
+          )}
+          {summary.sessionCount > 0 && summary.hasUnestimatedSets && (
+            <div className="mt-2 text-sm text-gray-300">推定できないセットは含みません</div>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export default function Home(): JSX.Element {
   const { status, account } = useAuth()
   const [records, setRecords] = useState<RecordItem[]>([])
+  const [recordsLoaded, setRecordsLoaded] = useState(false)
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([])
   const [measurementsLoaded, setMeasurementsLoaded] = useState(false)
 
   useEffect(() => {
     if (status !== 'authenticated') {
       setRecords([])
+      setRecordsLoaded(false)
       setMeasurements([])
       setMeasurementsLoaded(false)
       return
     }
-    listRecords().then(setRecords).catch(() => setRecords([]))
+    // 記録を取得できなかったときに「0回」と誤って見せないよう、今週の集計は取得できたときだけ表示する
+    listRecords()
+      .then((items) => {
+        setRecords(items)
+        setRecordsLoaded(true)
+      })
+      .catch(() => setRecords([]))
     listBodyMeasurements()
       .then(setMeasurements)
       .catch(() => setMeasurements([]))
@@ -93,6 +136,7 @@ export default function Home(): JSX.Element {
   return (
     <div className="container mx-auto px-4 py-8">
       {measurementsLoaded && <BodyStats measurements={measurements} heightCm={account?.heightCm ?? null} />}
+      {recordsLoaded && <WeeklySummaryCard records={records} />}
 
       <main>
         <section className={ui.card}>

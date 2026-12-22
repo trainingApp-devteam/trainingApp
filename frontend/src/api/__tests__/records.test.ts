@@ -1,4 +1,4 @@
-import { createRecord, getRecord, updateRecord, withCalorieEstimates } from '../records'
+import { createRecord, getPreviousSets, getRecord, updateRecord, withCalorieEstimates } from '../records'
 import { apiRequest } from '../client'
 
 vi.mock('../client', () => ({ apiRequest: vi.fn() }))
@@ -101,5 +101,27 @@ describe('withCalorieEstimates', () => {
 
     expect(apiRequest).not.toHaveBeenCalled()
     expect(sets[0].calorieEstimateId).toBeUndefined()
+  })
+})
+
+describe('getPreviousSets', () => {
+  beforeEach(() => { vi.mocked(apiRequest).mockReset() })
+
+  test('reads the newest session with the exercise and keeps only that exercise\'s sets', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ content: [backendSession] })
+
+    const previous = await getPreviousSets('5')
+
+    expect(apiRequest).toHaveBeenCalledWith('/training-sessions?exerciseId=5&page=0&size=1')
+    expect(previous).toEqual({
+      date: '2026-10-13',
+      sets: [expect.objectContaining({ exerciseId: '5', type: 'reps', reps: 10, weight: 40 })],
+    })
+  })
+
+  test('returns null when the exercise has never been recorded', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ content: [] })
+
+    expect(await getPreviousSets('5')).toBeNull()
   })
 })
