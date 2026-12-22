@@ -1,6 +1,7 @@
 import React from 'react'
 import type { Exercise } from '../../api/exercises'
 import { ui } from '../../styles/ui'
+import PreviousSets from './PreviousSets'
 
 type Props = {
   groups: Array<{ id: string; name: string }>
@@ -66,6 +67,16 @@ export default function PlanForm(props: Props): JSX.Element {
           ))}
         </select>
       </div>
+
+      {/* 選んだ種目の前回のセット。入力欄へ入れるのはボタンを押したときだけ */}
+      <PreviousSets
+        exerciseId={props.exerciseId}
+        onApply={(values) => {
+          if (values.reps !== undefined) props.onRepsChange(values.reps)
+          if (values.timeSeconds !== undefined) props.onTimeSecondsChange(values.timeSeconds)
+          props.onWeightChange(values.weight)
+        }}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         {setType === 'reps' ? (
