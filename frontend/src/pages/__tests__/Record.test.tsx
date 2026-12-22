@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Record from '../Record'
 import { getLatestBodyWeight } from '../../api/bodyMeasurements'
@@ -327,6 +327,69 @@ describe('Record page', () => {
     } finally {
       window.history.pushState({}, '', '/')
     }
+  })
+
+  describe('rest timer between sets', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    async function startTwoSets() {
+      const user = await renderRecord()
+      await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+      await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+      await user.click(screen.getByRole('button', { name: '実行開始' }))
+      return user
+    }
+
+    test('starts a 60 second rest after moving to the next set, and shows when it is over', async () => {
+      await startTwoSets()
+      // no rest before the first set
+      expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'セット間の休憩' })).toHaveValue('60')
+
+      vi.useFakeTimers()
+      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('1:00')
+
+      act(() => { vi.advanceTimersByTime(30_000) })
+      expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('0:30')
+
+      fireEvent.click(screen.getByRole('button', { name: '+15秒' }))
+      expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('0:45')
+
+      act(() => { vi.advanceTimersByTime(45_000) })
+      expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+      expect(within(screen.getByRole('region', { name: '休憩' })).getByRole('status')).toHaveTextContent('休憩終了')
+    })
+
+    test('can end the rest early, and does not rest after the last set', async () => {
+      await startTwoSets()
+      vi.useFakeTimers()
+      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      fireEvent.click(screen.getByRole('button', { name: '休憩を終える' }))
+      expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
+      vi.useRealTimers()
+
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: '完了して記録' })) })
+      expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
+      expect(createRecord).toHaveBeenCalledTimes(1)
+    })
+
+    test('remembers the chosen rest length, and "なし" turns the rest off', async () => {
+      const user = await startTwoSets()
+      await user.selectOptions(screen.getByRole('combobox', { name: 'セット間の休憩' }), '0')
+      expect(localStorage.getItem('trainingApp.restSeconds')).toBe('0')
+
+      await user.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
+    })
+
+    test('uses the rest length chosen last time', async () => {
+      localStorage.setItem('trainingApp.restSeconds', '90')
+      await startTwoSets()
+      expect(screen.getByRole('combobox', { name: 'セット間の休憩' })).toHaveValue('90')
+      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('1:30')
+    })
   })
 })
 
