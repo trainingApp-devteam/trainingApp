@@ -223,6 +223,47 @@ describe('Record page', () => {
     expect(body.sets[0]).toMatchObject({ exerciseId: 'e1', type: 'reps', reps: 8 })
   })
 
+  test('shows the note field while running, not while creating the menu, and saves the trimmed note', async () => {
+    const user = await renderRecord()
+    expect(screen.queryByLabelText('メモ')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    await user.click(screen.getByRole('button', { name: '実行開始' }))
+    const note = screen.getByLabelText('メモ')
+    expect(note).toHaveAttribute('maxLength', '1000')
+    await user.type(note, '  肩が少し重かった  ')
+    expect(screen.getByText('12/1000')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '完了して記録' }))
+
+    expect(createRecord).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(createRecord).mock.calls[0][0].note).toBe('肩が少し重かった')
+  })
+
+  test('sends no note when the note field is left blank', async () => {
+    const user = await renderRecord()
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    await user.click(screen.getByRole('button', { name: '実行開始' }))
+    await user.type(screen.getByLabelText('メモ'), '   ')
+    await user.click(screen.getByRole('button', { name: '完了して記録' }))
+
+    expect(vi.mocked(createRecord).mock.calls[0][0].note).toBeUndefined()
+  })
+
+  test('keeps the note written while running one exercise at a time and saves it with the record', async () => {
+    const user = await renderRecord('/record?flow=step')
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    await user.click(screen.getByRole('button', { name: 'この種目を実行' }))
+    await user.type(screen.getByLabelText('メモ'), '調子が良い')
+    await user.click(screen.getByRole('button', { name: 'この種目を完了' }))
+
+    // back on the set-up screen with a completed exercise, the note is still there
+    expect(screen.getByLabelText('メモ')).toHaveValue('調子が良い')
+    await user.type(screen.getByLabelText('メモ'), '。脚は次回')
+    await user.click(screen.getByRole('button', { name: '完了して記録' }))
+
+    expect(vi.mocked(createRecord).mock.calls[0][0].note).toBe('調子が良い。脚は次回')
+  })
+
   test('keeps the completed exercises when the next exercise is stopped midway', async () => {
     const user = await renderRecord('/record?flow=step')
 
