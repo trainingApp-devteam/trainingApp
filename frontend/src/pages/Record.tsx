@@ -14,6 +14,7 @@ import PlanSetsModal from '../components/record/PlanSetsModal'
 import SessionView from '../components/record/SessionView'
 import { REST_EXTEND_SECONDS } from '../components/record/RestTimer'
 import { useRestTimer } from '../components/record/useRestTimer'
+import NoteField from '../components/record/NoteField'
 import {
   Flow, fillSetNames, groupSets, loadPlaylistUrl, loadRestSeconds, playBeep, plannedKcalText, savePlaylistUrl,
   saveRestSeconds, splitFirstExercise,
@@ -41,6 +42,8 @@ export default function Record(): JSX.Element {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [date, setDate] = useState(() => localDateString())
   const [exerciseId, setExerciseId] = useState('')
+  // 記録全体のメモ（任意）。保存時に前後の空白を除き、空なら送らない
+  const [note, setNote] = useState('')
 
   // 作成中のセットと、追加するセットの入力値
   const [planSets, setPlanSets] = useState<SetItem[]>([])
@@ -255,7 +258,7 @@ export default function Record(): JSX.Element {
     setLoading(true)
     try {
       const calculatedSets = await withCalorieEstimates(sets, bodyWeightKg)
-      await createRecord({ date, exerciseId: sets[0].exerciseId || exerciseId, sets: calculatedSets })
+      await createRecord({ date, note: note.trim() || undefined, exerciseId: sets[0].exerciseId || exerciseId, sets: calculatedSets })
       navigate('/history')
     } catch (err: any) {
       setError(err.message || '保存に失敗しました')
@@ -422,6 +425,9 @@ export default function Record(): JSX.Element {
           error={error}
         />
       )}
+
+      {/* メモは保存の直前に書けるよう、実行中と、1種目ずつ実行で完了した種目があるときに表示する */}
+      {(inSession || hasCompleted) && <NoteField value={note} onChange={setNote} />}
 
       {/* 音楽は実行中だけ表示する。1種目ずつ実行で次の種目を設定する間は隠して一時停止し、次の実行で再開する */}
       {musicPlaylistId && (
