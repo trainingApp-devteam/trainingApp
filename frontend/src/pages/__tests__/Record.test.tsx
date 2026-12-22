@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import Record from '../Record'
 import { getLatestBodyWeight } from '../../api/bodyMeasurements'
 import { MemoryRouter } from 'react-router-dom'
-import { createRecord } from '../../api/records'
+import { createRecord, getPreviousSets } from '../../api/records'
 import { listRoutines } from '../../api/routines'
 
 vi.mock('../../api/exercises', async (importOriginal) => {
@@ -21,6 +21,7 @@ vi.mock('../../api/records', () => ({
   createRecord: vi.fn(async () => ({ id: 'r1' })),
   withCalorieEstimates: vi.fn(async (sets: unknown[]) => sets),
   previewCalories: vi.fn(async () => null),
+  getPreviousSets: vi.fn(async () => null),
 }))
 vi.mock('../../api/routines', () => ({ listRoutines: vi.fn(async () => []) }))
 vi.mock('../../api/bodyMeasurements', () => ({ getLatestBodyWeight: vi.fn(async () => null) }))
@@ -285,5 +286,58 @@ describe('Record page', () => {
     } finally {
       window.history.pushState({}, '', '/')
     }
+  })
+})
+
+describe('Record page: previous sets of the selected exercise', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(getLatestBodyWeight).mockReset().mockResolvedValue(null)
+    vi.mocked(createRecord).mockClear()
+    vi.mocked(getPreviousSets).mockReset().mockResolvedValue({
+      date: '2026-12-18',
+      sets: [
+        { exerciseId: 'e1', type: 'reps', reps: 8, weight: 60 },
+        { exerciseId: 'e1', type: 'reps', reps: 10, weight: 55 },
+      ],
+    })
+  })
+  afterEach(() => {
+    vi.mocked(getPreviousSets).mockReset().mockResolvedValue(null)
+  })
+
+  test('shows the previous sets without changing the inputs, and fills them only on request', async () => {
+    const user = await renderRecord()
+
+    const previous = await screen.findByRole('region', { name: '前回の記録' })
+    expect(getPreviousSets).toHaveBeenCalledWith('e1')
+    expect(previous).toHaveTextContent('前回（12/18）: 60kg×8回 / 55kg×10回')
+    // the inputs keep their defaults until the button is pressed
+    expect(screen.getByLabelText('回数')).toHaveValue(8)
+    expect(screen.getByLabelText('負荷（kg・任意）')).toHaveValue(null)
+
+    await user.clear(screen.getByLabelText('回数'))
+    await user.type(screen.getByLabelText('回数'), '12')
+    await user.click(within(previous).getByRole('button', { name: '前回の値を入れる' }))
+
+    expect(screen.getByLabelText('回数')).toHaveValue(8)
+    expect(screen.getByLabelText('負荷（kg・任意）')).toHaveValue(60)
+  })
+
+  test('says so when the exercise has no previous record', async () => {
+    vi.mocked(getPreviousSets).mockResolvedValue(null)
+    await renderRecord()
+
+    expect(await screen.findByText('この種目の前回の記録はありません')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '前回の値を入れる' })).not.toBeInTheDocument()
+  })
+
+  test('shows nothing when the previous record cannot be read', async () => {
+    vi.mocked(getPreviousSets).mockRejectedValue(new Error('network'))
+    await renderRecord()
+
+    await vi.waitFor(() => expect(getPreviousSets).toHaveBeenCalled())
+    expect(screen.queryByLabelText('前回の記録')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

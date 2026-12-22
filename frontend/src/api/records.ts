@@ -117,6 +117,21 @@ export async function listRecords(): Promise<RecordItem[]> {
   return page.content.map(mapSession)
 }
 
+export type PreviousSets = {
+  date: string
+  sets: SetItem[]
+}
+
+// 指定した種目を最後に行った記録（実施日の新しい順の先頭）から、その種目のセットだけを返す。記録がなければnull
+export async function getPreviousSets(exerciseId: string): Promise<PreviousSets | null> {
+  const page = await apiRequest<SessionPage>(`/training-sessions?exerciseId=${encodeURIComponent(exerciseId)}&page=0&size=1`)
+  const session = page.content[0]
+  if (!session) return null
+  const record = mapSession(session)
+  const sets = record.sets.filter((set) => set.exerciseId === exerciseId)
+  return sets.length ? { date: record.date, sets } : null
+}
+
 export async function getRecord(id: string): Promise<RecordItem> {
   return mapSession(await apiRequest<BackendSession>(`/training-sessions/${encodeURIComponent(id)}`))
 }
