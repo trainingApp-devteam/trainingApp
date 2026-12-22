@@ -16,5 +16,5 @@ WHERE exercise_id IN (SELECT id FROM exercises WHERE owner_user_id IS NOT NULL);
 DELETE FROM exercises WHERE owner_user_id IS NOT NULL;
 
 ALTER TABLE exercises DROP CONSTRAINT fk_exercises_owner;
-ALTER TABLE exercises DROP INDEX idx_exercises_owner_name;
+DROP INDEX idx_exercises_owner_name;
 ALTER TABLE exercises DROP COLUMN owner_user_id;

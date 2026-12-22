@@ -1,13 +1,13 @@
 # バックアップ・復元手順
 
-対象: 本番/検証サーバーのMySQL（`docker-compose.prod.yml`の`db`）。スクリプトは [infra/backup/](../../infra/backup/)。実サーバーでの実行確認は未実施のため、初回運用前に下記「復元テスト」を必ず行う。
+対象: 本番/検証サーバーのPostgreSQL（`docker-compose.prod.yml`の`db`）。スクリプトは [infra/backup/](../../infra/backup/)。実サーバーでの実行確認は未実施のため、初回運用前に下記「復元テスト」を必ず行う。
 
 ## 1. 方針
 
 | 項目 | 内容 |
 | --- | --- |
 | 頻度 / 保持 | 日次 / 直近30日（利用実績を見て公開前に再確認） |
-| 方式 | `mysqldump --single-transaction`（論理バックアップ）→ gzip → age暗号化 |
+| 方式 | `pg_dump --clean --if-exists --no-owner`（論理バックアップ）→ gzip → age暗号化 |
 | 保存先 | サーバー内`/var/backups/trainingapp`（短期）と別環境のオブジェクトストレージ（例: Cloudflare R2）。本番DBと異なる保存先に置く |
 | 暗号化鍵 | age公開鍵でサーバー側が暗号化。秘密鍵はオフライン保管（[Secrets管理](secrets.md)） |
 | 目標 | RPO: 24時間以内、RTO: 2時間以内（目標値。復元テスト結果で見直す） |

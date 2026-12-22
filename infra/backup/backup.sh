@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MySQLの論理バックアップを取得し、age で暗号化して別保存先(例: Cloudflare R2)へ転送する。
+# PostgreSQLの論理バックアップを取得し、age で暗号化して別保存先(例: Cloudflare R2)へ転送する。
 # 前提: docker compose(本番) が稼働中、age と rclone が導入済み、.env.prod を読み込める。
 # 使い方: infra/backup/backup.sh   (cron/systemd timerで日次実行)
 set -euo pipefail
@@ -20,7 +20,7 @@ file="${BACKUP_DIR}/trainingapp-${stamp}.sql.gz.age"
 
 # パスワードをコマンドラインに出さないためコンテナ内の環境変数を使う
 docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" exec -T db \
-  sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump --single-transaction --routines --no-tablespaces -uroot "$MYSQL_DATABASE"' \
+  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U "$POSTGRES_USER" --clean --if-exists --no-owner "$POSTGRES_DB"' \
   | gzip -9 \
   | age -r "${AGE_RECIPIENT}" -o "${file}"
 

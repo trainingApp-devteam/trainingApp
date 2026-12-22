@@ -11,7 +11,7 @@
 
 ## 2. データ設計方針
 
-- DBはローカル開発・結合テストでMySQLを使用する。
+- DBはローカル開発・結合テストでPostgreSQLを使用する。
 - 全時刻はUTC、利用者が指定するトレーニング日・測定日時は意味を分けて扱う。
 - 主キー形式は実装時に統一する。本書では説明上`BIGINT`を想定する。
 - 外部キーと一意制約をDBで定義し、入力検証はAPIでも実施する。
@@ -41,7 +41,7 @@ erDiagram
 
 ## 4. テーブル定義
 
-以下の型・長さは初期案。MySQLの採用バージョンを決めた後、Flyway DDLと合わせて確定する。
+以下の型・長さは初期案。PostgreSQLの採用バージョンを決めた後、Flyway DDLと合わせて確定する。
 
 ### 4.1 `users`
 
@@ -95,7 +95,7 @@ Adminは初期化時に1名作成する。初期一般利用者は2名を想定�
 | `id` | BIGINT NOT NULL | PK | 係数版ID |
 | `exercise_code` | VARCHAR(64) NOT NULL | FK exercises.exercise_code | 対象標準種目 |
 | `basis` | VARCHAR(10) NOT NULL | CHECK | `REP`または`MINUTE` |
-| `rpe_min`, `rpe_max` | TINYINT NOT NULL | 1〜10、範囲重複なし | 適用するRPE帯 |
+| `rpe_min`, `rpe_max` | SMALLINT NOT NULL | 1〜10、範囲重複なし | 適用するRPE帯 |
 | `met_value` | DECIMAL(4,2) NOT NULL | CHECK > 0 | MET係数 |
 | `seconds_per_rep` | DECIMAL(5,2) NULL | REPで正数、MINUTEでNULL | 1回の推定動作時間。初期値3秒 |
 | `source` | VARCHAR(500) NOT NULL |  | Compendium出典とRPE対応の推定条件 |
@@ -115,7 +115,7 @@ V10で、筋トレ種目の各REP帯と同じMETの`MINUTE`行を追加した（
 | `exercise_code` | VARCHAR(64) NOT NULL | FK exercises.exercise_code | 計算した標準種目 |
 | `rate_id` | BIGINT NOT NULL | FK exercise_calorie_rates | 適用係数版 |
 | `basis` | VARCHAR(10) NOT NULL | `REP`/`MINUTE` | 記録形式 |
-| `rpe` | TINYINT NOT NULL | 1〜10 | 計算に使用した負荷指標 |
+| `rpe` | SMALLINT NOT NULL | 1〜10 | 計算に使用した負荷指標 |
 | `body_weight_kg` | DECIMAL(6,2) NOT NULL | 20〜300 | 計算に使用した体重 |
 | `external_load_kg` | DECIMAL(7,2) NULL | >= 0 | 入力された外部負荷。MET選択はRPEで行う |
 | `reps` | INT NULL | REP時のみ | 回数 |
@@ -225,5 +225,5 @@ seedは身長(cm)・体重(kg)・体脂肪率(%)（V3）。V9で身長`height_cm
 - 全DDL変更はFlywayの番号付きマイグレーションで管理し、既存マイグレーションを書き換えない。
 - V9（身長のアカウント移行）、V10（全標準種目の係数・筋トレの時間係数）、V11（独自種目の廃止）を追加した。V9は身長測定を、V11は独自種目とそれを参照する記録のセット・メニューの種目（独自種目だけの記録は記録ごと）を削除するため、適用前にバックアップを取る。
 - 標準種目と初期測定項目のseedは、複数回適用しても重複しない方法にする。
-- ローカル・CIのテストDBは、本番DBと同じMySQLメジャーバージョンを使う。
+- Backendの結合テストは、組み込みの実PostgreSQL（Docker不要）で実行する。本番（Neon）とメジャーバージョンが異なる場合があるため、バージョン固有の機能は使わない。開発プロファイル（H2のPostgreSQL互換モード）は動作確認用で、DB固有の挙動の検証には使わない。
 - マイグレーションの適用順、ロールバック可否、バックアップ要否をPRで説明する。

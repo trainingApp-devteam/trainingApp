@@ -1,6 +1,6 @@
 # 運用Runbook（ログ確認・障害対応）
 
-対象: [デプロイ手順](deployment.md)の構成（Caddy + backend + MySQL）。運用担当者向け。DBを直接手修正せず、**バックアップ取得 → 原因調査 → 復旧**の順に進める。
+対象: [デプロイ手順](deployment.md)の構成（Caddy + backend + PostgreSQL）。運用担当者向け。DBを直接手修正せず、**バックアップ取得 → 原因調査 → 復旧**の順に進める。
 
 ## 1. 基本コマンド
 

@@ -14,7 +14,7 @@ spring:
   application:
     name: trainingapp-backend
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/trainingapp?serverTimezone=UTC}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/trainingapp}
     username: ${DB_USERNAME:trainingapp}
     password: ${DB_PASSWORD:}
     hikari:

@@ -11,11 +11,11 @@ AGE_IDENTITY="${AGE_IDENTITY:?AGE_IDENTITY(age秘密鍵ファイル)を設定し
 
 set -a; . "./${ENV_FILE}"; set +a
 
-read -r -p "DB '${MYSQL_DATABASE}' を ${backup} の内容で上書きします。続行しますか? [yes/NO] " answer
+read -r -p "DB '${POSTGRES_DB}' を ${backup} の内容で上書きします。続行しますか? [yes/NO] " answer
 [ "${answer}" = "yes" ] || { echo "中止しました"; exit 1; }
 
 age -d -i "${AGE_IDENTITY}" "${backup}" | gunzip \
   | docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" exec -T db \
-      sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE"'
+      sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"'
 
 echo "restore finished. backendを再起動し、/actuator/health と主要画面を確認してください。"
