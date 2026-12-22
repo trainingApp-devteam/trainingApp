@@ -12,8 +12,11 @@ import MusicPlayer, { parsePlaylistId } from '../components/MusicPlayer'
 import PlanForm from '../components/record/PlanForm'
 import PlanSetsModal from '../components/record/PlanSetsModal'
 import SessionView from '../components/record/SessionView'
+import { REST_EXTEND_SECONDS } from '../components/record/RestTimer'
+import { useRestTimer } from '../components/record/useRestTimer'
 import {
-  Flow, fillSetNames, groupSets, loadPlaylistUrl, playBeep, plannedKcalText, savePlaylistUrl, splitFirstExercise,
+  Flow, fillSetNames, groupSets, loadPlaylistUrl, loadRestSeconds, playBeep, plannedKcalText, savePlaylistUrl,
+  saveRestSeconds, splitFirstExercise,
 } from '../components/record/recordUtils'
 
 // 記録画面。状態と処理をここに持ち、表示は components/record/ の部品に分ける
@@ -54,6 +57,9 @@ export default function Record(): JSX.Element {
   const [remaining, setRemaining] = useState<number | null>(null)
   const [isTimerRunning, setIsTimerRunning] = useState(false)
   const timerRef = useRef<number | null>(null)
+  // セット間の休憩。「次のメニューへ」で次のセットへ進むと始まり、0で合図音を鳴らす
+  const [restSeconds, setRestSeconds] = useState<number>(loadRestSeconds)
+  const rest = useRestTimer(() => { playBeep(); setDuckSignal((n) => n + 1) })
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -241,6 +247,7 @@ export default function Record(): JSX.Element {
     setInSession(true)
     setCurrentIndex(0)
     prepareTimer(planSets[0])
+    rest.clear()
   }
 
   async function finishAndSave(sets: SetItem[]) {
@@ -259,13 +266,14 @@ export default function Record(): JSX.Element {
   function completeCurrentExercise() {
     const finished = planSets
     const name = finished[0]?.exerciseName || '種目'
-    const [next, rest] = splitFirstExercise(pendingMenuSets)
+    const [next, laterSets] = splitFirstExercise(pendingMenuSets)
     setCompletedSets((done) => [...done, ...finished])
     setPlanSets(next)
-    setPendingMenuSets(rest)
+    setPendingMenuSets(laterSets)
     setInSession(false)
     setCurrentIndex(0)
     setIsTimerRunning(false)
+    rest.clear()
     if (next.length > 0) {
       if (next[0].exerciseId) setExerciseId(next[0].exerciseId)
       setNotice(`「${name}」が完了しました。次は「${next[0].exerciseName || '種目'}」です。「この種目を実行」で始めるか、「完了して記録」で保存してください`)
@@ -283,8 +291,10 @@ export default function Record(): JSX.Element {
     if (currentIndex + 1 < planSets.length) {
       setCurrentIndex(currentIndex + 1)
       prepareTimer(planSets[currentIndex + 1])
+      rest.start(restSeconds)
     } else {
       setIsTimerRunning(false)
+      rest.clear()
       if (flow === 'step') completeCurrentExercise()
       else finishAndSave(planSets)
     }
@@ -393,9 +403,22 @@ export default function Record(): JSX.Element {
           onRpeChange={(value) => setPlanSets((prev) => prev.map((s, i) => i === currentIndex ? { ...s, rpe: value } : s))}
           remaining={remaining}
           isTimerRunning={isTimerRunning}
-          onToggleTimer={() => setIsTimerRunning((s) => { if (s) stopTimer(); return !s })}
+          onToggleTimer={() => {
+            // 休憩中に時間セットを始めたら、休憩は終える
+            if (!isTimerRunning) rest.clear()
+            setIsTimerRunning((s) => { if (s) stopTimer(); return !s })
+          }}
           onNext={handleNext}
-          onStop={() => { setInSession(false); setCurrentIndex(0); setIsTimerRunning(false) }}
+          onStop={() => { setInSession(false); setCurrentIndex(0); setIsTimerRunning(false); rest.clear() }}
+          restRemaining={rest.remaining}
+          restSeconds={restSeconds}
+          onRestSecondsChange={(seconds) => {
+            setRestSeconds(seconds)
+            saveRestSeconds(seconds)
+            if (seconds === 0) rest.clear()
+          }}
+          onExtendRest={() => rest.extend(REST_EXTEND_SECONDS)}
+          onSkipRest={rest.clear}
           error={error}
         />
       )}

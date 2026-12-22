@@ -100,3 +100,37 @@ export function playBeep() {
     // ignore audio errors
   }
 }
+
+// セット間の休憩時間（秒）の選択肢。0は休憩タイマーを使わない
+export const REST_SECONDS_OPTIONS = [0, 30, 45, 60, 90, 120, 180] as const
+export const DEFAULT_REST_SECONDS = 60
+const REST_STORAGE_KEY = 'trainingApp.restSeconds'
+
+// 前回選んだ休憩時間。保存がない・選択肢にない値なら既定の60秒
+export function loadRestSeconds(): number {
+  try {
+    const raw = localStorage.getItem(REST_STORAGE_KEY)
+    const saved = Number(raw)
+    if (raw !== null && raw !== '' && (REST_SECONDS_OPTIONS as readonly number[]).includes(saved)) return saved
+  } catch { /* 読めなければ既定値 */ }
+  return DEFAULT_REST_SECONDS
+}
+
+export function saveRestSeconds(seconds: number) {
+  try { localStorage.setItem(REST_STORAGE_KEY, String(seconds)) } catch { /* 保存できなくても実行は続ける */ }
+}
+
+// 休憩時間の表示（「1:05」「0:30」）
+export function formatRestTime(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// 選択肢の表示（「なし」「30秒」「1分30秒」）
+export function restOptionLabel(seconds: number): string {
+  if (seconds === 0) return 'なし'
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  if (m === 0) return `${s}秒`
+  return s === 0 ? `${m}分` : `${m}分${s}秒`
+}

@@ -3,6 +3,7 @@ import type { Exercise } from '../../api/exercises'
 import type { SetItem } from '../../api/records'
 import { ui } from '../../styles/ui'
 import { setAmount, setKcalText, setName } from './recordUtils'
+import RestTimer from './RestTimer'
 
 type Props = {
   sets: SetItem[]
@@ -19,10 +20,16 @@ type Props = {
   onToggleTimer: () => void
   onNext: () => void
   onStop: () => void
+  // セット間の休憩（null=休憩なし、1以上=休憩中、0=休憩終了）と、休憩時間の設定
+  restRemaining: number | null
+  restSeconds: number
+  onRestSecondsChange: (seconds: number) => void
+  onExtendRest: () => void
+  onSkipRest: () => void
   error: string | null
 }
 
-// メニュー実行中の表示（現在のセット、タイマー、全メニュー一覧）
+// メニュー実行中の表示（現在のセット、休憩タイマー、時間セットのタイマー、全メニュー一覧）
 export default function SessionView(props: Props): JSX.Element {
   const { sets, currentIndex, exercises } = props
   const current = sets[currentIndex]
@@ -67,6 +74,14 @@ export default function SessionView(props: Props): JSX.Element {
       </label>
 
       {props.error && <div role="alert" className={`mb-3 ${ui.error}`}>{props.error}</div>}
+
+      <RestTimer
+        remaining={props.restRemaining}
+        restSeconds={props.restSeconds}
+        onRestSecondsChange={props.onRestSecondsChange}
+        onExtend={props.onExtendRest}
+        onSkip={props.onSkipRest}
+      />
 
       {current.type === 'time' && (
         <div className="text-center mb-4">
