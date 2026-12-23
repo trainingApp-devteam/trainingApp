@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExerciseProgress, getExerciseProgress, listRecordedExercises, RecordedExercise } from '../api/statistics'
+import CategoryStats from '../components/CategoryStats'
 import LineChart, { ChartPoint } from '../components/LineChart'
 import PeriodSelect, { Period, periodStart } from '../components/PeriodSelect'
 import { localDateString } from '../utils/date'
@@ -102,6 +103,10 @@ export default function Progress(): JSX.Element {
           </section>
         </div>
       )}
+
+      <div className="mt-4 max-w-3xl">
+        <CategoryStats />
+      </div>
     </div>
   )
 }

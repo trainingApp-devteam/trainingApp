@@ -3,11 +3,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Progress from '../Progress'
-import { getExerciseProgress, listRecordedExercises } from '../../api/statistics'
+import { getCategoryStats, getExerciseProgress, listRecordedExercises } from '../../api/statistics'
 
 vi.mock('../../api/statistics', () => ({
   listRecordedExercises: vi.fn(),
   getExerciseProgress: vi.fn(),
+  getCategoryStats: vi.fn(),
 }))
 
 const point = (date: string, extra: Record<string, unknown>) => ({
@@ -30,6 +31,7 @@ describe('Progress page', () => {
           point('2026-10-08', { maxWeightKg: 50, volumeKg: 800, totalReps: 16, estimatedCaloriesKcal: 3.2 }),
         ] }
       : { exerciseId: 1, exerciseName: 'トレッドミル', points: [point('2026-10-01', { totalDurationSeconds: 1200 })] })
+    vi.mocked(getCategoryStats).mockReset().mockResolvedValue([])
   })
 
   test('shows max weight and volume for the most recently recorded exercise over 3 months', async () => {
