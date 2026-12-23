@@ -13,6 +13,9 @@ export const navItems = [
   { to: '/account', label: 'アカウント' },
 ]
 
+// 管理画面への入口。ADMIN のときだけメニューに出す（画面側の出し分け。権限はサーバーでも検査する）
+export const adminNavItem = { to: '/admin', label: '管理' }
+
 export default function Header(): JSX.Element {
   const [open, setOpen] = useState(false)
   const { status, account, clear } = useAuth()
@@ -107,7 +110,7 @@ export default function Header(): JSX.Element {
             {open && (
               <nav id="global-menu" aria-label="メインメニュー" className="absolute right-0 z-20 mt-2 w-48 rounded-lg bg-gray-800 p-2 shadow-xl ring-1 ring-white/10">
                 <ul>
-                  {navItems.map((item) => (
+                  {(account?.role === 'ADMIN' ? [...navItems, adminNavItem] : navItems).map((item) => (
                     <li key={item.to}>
                       <NavLink
                         to={item.to}
