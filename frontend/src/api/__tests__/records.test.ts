@@ -8,7 +8,7 @@ const backendSession = {
   trainingDate: '2026-10-13',
   note: 'メモ',
   exercises: [
-    { exerciseId: 5, exerciseName: 'チェストプレス', category: '胸', sets: [{ reps: 10, durationSeconds: null, weightKg: 40, calorieEstimateId: 3, estimatedCaloriesKcal: 3.15 }] },
+    { exerciseId: 5, exerciseName: 'チェストプレス', category: '胸', sets: [{ reps: 10, durationSeconds: null, weightKg: 40, rpe: 7, calorieEstimateId: 3, estimatedCaloriesKcal: 3.15, estimateRpe: 8 }] },
     { exerciseId: 1, exerciseName: 'トレッドミル', category: '有酸素', sets: [{ reps: null, durationSeconds: 600, weightKg: null }] },
   ],
 }
@@ -24,7 +24,7 @@ describe('records API mapping', () => {
     expect(apiRequest).toHaveBeenCalledWith('/training-sessions/9')
     expect(record).toMatchObject({ id: '9', date: '2026-10-13', note: 'メモ', exerciseId: '5' })
     expect(record.sets).toEqual([
-      { exerciseId: '5', exerciseName: 'チェストプレス', exerciseGroup: '胸', type: 'reps', reps: 10, timeSeconds: undefined, weight: 40, calorieEstimateId: 3, estimatedCaloriesKcal: 3.15 },
+      { exerciseId: '5', exerciseName: 'チェストプレス', exerciseGroup: '胸', type: 'reps', reps: 10, timeSeconds: undefined, weight: 40, rpe: 7, estimateRpe: 8, calorieEstimateId: 3, estimatedCaloriesKcal: 3.15 },
       { exerciseId: '1', exerciseName: 'トレッドミル', exerciseGroup: '有酸素', type: 'time', reps: undefined, timeSeconds: 600, weight: undefined, calorieEstimateId: undefined, estimatedCaloriesKcal: undefined },
     ])
   })
@@ -36,7 +36,7 @@ describe('records API mapping', () => {
       date: '2026-10-13',
       exerciseId: '5',
       sets: [
-        { exerciseId: '5', type: 'reps', reps: 10, weight: 40, calorieEstimateId: 3 },
+        { exerciseId: '5', type: 'reps', reps: 10, weight: 40, rpe: 9, calorieEstimateId: 3 },
         { exerciseId: '1', type: 'time', timeSeconds: 600 },
         { exerciseId: '5', type: 'reps', reps: 8 },
       ],
@@ -49,7 +49,7 @@ describe('records API mapping', () => {
     expect(body.exercises).toHaveLength(2)
     expect(body.exercises[0]).toMatchObject({ exerciseId: 5, displayOrder: 1 })
     expect(body.exercises[0].sets).toEqual([
-      { reps: 10, weightKg: 40, calorieEstimateId: 3 },
+      { reps: 10, weightKg: 40, rpe: 9, calorieEstimateId: 3 },
       { reps: 8 },
     ])
     expect(body.exercises[1]).toMatchObject({ exerciseId: 1, displayOrder: 2, sets: [{ durationSeconds: 600 }] })
@@ -86,6 +86,14 @@ describe('withCalorieEstimates', () => {
     expect(sets[0]).toMatchObject({ calorieEstimateId: 11, estimatedCaloriesKcal: 2.45 })
     expect(sets[1]).toMatchObject({ calorieEstimateId: 3, estimatedCaloriesKcal: 3.15 })
     expect(sets[2].calorieEstimateId).toBeUndefined()
+  })
+
+  test('re-estimates with the RPE of the original estimate when it is known', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ estimateId: 12, estimatedCaloriesKcal: 1.5, note: '推定値' })
+
+    await withCalorieEstimates([{ exerciseId: '5', type: 'reps', reps: 12, rpe: 9, estimateRpe: 6, calorieEnabled: true }], 70)
+
+    expect(JSON.parse(vi.mocked(apiRequest).mock.calls[0][1]!.body as string)).toMatchObject({ rpe: 6 })
   })
 
   test('keeps a set uncalculated instead of failing the save when the estimate is rejected', async () => {

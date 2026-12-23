@@ -548,7 +548,7 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void returnsTheRpeOfTheEstimateWithEachSet() throws Exception {
+    void returnsTheRpeOfTheEstimateAsEstimateRpeAndTheEnteredRpeAsRpe() throws Exception {
         MockHttpSession session = login(owner);
         long bench = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'bench_press'", Long.class);
         long estimateId = objectMapper.readTree(estimate(session, bench, "REP", 7, "80", "\"reps\":10")
@@ -559,10 +559,53 @@ class ApiIntegrationTest {
                         .with(csrf())
                         .contentType("application/json")
                         .content("{\"trainingDate\":\"2026-10-17\",\"exercises\":[{\"exerciseId\":" + bench
-                                + ",\"sets\":[{\"reps\":10,\"calorieEstimateId\":" + estimateId + "},{\"reps\":8}]}]}"))
+                                + ",\"sets\":[{\"reps\":10,\"calorieEstimateId\":" + estimateId + "},{\"reps\":8,\"rpe\":9}]}]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.exercises[0].sets[0].estimateRpe").value(7))
+                .andExpect(jsonPath("$.exercises[0].sets[0].rpe").isEmpty())
+                .andExpect(jsonPath("$.exercises[0].sets[1].rpe").value(9))
+                .andExpect(jsonPath("$.exercises[0].sets[1].estimateRpe").isEmpty());
+    }
+
+    @Test
+    void savesTheEnteredRpeOfEachSetUpdatesItAndRejectsOutOfRange() throws Exception {
+        MockHttpSession session = login(owner);
+        long squat = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'squat'", Long.class);
+
+        MvcResult created = mockMvc.perform(post("/api/v1/training-sessions")
+                        .session(session)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"trainingDate\":\"2026-12-23\",\"exercises\":[{\"exerciseId\":" + squat
+                                + ",\"sets\":[{\"reps\":8,\"weightKg\":60,\"rpe\":7},{\"reps\":8}]}]}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.exercises[0].sets[0].rpe").value(7))
-                .andExpect(jsonPath("$.exercises[0].sets[1].rpe").isEmpty());
+                .andExpect(jsonPath("$.exercises[0].sets[1].rpe").isEmpty())
+                .andReturn();
+        long recordId = objectMapper.readTree(created.getResponse().getContentAsString()).path("id").asLong();
+
+        mockMvc.perform(put("/api/v1/training-sessions/{id}", recordId)
+                        .session(session)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"trainingDate\":\"2026-12-23\",\"exercises\":[{\"exerciseId\":" + squat
+                                + ",\"sets\":[{\"reps\":8,\"rpe\":10}]}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercises[0].sets[0].rpe").value(10));
+        mockMvc.perform(get("/api/v1/training-sessions/{id}", recordId).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercises[0].sets[0].rpe").value(10));
+
+        for (String invalidRpe : new String[] {"0", "11", "\"high\""}) {
+            mockMvc.perform(post("/api/v1/training-sessions")
+                            .session(session)
+                            .with(csrf())
+                            .contentType("application/json")
+                            .content("{\"trainingDate\":\"2026-12-23\",\"exercises\":[{\"exerciseId\":" + squat
+                                    + ",\"sets\":[{\"reps\":8,\"rpe\":" + invalidRpe + "}]}]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details[0].field").value("rpe"));
+        }
     }
 
     @Test
