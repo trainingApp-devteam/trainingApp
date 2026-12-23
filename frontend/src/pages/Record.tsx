@@ -16,8 +16,8 @@ import { REST_EXTEND_SECONDS } from '../components/record/RestTimer'
 import { useRestTimer } from '../components/record/useRestTimer'
 import NoteField from '../components/record/NoteField'
 import {
-  Flow, fillSetNames, groupSets, loadPlaylistUrl, loadRestSeconds, playBeep, plannedKcalText, savePlaylistUrl,
-  saveRestSeconds, splitFirstExercise,
+  DraftSet, Flow, MAX_SETS_PER_EXERCISE, fillSetNames, groupSets, loadPlaylistUrl, loadRestSeconds, playBeep, plannedKcalText,
+  savePlaylistUrl, saveRestSeconds, splitFirstExercise,
 } from '../components/record/recordUtils'
 
 // 記録画面。状態と処理をここに持ち、表示は components/record/ の部品に分ける
@@ -50,6 +50,8 @@ export default function Record(): JSX.Element {
   const [reps, setReps] = useState<number>(8)
   const [timeSeconds, setTimeSeconds] = useState<number>(60)
   const [weight, setWeight] = useState<number | ''>('')
+  // 「前回と同じ内容を入れる」で入った、セットごとの行（空なら上の1セット分の入力欄を使う）
+  const [draftSets, setDraftSets] = useState<DraftSet[]>([])
   const [rpe, setRpe] = useState<number>(6)
   const [bodyWeightKg, setBodyWeightKg] = useState<number | null>(null)
 
@@ -164,34 +166,45 @@ export default function Record(): JSX.Element {
 
   // 記録形式は種目ごとに決まっており、メニュー作成では変更できない
   const setType = recordTypeOf(exercises.find((e) => e.id === exerciseId))
-  const canAdd = Boolean(exerciseId) && (setType === 'reps' ? (Number.isInteger(reps) && reps >= 1) : (Number.isInteger(timeSeconds) && timeSeconds >= 1))
+  const validAmount = (amount: number) => Number.isInteger(amount) && amount >= 1
+  const canAdd = Boolean(exerciseId) && (draftSets.length > 0
+    ? draftSets.every((d) => validAmount(d.amount))
+    : validAmount(setType === 'reps' ? reps : timeSeconds))
   // 完了した種目を、実行した順に種目単位でまとめる
   const completedGroups = groupSets(completedSets, exercises)
 
 
+  // 入力欄の行（前回と同じ内容を入れたときは、その行すべて。なければ1セット分の入力欄）を作成中のセットに追加する
   function addSetToPlan() {
     if (!exerciseId) return setError('種目を選択してください')
     if (flow === 'step' && planSets.some((s) => s.exerciseId !== exerciseId)) {
       return setError('1種目ずつ実行では、同じ種目のセットだけを追加できます。この種目を実行してから次の種目を設定してください')
     }
-    if (setType === 'reps') {
-      if (!Number.isInteger(reps) || reps < 1) return setError('回数は1以上の整数を入力してください')
-    } else {
-      if (!Number.isInteger(timeSeconds) || timeSeconds < 1) return setError('時間は1秒以上の整数を入力してください')
+    const rows: DraftSet[] = draftSets.length > 0 ? draftSets : [{ amount: setType === 'reps' ? reps : timeSeconds, weight }]
+    if (rows.some((r) => !validAmount(r.amount))) {
+      return setError(setType === 'reps' ? '回数は1以上の整数を入力してください' : '時間は1秒以上の整数を入力してください')
     }
-    if (weight !== '' && (Number.isNaN(Number(weight)) || Number(weight) < 0)) return setError('負荷は0以上の数値で入力してください')
+    if (rows.some((r) => r.weight !== '' && (Number.isNaN(Number(r.weight)) || Number(r.weight) < 0))) return setError('負荷は0以上の数値で入力してください')
+    // 保存APIは1種目のセット数を上限までしか受け付けないため、作成中のセットと合わせて超えないようにする
+    if (planSets.filter((s) => s.exerciseId === exerciseId).length + rows.length > MAX_SETS_PER_EXERCISE) {
+      return setError(`1種目のセットは${MAX_SETS_PER_EXERCISE}件までです。セットを減らしてから追加してください`)
+    }
 
     const chosen = exercises.find((e) => e.id === exerciseId)
     const calorieEnabled = canEstimate(chosen, setType)
     if (calorieEnabled && bodyWeightKg === null) return setError('消費カロリーを推定するには、身体測定で体重を登録してください')
 
     // 種目名と部位は追加した時点の値を控え、あとで変わらないようにする
-    const newSet: SetItem = { type: setType, exerciseId, exerciseName: chosen?.name, exerciseGroup: chosen?.group, rpe, calorieEnabled }
-    if (setType === 'reps') newSet.reps = reps
-    else newSet.timeSeconds = timeSeconds
-    if (weight !== '') newSet.weight = Number(weight)
-    if (bodyWeightKg !== null) newSet.bodyWeightKg = bodyWeightKg
-    setPlanSets((s) => [...s, newSet])
+    const newSets = rows.map((row): SetItem => {
+      const newSet: SetItem = { type: setType, exerciseId, exerciseName: chosen?.name, exerciseGroup: chosen?.group, rpe, calorieEnabled }
+      if (setType === 'reps') newSet.reps = row.amount
+      else newSet.timeSeconds = row.amount
+      if (row.weight !== '') newSet.weight = Number(row.weight)
+      if (bodyWeightKg !== null) newSet.bodyWeightKg = bodyWeightKg
+      return newSet
+    })
+    setPlanSets((s) => [...s, ...newSets])
+    setDraftSets([])
     setError(null)
     setNotice(null)
   }
@@ -273,6 +286,7 @@ export default function Record(): JSX.Element {
     setCompletedSets((done) => [...done, ...finished])
     setPlanSets(next)
     setPendingMenuSets(laterSets)
+    setDraftSets([])
     setInSession(false)
     setCurrentIndex(0)
     setIsTimerRunning(false)
@@ -355,7 +369,7 @@ export default function Record(): JSX.Element {
           onGroupChange={setGroup}
           exercises={exercises}
           exerciseId={exerciseId}
-          onExerciseChange={setExerciseId}
+          onExerciseChange={(id) => { setExerciseId(id); setDraftSets([]) }}
           setType={setType}
           reps={reps}
           onRepsChange={setReps}
@@ -363,6 +377,8 @@ export default function Record(): JSX.Element {
           onTimeSecondsChange={setTimeSeconds}
           weight={weight}
           onWeightChange={setWeight}
+          draftSets={draftSets}
+          onDraftSetsChange={setDraftSets}
           rpe={rpe}
           onRpeChange={setRpe}
           canAdd={canAdd}
