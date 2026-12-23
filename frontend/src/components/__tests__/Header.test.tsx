@@ -25,6 +25,19 @@ function renderHeader(initialPath = '/') {
   )
 }
 
+describe('Header version', () => {
+  beforeEach(() => {
+    vi.mocked(getCurrentAccount).mockReset().mockRejectedValue(new Error('unauthenticated'))
+  })
+
+  test('shows the app version, with the commit in the tooltip', () => {
+    renderHeader()
+    const version = screen.getByText('v1.2.3')
+    expect(version).toBeInTheDocument()
+    expect(version).toHaveAttribute('title', '版 1.2.3（commit abc1234）')
+  })
+})
+
 describe('Header hamburger menu', () => {
   beforeEach(() => {
     localStorage.clear()
