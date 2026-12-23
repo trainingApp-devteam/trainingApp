@@ -35,6 +35,18 @@ describe('categoryPeriodRange', () => {
 })
 
 describe('CategoryStats', () => {
+  test('shows stretching time in minutes like aerobic machines', async () => {
+    vi.mocked(getCategoryStats).mockResolvedValue([
+      { category: 'ストレッチ', sessionCount: 1, setCount: 1, totalReps: 0, totalDurationSeconds: 900, volumeKg: 0 },
+    ])
+    render(<CategoryStats />)
+
+    const item = (await screen.findByText('ストレッチ')).closest('li') as HTMLElement
+    expect(within(item).getByText('時間(分)')).toBeInTheDocument()
+    expect(within(item).getByText('15')).toBeInTheDocument()
+    expect(within(item).queryByText('トレーニング量(kg)')).not.toBeInTheDocument()
+  })
+
   test('shows sets, volume and reps per category, and aerobic time in minutes', async () => {
     render(<CategoryStats />)
 

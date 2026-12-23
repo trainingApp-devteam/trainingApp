@@ -199,6 +199,33 @@ class ClaudeConnectorTest {
     }
 
     @Test
+    void recordsTheDayInTheUsersOwnFormat() throws Exception {
+        // 利用者が送る予定の形（2026-12-24）: ストレッチ（分）、背筋 腹斜筋、アダクション・アブダクション（同じマシン）
+        MockHttpSession session = login(owner);
+        String url = issue(session);
+        JsonNode result = body(mcp(url, call("record_workout", Map.of(
+                "date", "2026-11-29",
+                "exercises", List.of(
+                        Map.of("exercise", "ストレッチ", "sets", List.of(Map.of("minutes", 15))),
+                        Map.of("exercise", "バックエクステンション", "sets", List.of(Map.of("weightKg", 38.5, "reps", 30))),
+                        Map.of("exercise", "背筋 腹斜筋", "sets", List.of(Map.of("reps", 30))),
+                        Map.of("exercise", "アダクション", "sets", List.of(Map.of("weightKg", 45, "reps", 20))),
+                        Map.of("exercise", "アブダクション", "sets", List.of(Map.of("weightKg", 45, "reps", 20))))))));
+        assertFalse(result.at("/result/isError").asBoolean(), result.toString());
+        String text = result.at("/result/content/0/text").asText();
+        assertTrue(text.contains("ストレッチ: 15分"), text);
+        assertTrue(text.contains("バックエクステンション: 38.5kg×30回"), text);
+        assertTrue(text.contains("背筋台（腹斜筋）: 30回"), text);
+        assertTrue(text.contains("ヒップアブダクション・アダクション（アダクション）: 45kg×20回"), text);
+        assertTrue(text.contains("ヒップアブダクション・アダクション（アブダクション）: 45kg×20回"), text);
+
+        JsonNode history = objectMapper.readTree(mockMvc.perform(get("/api/v1/training-sessions").session(session))
+                .andReturn().getResponse().getContentAsString());
+        assertEquals(5, history.at("/content/0/exercises").size());
+        assertEquals(900, history.at("/content/0/exercises/0/sets/0/durationSeconds").asInt());
+    }
+
+    @Test
     void deletingTheAccountRemovesTheKey() throws Exception {
         MockHttpSession session = login(owner);
         String url = issue(session);

@@ -11,7 +11,12 @@ import java.util.Map;
 final class ExerciseNameMatcher {
     record Exercise(long id, String name, String code, String category, String recordType, boolean calorieEnabled) {}
 
-    record Result(Exercise match, List<Exercise> candidates) {
+    // noteHint: 同じマシンで動作が違うときに、記録のメモに残す動作名（例: アダクション）。無ければ null
+    record Result(Exercise match, List<Exercise> candidates, String noteHint) {
+        Result(Exercise match, List<Exercise> candidates) {
+            this(match, candidates, null);
+        }
+
         boolean found() {
             return match != null;
         }
@@ -55,8 +60,23 @@ final class ExerciseNameMatcher {
             Map.entry("アブダクション", "hip_abduction_adduction"),
             Map.entry("アダクション", "hip_abduction_adduction"),
             Map.entry("デクラインベンチ", "decline_bench"),
+            // 背筋台（ハイパーエクステンション台）で行う背筋・腹斜筋（利用者の呼び方、2026-12-24）
+            Map.entry("背筋", "hyperextension_bench"),
+            Map.entry("腹斜筋", "hyperextension_bench"),
+            Map.entry("背筋腹斜筋", "hyperextension_bench"),
+            Map.entry("stretch", "stretching"),
+            Map.entry("stretching", "stretching"),
             Map.entry("クロストレーナ", "cross_trainer"),
             Map.entry("エリプティカル", "cross_trainer"));
+
+    // 別名で当てたとき、メモに残す動作名（同じマシンの別の動作を見分けるため）
+    private static final Map<String, String> NOTE_HINTS = Map.of(
+            "ヒップアブダクション", "アブダクション",
+            "ヒップアダクション", "アダクション",
+            "アブダクション", "アブダクション",
+            "アダクション", "アダクション",
+            "腹斜筋", "腹斜筋",
+            "背筋腹斜筋", "腹斜筋");
 
     private ExerciseNameMatcher() {
     }
@@ -75,7 +95,7 @@ final class ExerciseNameMatcher {
         if (aliasCode != null) {
             for (Exercise exercise : catalog) {
                 if (aliasCode.equals(exercise.code())) {
-                    return new Result(exercise, List.of());
+                    return new Result(exercise, List.of(), NOTE_HINTS.get(key));
                 }
             }
         }

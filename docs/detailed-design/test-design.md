@@ -158,7 +158,9 @@
 ### 4.9.1 Claudeコネクタ
 
 - Backend統合（`ClaudeConnectorTest`）: URLの発行・状態・再発行で前のURLが404・無効化・アカウント削除で404、鍵をそのまま保存しないこと、`initialize`・通知の202・`tools/list`・未対応メソッドのエラー・`GET`の405、`record_workout`で「60kg×10回×3セット」が3セットになり別名（ベンチ・懸垂）が標準種目に当たり体重があれば推定kcalが入ること、同じ日の続きが同じ記録に足されること・時間の種目を分で受けること・他人の記録に出ないこと、当てられない種目や単位違いでは何も保存しないこと、日付省略で日本時間の今日・体重未登録の案内。
-- Backend単体（`ExerciseNameMatcherTest`）: 表記ゆれ・ひらがな・半角カナ・英語・別名・部分一致、決まらないときに候補を返すこと。
+- Backend統合（`ClaudeConnectorTest.recordsTheDayInTheUsersOwnFormat`）: 利用者が送る形（ストレッチ15分、バックエクステンション38.5kg×30、背筋 腹斜筋30、アダクション・アブダクション45kg×20）が1つの記録に入り、動作名がメモに残ること。
+- Backend単体（`ExerciseNameMatcherTest`）: 表記ゆれ・ひらがな・半角カナ・英語・別名・部分一致、決まらないときに候補を返すこと、同じマシンの動作名のメモ。
+- Frontend単体（CategoryStats）: 部位「ストレッチ」は有酸素と同じく時間(分)を表示する。
 - Frontend単体（Account）: URLの発行と表示・登録手順、発行済みの最終利用日時と無効化、再発行の確認。
 
 ### 4.10 E2E（Playwright）

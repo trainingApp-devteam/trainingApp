@@ -15,7 +15,10 @@ class ExerciseNameMatcherTest {
             exercise(4, "スクワット", "squat"),
             exercise(5, "スミスマシン", "smith_machine"),
             exercise(6, "オーバーヘッドプレス", "overhead_press"),
-            exercise(7, "トレッドミル", "treadmill"));
+            exercise(7, "トレッドミル", "treadmill"),
+            exercise(8, "背筋台", "hyperextension_bench"),
+            exercise(9, "ヒップアブダクション・アダクション", "hip_abduction_adduction"),
+            exercise(10, "ストレッチ", "stretching"));
 
     @Test
     void matchesNamesWrittenInChat() {
@@ -30,6 +33,20 @@ class ExerciseNameMatcherTest {
         assertEquals("ラットプルダウン", name("ラットプル"));
         assertEquals("オーバーヘッドプレス", name("ショルダープレス"));
         assertEquals("トレッドミル", name("ランニングマシン"));
+        assertEquals("ストレッチ", name("ストレッチ"));
+        assertEquals("背筋台", name("背筋"));
+    }
+
+    @Test
+    void keepsTheMovementAsANoteForMachinesWithTwoMovements() {
+        ExerciseNameMatcher.Result adduction = ExerciseNameMatcher.match("アダクション", CATALOG);
+        assertEquals("ヒップアブダクション・アダクション", adduction.match().name());
+        assertEquals("アダクション", adduction.noteHint());
+        assertEquals("アブダクション", ExerciseNameMatcher.match("アブダクション", CATALOG).noteHint());
+        ExerciseNameMatcher.Result obliques = ExerciseNameMatcher.match("背筋 腹斜筋", CATALOG);
+        assertEquals("背筋台", obliques.match().name());
+        assertEquals("腹斜筋", obliques.noteHint());
+        assertEquals(null, ExerciseNameMatcher.match("ベンチ", CATALOG).noteHint());
     }
 
     @Test

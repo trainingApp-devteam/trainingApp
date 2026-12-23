@@ -38,7 +38,10 @@ public class McpController {
             TrainingApp（筋トレ記録アプリ）に、利用者がチャットで伝えたトレーニングを記録します。
             「ベンチプレス 60kg×10回×3セット」は exercise=ベンチプレス, sets=[{weightKg:60, reps:10, count:3}] にします。
             セットごとに重さや回数が違えば、sets に1件ずつ並べます。自重なら weightKg を省きます。
-            有酸素マシン（トレッドミル等）は reps ではなく minutes で指定します。
+            有酸素マシン（トレッドミル等）とストレッチは reps ではなく minutes で指定します。
+            「45kg 20」のように重さと数字だけなら、20回を1セットとして扱います。
+            アダクションとアブダクションは同じマシン（ヒップアブダクション・アダクション）なので、それぞれ別の種目として並べ、note に「アダクション」「アブダクション」と書きます。
+            「背筋 腹斜筋」のように種目名と部位を並べたものは、種目名（背筋→背筋台）で記録し、部位を note に書きます。
             種目は標準種目だけです。迷ったら list_exercises で確かめ、当てはまらなければ利用者に聞いてください。
             日付を言われなければ省略します（日本時間の今日）。「昨日」などは日付にして渡します。
             記録したら、結果の内容を利用者に短く伝えます。""";
@@ -304,7 +307,11 @@ public class McpController {
             if (previous != null) {
                 parts.add(run > 1 ? previous + " ×" + run + "セット" : previous);
             }
-            text.append("- ").append(exercise.get("exerciseName")).append(": ").append(String.join("、", parts)).append("\n");
+            text.append("- ").append(exercise.get("exerciseName"));
+            if (exercise.get("note") instanceof String note && !note.isBlank()) {
+                text.append("（").append(note).append("）");
+            }
+            text.append(": ").append(String.join("、", parts)).append("\n");
         }
         return text.toString();
     }

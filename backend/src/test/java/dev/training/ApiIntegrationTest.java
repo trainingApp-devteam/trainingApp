@@ -545,9 +545,9 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$[0].calorieBases[1]").value("MINUTE"))
                 .andExpect(jsonPath("$[0].recordType").value("REP"));
 
-        // 種目ごとに記録形式が1つ決まっており、有酸素マシンだけが時間
+        // 種目ごとに記録形式が1つ決まっており、有酸素マシンとストレッチだけが時間
         Integer timeExercises = jdbc.queryForObject("SELECT COUNT(*) FROM exercises WHERE record_type = 'MINUTE'", Integer.class);
-        Integer cardio = jdbc.queryForObject("SELECT COUNT(*) FROM exercises WHERE category = '有酸素'", Integer.class);
+        Integer cardio = jdbc.queryForObject("SELECT COUNT(*) FROM exercises WHERE category IN ('有酸素', 'ストレッチ')", Integer.class);
         org.junit.jupiter.api.Assertions.assertEquals(cardio, timeExercises);
     }
 
