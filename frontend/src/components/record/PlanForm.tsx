@@ -2,6 +2,8 @@ import React from 'react'
 import type { Exercise } from '../../api/exercises'
 import { ui } from '../../styles/ui'
 import PreviousSets from './PreviousSets'
+import { MAX_SETS_PER_EXERCISE } from './recordUtils'
+import type { DraftSet } from './recordUtils'
 
 type Props = {
   groups: Array<{ id: string; name: string }>
@@ -17,6 +19,9 @@ type Props = {
   onTimeSecondsChange: (seconds: number) => void
   weight: number | ''
   onWeightChange: (weight: number | '') => void
+  // 「前回と同じ内容を入れる」で入った複数セットの行。空なら1セット分の入力欄を出す
+  draftSets: DraftSet[]
+  onDraftSetsChange: (sets: DraftSet[]) => void
   rpe: number
   onRpeChange: (rpe: number) => void
   canAdd: boolean
@@ -42,7 +47,13 @@ type Props = {
 
 // 記録画面のメニュー作成フォーム。縦に長くならないよう1枚のフォームにまとめる
 export default function PlanForm(props: Props): JSX.Element {
-  const { setType } = props
+  const { setType, draftSets } = props
+  const amountLabel = setType === 'reps' ? '回数' : '秒数'
+  const unit = setType === 'reps' ? '回' : '秒'
+  // 入力行の1つを直す（回数・秒数または負荷）
+  function updateDraft(index: number, change: Partial<DraftSet>) {
+    props.onDraftSetsChange(draftSets.map((d, i) => (i === index ? { ...d, ...change } : d)))
+  }
   return (
     <form
       aria-label="メニュー作成"
@@ -69,26 +80,43 @@ export default function PlanForm(props: Props): JSX.Element {
       </div>
 
       {/* 選んだ種目の前回のセット。入力欄へ入れるのはボタンを押したときだけ */}
-      <PreviousSets
-        exerciseId={props.exerciseId}
-        onApply={(values) => {
-          if (values.reps !== undefined) props.onRepsChange(values.reps)
-          if (values.timeSeconds !== undefined) props.onTimeSecondsChange(values.timeSeconds)
-          props.onWeightChange(values.weight)
-        }}
-      />
+      <PreviousSets exerciseId={props.exerciseId} setType={setType} onApply={props.onDraftSetsChange} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        {setType === 'reps' ? (
-          <input type="number" min={1} aria-label="回数" value={props.reps} onChange={(e) => props.onRepsChange(Number(e.target.value))} className={`w-20 ${ui.field}`} />
-        ) : (
-          <input type="number" min={1} aria-label="秒数" value={props.timeSeconds} onChange={(e) => props.onTimeSecondsChange(Number(e.target.value))} className={`w-20 ${ui.field}`} />
-        )}
-        {/* 記録形式は種目ごとに決まっている（有酸素マシンは時間、それ以外は回数） */}
-        <span className="text-sm text-gray-200">{setType === 'reps' ? '回' : '秒'}</span>
-        <input type="number" min={0} placeholder="負荷" aria-label="負荷（kg・任意）" value={props.weight as any} onChange={(e) => props.onWeightChange(e.target.value === '' ? '' : Number(e.target.value))} className={`ml-2 w-20 ${ui.field}`} />
-        <span className="text-sm text-gray-200">kg</span>
-      </div>
+      {/* 前回と同じ内容を入れたときは、セットごとの行を出す。行は直す・消す・増やせる */}
+      {draftSets.length > 0 ? (
+        <section aria-label="入力中のセット" className="space-y-2">
+          {draftSets.map((draft, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <span className="w-16 text-sm text-gray-200">{i + 1}セット目</span>
+              <input type="number" min={1} aria-label={`${i + 1}セット目の${amountLabel}`} value={draft.amount} onChange={(e) => updateDraft(i, { amount: Number(e.target.value) })} className={`w-20 ${ui.field}`} />
+              <span className="text-sm text-gray-200">{unit}</span>
+              <input type="number" min={0} placeholder="負荷" aria-label={`${i + 1}セット目の負荷（kg・任意）`} value={draft.weight as any} onChange={(e) => updateDraft(i, { weight: e.target.value === '' ? '' : Number(e.target.value) })} className={`ml-2 w-20 ${ui.field}`} />
+              <span className="text-sm text-gray-200">kg</span>
+              <button type="button" aria-label={`${i + 1}セット目を削除`} onClick={() => props.onDraftSetsChange(draftSets.filter((_, j) => j !== i))} className={`ml-auto ${ui.btnSecondary} ${ui.btnSmall}`}>×</button>
+            </div>
+          ))}
+          <button
+            type="button"
+            disabled={draftSets.length >= MAX_SETS_PER_EXERCISE}
+            onClick={() => props.onDraftSetsChange([...draftSets, { ...draftSets[draftSets.length - 1] }])}
+            className={`${ui.btnSecondary} ${ui.btnSmall}`}
+          >
+            セットを増やす
+          </button>
+        </section>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {setType === 'reps' ? (
+            <input type="number" min={1} aria-label="回数" value={props.reps} onChange={(e) => props.onRepsChange(Number(e.target.value))} className={`w-20 ${ui.field}`} />
+          ) : (
+            <input type="number" min={1} aria-label="秒数" value={props.timeSeconds} onChange={(e) => props.onTimeSecondsChange(Number(e.target.value))} className={`w-20 ${ui.field}`} />
+          )}
+          {/* 記録形式は種目ごとに決まっている（有酸素マシンは時間、それ以外は回数） */}
+          <span className="text-sm text-gray-200">{unit}</span>
+          <input type="number" min={0} placeholder="負荷" aria-label="負荷（kg・任意）" value={props.weight as any} onChange={(e) => props.onWeightChange(e.target.value === '' ? '' : Number(e.target.value))} className={`ml-2 w-20 ${ui.field}`} />
+          <span className="text-sm text-gray-200">kg</span>
+        </div>
+      )}
 
       {/* 説明は行の幅に収め、スマートフォン幅でも横にはみ出さないようにする */}
       <div className="relative flex flex-wrap items-center gap-2">
