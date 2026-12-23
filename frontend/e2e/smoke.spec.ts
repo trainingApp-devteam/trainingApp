@@ -55,7 +55,8 @@ test('login, body weight, menu auto-start, calorie estimate, and record editing'
   await page.getByRole('button', { name: '完了して記録' }).click()
   await expect(page).toHaveURL(/\/history$/)
 
-  await expect(page.getByText(/ベンチプレス/).first()).toBeVisible()
+  // 絞り込みの選択肢（option）にも種目名があるため、記録の一覧（listitem）の中で探す
+  await expect(page.getByRole('listitem').getByText(/ベンチプレス/).first()).toBeVisible()
   await page.getByRole('link', { name: '詳細' }).first().click()
   await expect(page.getByText(/推定 1\.56 kcal/)).toBeVisible()
 

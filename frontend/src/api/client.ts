@@ -38,14 +38,24 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   const response = await fetch(`${API_BASE}${path}`, { ...init, method, headers, credentials: 'include' })
-  if (!response.ok) {
-    let message = `APIエラー (${response.status})`
-    try {
-      const error = await response.json()
-      message = error.message || error.detail || message
-    } catch {}
-    throw new Error(message)
-  }
+  await throwIfFailed(response)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
+}
+
+// CSVなどのファイルを取得してBlobで返す（GETのみ。別ドメインでもセッションクッキーを送る）
+export async function apiDownload(path: string): Promise<Blob> {
+  const response = await fetch(`${API_BASE}${path}`, { method: 'GET', credentials: 'include' })
+  await throwIfFailed(response)
+  return response.blob()
+}
+
+async function throwIfFailed(response: Response): Promise<void> {
+  if (response.ok) return
+  let message = `APIエラー (${response.status})`
+  try {
+    const error = await response.json()
+    message = error.message || error.detail || message
+  } catch {}
+  throw new Error(message)
 }

@@ -24,6 +24,14 @@ export function createBodyMeasurement(measuredAt: string, type: MeasurementType,
   })
 }
 
+// 測定日時と測定値を修正する（測定の種類は変えない）
+export function updateBodyMeasurement(id: string, measuredAt: string, type: MeasurementType, value: number): Promise<unknown> {
+  return apiRequest(`/body-measurements/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ measurementTypeCode: type, measuredAt, value }),
+  })
+}
+
 export function deleteBodyMeasurement(id: string): Promise<void> {
   return apiRequest<void>(`/body-measurements/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

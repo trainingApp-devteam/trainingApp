@@ -1,45 +1,95 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from 'react-router-dom'
-import { listRecords, deleteRecord, RecordItem, SetItem } from '../api/records'
-import { searchExercises, listExerciseGroups } from '../api/exercises'
+import { listRecordPage, deleteRecord, RecordFilter, RecordItem, SetItem } from '../api/records'
+import { searchExercises, Exercise } from '../api/exercises'
+import { ui } from '../styles/ui'
+
+const pageSize = 20
 
 export default function History(): JSX.Element {
   const [items, setItems] = useState<RecordItem[]>([])
-  const [exMap, setExMap] = useState<Record<string,string>>({})
+  const [exercises, setExercises] = useState<Exercise[]>([])
+  const [filter, setFilter] = useState<RecordFilter>({ from: '', to: '', exerciseId: '' })
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [filterQ, setFilterQ] = useState('')
-  const [filterGroup, setFilterGroup] = useState('')
-  const [groups, setGroups] = useState<Array<{id:string;name:string}>>([])
-  const [page, setPage] = useState(1)
-  const pageSize = 6
+  // 条件を変えたあとに届いた古い応答を捨てるための番号
+  const generation = useRef(0)
+  const exMap = Object.fromEntries(exercises.map((e) => [e.id, e.name]))
 
-  async function load() {
+  useEffect(() => {
+    searchExercises().then(setExercises).catch((err) => setError(err.message || '失敗'))
+  }, [])
+
+  // 条件が変わったら先頭ページから読み直す
+  useEffect(() => {
+    const current = ++generation.current
+    setItems([])
+    setPage(0)
+    setTotalPages(0)
+    setTotalElements(0)
+    setError(null)
+    if (filter.from && filter.to && filter.from > filter.to) {
+      setLoading(false)
+      setError('開始日は終了日以前の日付を指定してください')
+      return
+    }
     setLoading(true)
+    listRecordPage(filter, 0, pageSize)
+      .then((result) => {
+        if (current !== generation.current) return
+        setItems(result.items)
+        setPage(result.page)
+        setTotalPages(result.totalPages)
+        setTotalElements(result.totalElements)
+      })
+      .catch((err) => { if (current === generation.current) setError(err.message || '失敗') })
+      .finally(() => { if (current === generation.current) setLoading(false) })
+  }, [filter])
+
+  async function loadMore() {
+    const current = generation.current
+    setLoadingMore(true)
     setError(null)
     try {
-      const [records, exercises, groups] = await Promise.all([listRecords(), searchExercises(), listExerciseGroups()])
-      setItems(records)
-      const map: Record<string,string> = {}
-      exercises.forEach((e: any) => (map[e.id] = e.name))
-      setExMap(map)
-      setGroups(groups)
+      const result = await listRecordPage(filter, page + 1, pageSize)
+      if (current !== generation.current) return
+      setItems((s) => [...s, ...result.items])
+      setPage(result.page)
+      setTotalPages(result.totalPages)
+      setTotalElements(result.totalElements)
     } catch (err: any) {
-      setError(err.message || '失敗')
+      if (current === generation.current) setError(err.message || '失敗')
     } finally {
-      setLoading(false)
+      if (current === generation.current) setLoadingMore(false)
     }
   }
-
-  useEffect(() => { load() }, [])
 
   async function handleDelete(id: string) {
     if (!confirm('削除してもよいですか？')) return
     try {
       await deleteRecord(id)
-      setItems((s) => s.filter((r) => r.id !== id))
     } catch (err) {
       alert('削除に失敗しました')
+      return
+    }
+    // 削除で後ろのページの位置がずれるため、先頭ページから読み直す
+    const current = ++generation.current
+    setLoading(true)
+    try {
+      const result = await listRecordPage(filter, 0, pageSize)
+      if (current !== generation.current) return
+      setItems(result.items)
+      setPage(result.page)
+      setTotalPages(result.totalPages)
+      setTotalElements(result.totalElements)
+    } catch (err: any) {
+      if (current === generation.current) setError(err.message || '失敗')
+    } finally {
+      if (current === generation.current) setLoading(false)
     }
   }
 
@@ -52,51 +102,54 @@ export default function History(): JSX.Element {
     <div className="container mx-auto px-4 py-10">
       <h2 className="text-2xl font-semibold mb-4">履歴</h2>
       <div className="p-6 bg-white/5 rounded-lg">
-        <div className="mb-4">
-          {/* フィルタは不要のため非表示 */}
+        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+          <div>
+            <label htmlFor="history-from" className={ui.label}>開始日</label>
+            <input id="history-from" type="date" value={filter.from} onChange={(e) => setFilter({ ...filter, from: e.target.value })} className={ui.input} />
+          </div>
+          <div>
+            <label htmlFor="history-to" className={ui.label}>終了日</label>
+            <input id="history-to" type="date" value={filter.to} onChange={(e) => setFilter({ ...filter, to: e.target.value })} className={ui.input} />
+          </div>
+          <div>
+            <label htmlFor="history-exercise" className={ui.label}>種目</label>
+            <select id="history-exercise" value={filter.exerciseId} onChange={(e) => setFilter({ ...filter, exerciseId: e.target.value })} className={ui.input}>
+              <option value="">すべての種目</option>
+              {exercises.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select>
+          </div>
         </div>
         {loading && <div>読み込み中...</div>}
-        {error && <div className="text-red-400">{error}</div>}
-        {!loading && items.length === 0 && <div>記録がありません。</div>}
+        {error && <div role="alert" className="mb-3 text-red-400">{error}</div>}
+        {!loading && items.length === 0 && !error && <div>記録がありません。</div>}
 
-        {/* Apply filters */}
         {!loading && items.length > 0 && (
-          (() => {
-            const filtered = items
-            const total = filtered.length
-            const pages = Math.max(1, Math.ceil(total / pageSize))
-            const start = (page - 1) * pageSize
-            const pageItems = filtered.slice(start, start + pageSize)
-
-            return (
-              <>
-                <ul className="space-y-3">
-                  {pageItems.map((it) => (
-                    <li key={it.id} className="flex items-center justify-between bg-gray-800/40 p-3 rounded">
-                      <div>
-                        <div className="font-medium"><Link className="underline" to={`/history/${it.id}`}>{it.date} — {exMap[it.exerciseId] || it.exerciseId}</Link></div>
-                        <div className="text-sm text-gray-300">{it.sets.map((s) => renderSet(s)).join(' | ')}</div>
-                        {it.sets.some((s) => s.estimatedCaloriesKcal !== undefined) && <div className="text-sm text-gray-400">推定消費カロリー: {Math.round(it.sets.reduce((sum, s) => sum + (s.estimatedCaloriesKcal ?? 0), 0) * 100) / 100} kcal（推定値）</div>}
-                      </div>
-                      <div className="flex gap-2">
-                        <Link to={`/history/${it.id}`} className="px-3 py-1 rounded bg-blue-600">詳細</Link>
-                        <button onClick={() => handleDelete(it.id)} className="px-3 py-1 rounded bg-red-700">削除</button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-4 flex items-center justify-between">
-                  <div className="text-sm text-gray-300">合計 {total} 件</div>
-                  <div className="flex gap-2">
-                    <button disabled={page<=1} onClick={() => setPage(p => Math.max(1, p-1))} className="px-3 py-1 rounded bg-gray-700 disabled:opacity-40">前へ</button>
-                    <div className="px-3 py-1 rounded bg-gray-800/50">{page}/{pages}</div>
-                    <button disabled={page>=pages} onClick={() => setPage(p => Math.min(pages, p+1))} className="px-3 py-1 rounded bg-gray-700 disabled:opacity-40">次へ</button>
+          <>
+            <ul className="space-y-3">
+              {items.map((it) => (
+                <li key={it.id} className="flex items-center justify-between bg-gray-800/40 p-3 rounded">
+                  <div>
+                    <div className="font-medium"><Link className="underline" to={`/history/${it.id}`}>{it.date} — {exMap[it.exerciseId] || it.exerciseId}</Link></div>
+                    <div className="text-sm text-gray-300">{it.sets.map((s) => renderSet(s)).join(' | ')}</div>
+                    {it.sets.some((s) => s.estimatedCaloriesKcal !== undefined) && <div className="text-sm text-gray-400">推定消費カロリー: {Math.round(it.sets.reduce((sum, s) => sum + (s.estimatedCaloriesKcal ?? 0), 0) * 100) / 100} kcal（推定値）</div>}
                   </div>
-                </div>
-              </>
-            )
-          })()
+                  <div className="flex gap-2">
+                    <Link to={`/history/${it.id}`} className="px-3 py-1 rounded bg-blue-600">詳細</Link>
+                    <button onClick={() => handleDelete(it.id)} className="px-3 py-1 rounded bg-red-700">削除</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-4 flex items-center justify-between">
+              <div className="text-sm text-gray-300">合計 {totalElements} 件（{items.length} 件表示中）</div>
+              {page + 1 < totalPages && (
+                <button type="button" disabled={loadingMore} onClick={loadMore} className={`${ui.btnSecondary} ${ui.btnSmall}`}>
+                  {loadingMore ? '読み込み中...' : 'さらに表示'}
+                </button>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>

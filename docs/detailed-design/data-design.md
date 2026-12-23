@@ -16,7 +16,7 @@
 - 主キー形式は実装時に統一する。本書では説明上`BIGINT`を想定する。
 - 外部キーと一意制約をDBで定義し、入力検証はAPIでも実施する。
 - 利用者所有データは`user_id`または親レコードを通じて所有者を特定できること。
-- アカウント削除・全件削除は初期対象外。個別記録の削除は許可する。
+- アカウント削除（本人による`DELETE /auth/me`）で、本人の全データを削除する。個別記録の削除は許可する。管理者による他利用者の削除はない。
 
 ## 3. ER図
 
@@ -54,6 +54,7 @@ erDiagram
 | `role` | VARCHAR(20) NOT NULL | CHECK | `ADMIN`または`USER` |
 | `status` | VARCHAR(24) NOT NULL | CHECK | `PENDING_APPROVAL`, `ACTIVE`, `REJECTED` |
 | `height_cm` | DECIMAL(4,1) NULL | CHECK 50〜300 | 一度だけ登録する身長（V9）。推定用体重の列（V6）はV8で廃止し、体重は`body_measurements`の最新値を使う |
+| `target_weight_kg` | DECIMAL(5,1) NULL | CHECK 20〜300（NULLは未設定） | 目標体重（V13）。身体測定画面でBMIと最新の体重との差に使う |
 | `created_at` | DATETIME(6) NOT NULL |  | 作成日時UTC |
 | `updated_at` | DATETIME(6) NOT NULL |  | 更新日時UTC |
 
@@ -159,6 +160,7 @@ V10で、筋トレ種目の各REP帯と同じMETの`MINUTE`行を追加した（
 | `reps` | INT NULL | CHECK > 0 | 回数形式の値 |
 | `duration_seconds` | INT NULL | CHECK > 0 | 時間形式の値。秒 |
 | `weight_kg` | DECIMAL(7,2) NULL | CHECK >= 0 | 任意重量kg |
+| `rpe` | SMALLINT NULL | CHECK 1〜10 | セットごとに利用者が入力したきつさ（任意）。推定に使ったRPEは`exercise_calorie_estimates.rpe`（V14で追加） |
 | `calorie_estimate_id` | BIGINT NULL | FK exercise_calorie_estimates | このセットの推定結果。係数版・推定値は参照先に保存される |
 | `created_at` | DATETIME(6) NOT NULL |  | 作成日時UTC |
 
@@ -204,7 +206,8 @@ seedは身長(cm)・体重(kg)・体脂肪率(%)（V3）。V9で身長`height_cm
 - トレーニング記録の個別削除では、所有者を検証したうえでセッション、種目項目、セットを同一トランザクションで削除する。
 - メニュー削除ではメニュー種目を同一トランザクションで削除する。
 - 参照された標準種目は物理削除せず、必要なら無効化する。記録済みの種目参照を壊さない。
-- アカウント削除および利用者全データの一括削除は初期機能に含めない。FKは意図しないカスケード削除を防ぐ設定にする。
+- アカウント削除（`DELETE /auth/me`）は、利用者の全データを外部キーの依存順に1トランザクションで削除する。順序は`set_records` → `session_exercises` → `training_sessions` → `routine_exercises` → `routines` → `body_measurements` → `exercise_calorie_estimates` → `invitations`（`requested_user_id`をNULLにする） → `audit_events`（`actor_user_id`が本人のもの） → `users`。
+- FKは意図しないカスケード削除を防ぐ設定のままにし、削除はアプリの順序で行う。利用者に紐づくテーブルを追加する場合は、この順序に加えて本節と業務機能設計書7.2を更新する。
 - 身体測定項目マスタは測定値から参照されている間は物理削除せず、`enabled=false`で新規入力を止める。
 
 ## 6. インデックスと一意性
@@ -224,6 +227,8 @@ seedは身長(cm)・体重(kg)・体脂肪率(%)（V3）。V9で身長`height_cm
 
 - 全DDL変更はFlywayの番号付きマイグレーションで管理し、既存マイグレーションを書き換えない。
 - V9（身長のアカウント移行）、V10（全標準種目の係数・筋トレの時間係数）、V11（独自種目の廃止）を追加した。V9は身長測定を、V11は独自種目とそれを参照する記録のセット・メニューの種目（独自種目だけの記録は記録ごと）を削除するため、適用前にバックアップを取る。
+- V13（目標体重`users.target_weight_kg`の追加）を追加した。既存の利用者はNULL（未設定）になり、データは削除しない。
+- V14で`set_records.rpe`（SMALLINT NULL、CHECK 1〜10）を追加した。既存の行は変更せず、値はNULLのまま残る。削除は行わない。
 - 標準種目と初期測定項目のseedは、複数回適用しても重複しない方法にする。
 - Backendの結合テストは、組み込みの実PostgreSQL（Docker不要）で実行する。本番（Neon）とメジャーバージョンが異なる場合があるため、バージョン固有の機能は使わない。開発プロファイル（H2のPostgreSQL互換モード）は動作確認用で、DB固有の挙動の検証には使わない。
 - マイグレーションの適用順、ロールバック可否、バックアップ要否をPRで説明する。

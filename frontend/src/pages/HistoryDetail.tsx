@@ -95,7 +95,6 @@ export default function HistoryDetail(): JSX.Element {
       ])
       const prepared = draft.sets.map((set) => set.calorieEstimateId !== undefined ? set : {
         ...set,
-        rpe: set.rpe ?? 6,
         calorieEnabled: canEstimate(catalog.find((exercise) => exercise.id === set.exerciseId), set.type),
       })
       const sets = await withCalorieEstimates(prepared, bodyWeightKg)
@@ -160,7 +159,7 @@ export default function HistoryDetail(): JSX.Element {
           <div className="mb-3">セット:</div>
           <ul className="space-y-2">
             {item.sets.map((s, i) => (
-              <li key={i} className="bg-gray-800/40 p-2 rounded">{s.exerciseName ? `${s.exerciseName}: ` : ''}{renderSet(s)}{s.estimatedCaloriesKcal !== undefined ? `（推定 ${s.estimatedCaloriesKcal} kcal）` : ''}</li>
+              <li key={i} className="bg-gray-800/40 p-2 rounded">{s.exerciseName ? `${s.exerciseName}: ` : ''}{renderSet(s)}{s.rpe !== undefined ? ` ・RPE ${s.rpe}` : ''}{s.estimatedCaloriesKcal !== undefined ? `（推定 ${s.estimatedCaloriesKcal} kcal）` : ''}</li>
             ))}
           </ul>
           {hasKcal && <div className="mt-3">推定消費カロリー合計: <span className="font-medium">{Math.round(totalKcal * 100) / 100} kcal</span>（推定値）</div>}

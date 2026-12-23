@@ -10,7 +10,7 @@ const record = {
   exerciseId: '5',
   note: '朝トレ',
   sets: [
-    { exerciseId: '5', exerciseName: 'チェストプレス', type: 'reps', reps: 10, weight: 40, calorieEstimateId: 7, estimatedCaloriesKcal: 3.15, rpe: 8 },
+    { exerciseId: '5', exerciseName: 'チェストプレス', type: 'reps', reps: 10, weight: 40, calorieEstimateId: 7, estimatedCaloriesKcal: 3.15, rpe: 9, estimateRpe: 8 },
     { exerciseId: '5', exerciseName: 'チェストプレス', type: 'reps', reps: 10, weight: 40, calorieEstimateId: 8, estimatedCaloriesKcal: 1.5 },
     { exerciseId: '14', exerciseName: 'ダンベル', type: 'reps', reps: 8 },
   ],
@@ -48,6 +48,13 @@ describe('HistoryDetail page', () => {
     expect(screen.getByText(/ダンベル: 8回$/)).toBeInTheDocument()
   })
 
+  test('shows the RPE entered for each set', async () => {
+    renderPage()
+
+    expect(await screen.findByText(/チェストプレス: 10回 × 40kg ・RPE 9/)).toBeInTheDocument()
+    expect(screen.getByText(/ダンベル: 8回$/)).toBeInTheDocument()
+  })
+
   test('edits a set and re-estimates the calories only for the changed set with its original RPE', async () => {
     const user = userEvent.setup()
     renderPage()
@@ -64,8 +71,8 @@ describe('HistoryDetail page', () => {
     expect(body.note).toBe('朝トレ')
     const [prepared, bodyWeightKg] = vi.mocked(withCalorieEstimates).mock.calls[0]
     expect(bodyWeightKg).toBe(70)
-    expect(prepared[0]).toMatchObject({ reps: 12, rpe: 8, calorieEnabled: true, calorieEstimateId: undefined })
-    expect(body.sets[0]).toMatchObject({ reps: 12, calorieEstimateId: 99, estimatedCaloriesKcal: 4.2 })
+    expect(prepared[0]).toMatchObject({ reps: 12, rpe: 9, estimateRpe: 8, calorieEnabled: true, calorieEstimateId: undefined })
+    expect(body.sets[0]).toMatchObject({ reps: 12, rpe: 9, calorieEstimateId: 99, estimatedCaloriesKcal: 4.2 })
     expect(body.sets[1]).toMatchObject({ reps: 10, calorieEstimateId: 8 })
     expect(await screen.findByRole('button', { name: '編集' })).toBeInTheDocument()
   })

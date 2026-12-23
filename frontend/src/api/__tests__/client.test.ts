@@ -1,4 +1,4 @@
-import { apiRequest } from '../client'
+import { apiDownload, apiRequest } from '../client'
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -68,6 +68,22 @@ describe('apiRequest', () => {
 
     vi.stubGlobal('fetch', vi.fn(async () => new Response('oops', { status: 502 })))
     await expect(apiRequest('/exercises')).rejects.toThrow('APIエラー (502)')
+  })
+
+  test('downloads a file as a Blob with the session cookie and the same error handling', async () => {
+    const fetchMock = vi.fn(async () => new Response('日付', { status: 200, headers: { 'Content-Type': 'text/csv;charset=UTF-8' } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const blob = await apiDownload('/exports/training-sessions.csv')
+
+    expect(blob.type).toContain('text/csv')
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/v1/exports/training-sessions.csv')
+    expect(init.method).toBe('GET')
+    expect(init.credentials).toBe('include')
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ code: 'UNAUTHENTICATED', message: 'ログインしてください。' }, 401)))
+    await expect(apiDownload('/exports/body-measurements.csv')).rejects.toThrow('ログインしてください。')
   })
 
   test('fails when the CSRF token cannot be obtained', async () => {

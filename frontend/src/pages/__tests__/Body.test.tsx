@@ -1,8 +1,8 @@
 import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BodyPage from '../Body'
-import { createBodyMeasurement, deleteBodyMeasurement, listBodyMeasurements, listMeasurementHistory } from '../../api/bodyMeasurements'
+import { createBodyMeasurement, deleteBodyMeasurement, listBodyMeasurements, listMeasurementHistory, updateBodyMeasurement } from '../../api/bodyMeasurements'
 import { getCurrentAccount, updateAccount } from '../../api/auth'
 import { notifyAuthChanged } from '../../api/authEvents'
 import { AuthProvider } from '../../auth/AuthContext'
@@ -12,6 +12,7 @@ vi.mock('../../api/bodyMeasurements', () => ({
   listBodyMeasurements: vi.fn(),
   createBodyMeasurement: vi.fn(async () => ({})),
   deleteBodyMeasurement: vi.fn(async () => undefined),
+  updateBodyMeasurement: vi.fn(async () => ({})),
   listMeasurementHistory: vi.fn(async () => []),
 }))
 vi.mock('../../api/auth', () => ({ getCurrentAccount: vi.fn(), updateAccount: vi.fn() }))
@@ -30,6 +31,7 @@ describe('Body page', () => {
     vi.mocked(listBodyMeasurements).mockReset().mockResolvedValue([])
     vi.mocked(createBodyMeasurement).mockClear()
     vi.mocked(deleteBodyMeasurement).mockClear()
+    vi.mocked(updateBodyMeasurement).mockReset().mockResolvedValue({})
     vi.mocked(listMeasurementHistory).mockReset().mockResolvedValue([])
     vi.mocked(getCurrentAccount).mockReset().mockResolvedValue({ ...member })
     vi.mocked(updateAccount).mockReset().mockImplementation(async (changes) => {
@@ -185,5 +187,123 @@ describe('Body page', () => {
     expect(within(trend).getByRole('radio', { name: '全期間' })).toHaveAttribute('aria-checked', 'true')
     const last = vi.mocked(listMeasurementHistory).mock.calls.slice(-1)[0]
     expect(last[1]).toBeNull()
+  })
+
+  test('edits the time and the values of a row, then refreshes the list and the charts', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listBodyMeasurements)
+      .mockResolvedValueOnce([row('2', 'weight_kg', 66.4, at(15, 21)), row('3', 'body_fat_pct', 18.2, at(15, 21))])
+      .mockResolvedValueOnce([row('2', 'weight_kg', 65.2, at(16, 7)), row('3', 'body_fat_pct', 17.9, at(16, 7))])
+    render(<Body />)
+    const history = await screen.findByRole('region', { name: '履歴' })
+
+    await user.click(within(history).getByRole('button', { name: '編集' }))
+    const form = screen.getByRole('form', { name: '測定値の修正' })
+    const when = within(form).getByLabelText('測定日時')
+    expect(when).toHaveValue('2026-10-15T21:00')
+    await user.clear(when)
+    await user.type(when, '2026-10-16T07:00')
+    await user.clear(within(form).getByLabelText('体重(kg)'))
+    await user.type(within(form).getByLabelText('体重(kg)'), '65.2')
+    await user.clear(within(form).getByLabelText('体脂肪率(%)'))
+    await user.type(within(form).getByLabelText('体脂肪率(%)'), '17.9')
+    const chartLoadsBefore = vi.mocked(listMeasurementHistory).mock.calls.length
+    await user.click(within(form).getByRole('button', { name: '保存' }))
+
+    const instant = new Date(2026, 9, 16, 7, 0).toISOString()
+    expect(updateBodyMeasurement).toHaveBeenCalledWith('2', instant, 'weight_kg', 65.2)
+    expect(updateBodyMeasurement).toHaveBeenCalledWith('3', instant, 'body_fat_pct', 17.9)
+    expect(createBodyMeasurement).not.toHaveBeenCalled()
+    expect(await within(history).findByText('測定値を修正しました')).toBeInTheDocument()
+    expect(within(history).getAllByRole('listitem')[0]).toHaveTextContent('体重 65.2 kg / 体脂肪率 17.9%')
+    expect(screen.queryByRole('form', { name: '測定値の修正' })).not.toBeInTheDocument()
+    // 測定IDは変わらないが、値と日時が変わったので推移のグラフも取り直す
+    await waitFor(() => expect(vi.mocked(listMeasurementHistory).mock.calls.length).toBeGreaterThan(chartLoadsBefore))
+  })
+
+  test('adds a value that was not registered yet at the same measurement time', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21))])
+    render(<Body />)
+    const history = await screen.findByRole('region', { name: '履歴' })
+
+    await user.click(within(history).getByRole('button', { name: '編集' }))
+    const form = screen.getByRole('form', { name: '測定値の修正' })
+    await user.type(within(form).getByLabelText('体脂肪率(%)'), '18.2')
+    await user.click(within(form).getByRole('button', { name: '保存' }))
+
+    expect(updateBodyMeasurement).toHaveBeenCalledWith('2', at(15, 21), 'weight_kg', 66.4)
+    expect(createBodyMeasurement).toHaveBeenCalledWith(at(15, 21), 'body_fat_pct', 18.2)
+  })
+
+  test('does not save an edit that empties a registered value', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21)), row('3', 'body_fat_pct', 18.2, at(15, 21))])
+    render(<Body />)
+    const history = await screen.findByRole('region', { name: '履歴' })
+
+    await user.click(within(history).getByRole('button', { name: '編集' }))
+    const form = screen.getByRole('form', { name: '測定値の修正' })
+    await user.clear(within(form).getByLabelText('体重(kg)'))
+    await user.click(within(form).getByRole('button', { name: '保存' }))
+
+    expect(within(form).getByRole('alert')).toHaveTextContent('登録済みの体重は空にできません')
+    expect(updateBodyMeasurement).not.toHaveBeenCalled()
+    expect(createBodyMeasurement).not.toHaveBeenCalled()
+  })
+
+  test('shows the server validation error in the edit form and keeps the form open', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21))])
+    vi.mocked(updateBodyMeasurement).mockRejectedValueOnce(new Error('入力内容を確認してください。'))
+    render(<Body />)
+    const history = await screen.findByRole('region', { name: '履歴' })
+
+    await user.click(within(history).getByRole('button', { name: '編集' }))
+    const form = screen.getByRole('form', { name: '測定値の修正' })
+    await user.click(within(form).getByRole('button', { name: '保存' }))
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent('入力内容を確認してください。')
+    expect(screen.getByRole('form', { name: '測定値の修正' })).toBeInTheDocument()
+  })
+
+  test('shows the BMI from the latest weight and the height, and the difference to the target weight', async () => {
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170, targetWeightKg: 65 })
+    vi.mocked(listBodyMeasurements).mockResolvedValue([
+      row('1', 'weight_kg', 70, at(1, 8)),
+      row('2', 'weight_kg', 68, at(15, 8)),
+    ])
+    render(<Body />)
+
+    const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
+    // 68 ÷ 1.7^2 = 23.529… → 23.5（最新の体重は1日前の70kgではなく68kg）
+    expect(await within(goal).findByText('23.5')).toBeInTheDocument()
+    expect(goal).toHaveTextContent('目標体重 65 kg')
+    expect(goal).toHaveTextContent('目標まであと3.0kg')
+  })
+
+  test('shows the goal as reached when the latest weight equals the target', async () => {
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170, targetWeightKg: 68 })
+    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
+    render(<Body />)
+
+    const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
+    expect(await within(goal).findByText('目標達成')).toBeInTheDocument()
+  })
+
+  test('explains what is missing when the height or the weight is not registered', async () => {
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: null, targetWeightKg: null })
+    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
+    const { unmount } = render(<Body />)
+    const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
+    expect(await within(goal).findByText('身長を登録するとBMIを表示します（上の「身長」で登録します）。')).toBeInTheDocument()
+    expect(within(goal).getByText('目標体重は未設定です（アカウント画面で登録できます）。')).toBeInTheDocument()
+    unmount()
+
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170 })
+    vi.mocked(listBodyMeasurements).mockResolvedValue([])
+    render(<Body />)
+    const noWeight = await screen.findByRole('region', { name: 'BMI・目標体重' })
+    expect(await within(noWeight).findByText('体重を登録するとBMIを表示します。')).toBeInTheDocument()
   })
 })

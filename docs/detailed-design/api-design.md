@@ -42,9 +42,10 @@
 | `POST` | `/auth/login` | 公開 | ユーザー名・パスワードでログイン |
 | `POST` | `/auth/logout` | ログイン必須 | セッション無効化 |
 | `POST` | `/auth/refresh` | ログイン必須 | セッションID更新 |
-| `GET` | `/auth/me` | ログイン必須 | 自分のアカウント情報（登録済みの身長 `heightCm` を含む） |
-| `PATCH` | `/auth/me` | ログイン必須 | アカウント名（`displayName`）・身長（`heightCm`）のうち指定した項目だけを変更 |
+| `GET` | `/auth/me` | ログイン必須 | 自分のアカウント情報（登録済みの身長 `heightCm` と目標体重 `targetWeightKg` を含む） |
+| `PATCH` | `/auth/me` | ログイン必須 | アカウント名（`displayName`）・身長（`heightCm`）・目標体重（`targetWeightKg`）のうち指定した項目だけを変更 |
 | `PUT` | `/auth/me/password` | ログイン必須 | 現在のパスワードを確認してパスワードを変更 |
+| `DELETE` | `/auth/me` | ログイン必須 | 現在のパスワードを確認して、本人のアカウントと全データを削除（管理者は`409`） |
 | `GET` | `/auth/csrf` | 公開 | CSRFトークン取得 |
 | `POST` | `/invitations/accept` | 有効な招待トークン | アカウント申請。状態は承認待ち |
 | `POST` | `/admin/invitations` | Admin | 招待発行 |
@@ -65,8 +66,10 @@
 | `GET` | `/exercises/{id}/calorie-rates` | ログイン | 種目・記録形式・RPE帯別のMET係数 |
 | `POST` | `/calorie-estimates` | ログイン | 標準種目の消費カロリーを推定し、入力・係数・結果を保存 |
 | `POST` | `/calorie-estimates/preview` | ログイン | 同じ入力・式で消費カロリーを見積もる（保存しない。`estimateId`なし）。メニュー作成時の表示用 |
+| `GET` | `/exports/training-sessions.csv` | ログイン、本人データ | 本人のトレーニング記録をCSV（1セット1行）で取得（9章） |
+| `GET` | `/exports/body-measurements.csv` | ログイン、本人データ | 本人の身体測定をCSVで取得（9章） |
 
-アカウント削除と利用者の全データ一括削除に対応するAPIは初期リリースで作成しない。
+利用者の全データ削除は本人が`DELETE /auth/me`で行う（5.5）。管理者が他の利用者を削除するAPIはない。
 
 ## 5. 認証・招待API
 
@@ -103,17 +106,31 @@
 `PATCH /auth/me`は指定した項目だけを変更し、変更後のアカウント情報を返す。
 
 ```json
-{ "displayName": "新しい表示名", "heightCm": 171.5 }
+{ "displayName": "新しい表示名", "heightCm": 171.5, "targetWeightKg": 65.5 }
 ```
 
 - `displayName`: 1〜100文字（前後空白は除去）。ログイン用の`username`は変更しない。
 - `heightCm`: 50〜300、小数第1位まで。`null`は`400`。身長は身体測定ではなくここで一度だけ登録し、入力誤りの訂正にも使う。
+- `targetWeightKg`: 20〜300、小数第1位まで。`null`で目標体重を解除する（未設定に戻す）。範囲外・小数第2位以下は`400`。`GET /auth/me`とログイン応答の`targetWeightKg`は、未設定なら`null`。
 
 `PUT /auth/me/password`は`currentPassword`と`newPassword`（12〜128文字）を受け取る。現在のパスワード不一致は`400 PASSWORD_MISMATCH`、現在と同じ値は`400`。成功時は`204`でセッションIDを更新し、監査イベントを記録する。
 
 ### 5.4 Admin承認
 
 `POST /admin/users/{id}/activate`で対象が承認待ちであることを検証し、`ACTIVE`へ遷移する。処理は冪等とし、承認済みに対する再実行は現在状態を返すか`409`とする。`POST /admin/users/{id}/reject`は`REJECTED`へ遷移する。一般利用者には`403`。
+
+### 5.5 アカウント削除
+
+`DELETE /auth/me`は現在のパスワード（`password`）を受け取り、本人のアカウントと全データを削除する。
+
+```json
+{ "password": "current-password" }
+```
+
+- パスワードが一致しない場合は`400 PASSWORD_MISMATCH`。未入力は`400 VALIDATION_ERROR`（`field: password`）。いずれも何も削除しない。
+- 管理者（ADMIN）は`409 ADMIN_ACCOUNT`で削除できない。
+- 成功時は`204`。削除と同じトランザクションでセッションを無効化する（ログアウトと同じ。以後の認証付きAPIは`401`）。
+- 削除の範囲と順序は[業務機能設計書 7.2](functional-design.md)に従う。状態を変えるAPIのため、CSRFトークンが必要（なければ`403`）。
 
 ## 6. トレーニング記録API
 
@@ -130,7 +147,7 @@
       "exerciseId": 12,
       "displayOrder": 1,
       "sets": [
-        { "setNumber": 1, "reps": 10, "durationSeconds": null, "weightKg": 40.0 },
+        { "setNumber": 1, "reps": 10, "durationSeconds": null, "weightKg": 40.0, "rpe": 8 },
         { "setNumber": 2, "reps": null, "durationSeconds": 45, "weightKg": null }
       ]
     }
@@ -142,7 +159,7 @@
 
 ### 6.2 一覧と更新
 
-`GET /training-sessions`は`from`, `to`, `exerciseId`, `page`, `size`を任意指定する。結果は実施日降順、同日は作成日時降順。`PUT`は対象記録の全体更新とし、未指定項目の扱いを部分更新と混同しない。部分更新が必要になった場合は`PATCH`の契約を別途定義する。
+`GET /training-sessions`は`from`, `to`, `exerciseId`, `page`, `size`を任意指定する。結果は実施日降順、同日は作成日時降順。履歴画面は`size=20`で読み込み、`totalPages`が`page+1`より大きければ「さらに表示」で次のページを取得する。`PUT`は対象記録の全体更新とし、未指定項目の扱いを部分更新と混同しない。部分更新が必要になった場合は`PATCH`の契約を別途定義する。
 
 他ユーザーのIDを指定した取得・更新・削除は`404 NOT_FOUND`相当とし、存在有無を区別できない応答にする。
 
@@ -174,6 +191,8 @@
 
 測定項目は`weight_kg`と`body_fat_pct`。`height_cm`は無効化しており`400`とする（身長は`PATCH /auth/me`）。サーバーは有効な項目コード、利用者の所有範囲、項目固有の単位・値範囲を検証する。レスポンスには項目コード、表示名、値、単位、測定日時を含める。同日に複数値を許可する。
 
+`PUT /body-measurements/{id}`は`measurementTypeCode`, `measuredAt`, `value`で測定を全体更新する（本人の測定以外は`404`）。画面は同じ測定日時の体重・体脂肪率をそれぞれのIDで更新し、未登録の項目は`POST`で追加する。
+
 ## 8. 消費カロリー・集計
 
 - `GET /statistics/exercises`は本人が記録したことのある種目を、最終実施日の新しい順に`exerciseId`, `exerciseName`, `category`, `sessionCount`, `lastTrainingDate`で返す。
@@ -189,12 +208,21 @@
 - 回数形式はDBの`secondsPerRep × reps`を動作秒数とし、時間形式は`durationSeconds`を使う。MET式で計算後、係数IDと入力を含む推定結果をDBへ保存する。
 - 全種目に係数がある。有酸素マシンの`REP`と存在しない種目は`422`とし、カロリーを0に偽装しない。
 - `GET /exercises/{id}/calorie-rates`は`basis`, `rpeMin`, `rpeMax`, `metValue`, `secondsPerRep`, `version`, `source`を返す。係数管理APIは設けず、Flyway seedで登録する。
-- 記録保存時のセットは任意で`calorieEstimateId`を受け取る。推定が本人のもので、同じ標準種目に対するものでなければ`400`とする。記録の取得結果は`calorieEstimateId`、`estimatedCaloriesKcal`と推定に使った`rpe`を返す（記録詳細の再推定に使う）。
+- 記録保存時のセットは任意で`rpe`（セットの入力RPE、1〜10。範囲外は`400`）と`calorieEstimateId`を受け取る。推定が本人のもので、同じ標準種目に対するものでなければ`400`とする。記録の取得結果は`rpe`（セットのRPE）、`calorieEstimateId`、`estimatedCaloriesKcal`と、推定に使った`estimateRpe`を返す（記録詳細の再推定に使う）。
 - 消費カロリーは推定値として表示し、医学的・生理学的な精度を保証しない。
 
 ## 9. CSVエクスポート
 
-本人データCSVエクスポートは初期リリースに含めないため、CSVを返すAPIは実装しない。
+- `GET /exports/training-sessions.csv`は本人のトレーニング記録を1セット1行で返す。列は`日付, 記録メモ, 種目名, セット番号, 回数, 秒数, 重量kg, RPE, 推定kcal`。日付は`YYYY-MM-DD`、推定kcalは推定値で、未計算のセットは空欄。
+- `GET /exports/body-measurements.csv`は本人の身体測定を返す。列は`測定日時, 項目名, 値, 単位`。測定日時はISO 8601（UTC）。
+
+共通仕様:
+
+- 対象は認証済みセッションの本人だけ。利用者IDをパラメーターで受け取らない。
+- 文字コードはUTF-8で先頭にBOMを付ける。改行はCRLF。`Content-Type: text/csv; charset=UTF-8`、`Content-Disposition: attachment; filename="..."`。
+- CSVインジェクション対策: セルの先頭が`=` `+` `-` `@` タブ 復帰のときは、先頭に`'`を付けてから出力する。
+- 値に`"`・`,`・改行を含むときはダブルクォートで囲み、中の`"`は`""`にする。
+- 未ログインは`401`。
 
 ## 10. HTTPステータス
 
@@ -202,12 +230,12 @@
 | --- | --- |
 | `200` | 取得・更新・ログイン成功 |
 | `201` | 新規作成成功 |
-| `204` | 個別削除・ログアウト成功 |
+| `204` | 個別削除・ログアウト・アカウント削除成功 |
 | `400` | 入力形式・業務入力検証エラー |
 | `401` | 未認証・認証失敗 |
 | `403` | Admin権限がない操作 |
 | `404` | 存在しない、または所有権のない対象 |
-| `409` | ユーザー名重複、状態競合等 |
+| `409` | ユーザー名重複、状態競合、管理者アカウントの削除（`ADMIN_ACCOUNT`）等 |
 | `410` | 期限切れ/失効招待（存在情報の扱いは脅威評価で決定） |
 | `429` | ログイン等のレート制限 |
 | `500` | 想定外のサーバーエラー。詳細はログのみ |

@@ -9,7 +9,10 @@ export type SetItem = {
   reps?: number
   timeSeconds?: number
   weight?: number
+  // セットごとに利用者が入力したきつさ（任意）。保存・取得の対象
   rpe?: number
+  // 推定に使ったRPE（記録詳細で回数・時間を変えたときの再推定に使う）
+  estimateRpe?: number
   bodyWeightKg?: number
   estimatedCaloriesKcal?: number
   // メニュー作成時に予定のRPEで見積もった値（保存時は実行後のRPEで計算し直す）。nullは推定できない
@@ -34,11 +37,11 @@ type BackendSession = {
     exerciseId: number
     exerciseName: string
     category?: string
-    sets: Array<{ reps: number | null; durationSeconds: number | null; weightKg: number | null; calorieEstimateId?: number | null; estimatedCaloriesKcal?: number | null; rpe?: number | null }>
+    sets: Array<{ reps: number | null; durationSeconds: number | null; weightKg: number | null; rpe?: number | null; calorieEstimateId?: number | null; estimatedCaloriesKcal?: number | null; estimateRpe?: number | null }>
   }>
 }
 
-type SessionPage = { content: BackendSession[] }
+type SessionPage = { content: BackendSession[]; page?: number; totalPages?: number; totalElements?: number }
 
 function mapSession(session: BackendSession): RecordItem {
   const sets = session.exercises.flatMap((exercise) => exercise.sets.map((set) => ({
@@ -52,6 +55,7 @@ function mapSession(session: BackendSession): RecordItem {
     calorieEstimateId: set.calorieEstimateId ?? undefined,
     estimatedCaloriesKcal: set.estimatedCaloriesKcal ?? undefined,
     rpe: set.rpe ?? undefined,
+    estimateRpe: set.estimateRpe ?? undefined,
   })))
   return {
     id: String(session.id),
@@ -117,6 +121,26 @@ export async function listRecords(): Promise<RecordItem[]> {
   return page.content.map(mapSession)
 }
 
+export type RecordFilter = { from?: string; to?: string; exerciseId?: string }
+export type RecordPage = { items: RecordItem[]; page: number; totalPages: number; totalElements: number }
+
+// 期間（YYYY-MM-DD）と種目で絞り込んだ記録の1ページ（実施日の新しい順）。空の条件は送らない
+export async function listRecordPage(filter: RecordFilter = {}, page = 0, size = 20): Promise<RecordPage> {
+  const params = new URLSearchParams()
+  if (filter.from) params.set('from', filter.from)
+  if (filter.to) params.set('to', filter.to)
+  if (filter.exerciseId) params.set('exerciseId', filter.exerciseId)
+  params.set('page', String(page))
+  params.set('size', String(size))
+  const result = await apiRequest<SessionPage>(`/training-sessions?${params}`)
+  return {
+    items: result.content.map(mapSession),
+    page: result.page ?? page,
+    totalPages: result.totalPages ?? 0,
+    totalElements: result.totalElements ?? 0,
+  }
+}
+
 export type PreviousSets = {
   date: string
   sets: SetItem[]
@@ -153,6 +177,7 @@ function buildSessionBody(body: Omit<RecordItem, 'id'>) {
         reps: set.type === 'reps' ? set.reps : undefined,
         durationSeconds: set.type === 'time' ? set.timeSeconds : undefined,
         weightKg: set.weight,
+        rpe: set.rpe,
         calorieEstimateId: set.calorieEstimateId,
       })),
     })),
@@ -181,7 +206,8 @@ export async function withCalorieEstimates(sets: SetItem[], bodyWeightKg: number
       const estimate = await createCalorieEstimate({
         exerciseId: Number(set.exerciseId),
         basis: set.type === 'reps' ? 'REP' : 'MINUTE',
-        rpe: set.rpe || 6,
+        // 記録詳細の再推定では元の推定のRPE、それ以外は入力したRPE（不明なら6）
+        rpe: set.estimateRpe ?? (set.rpe || 6),
         bodyWeightKg: weight,
         externalLoadKg: set.weight,
         reps: set.type === 'reps' ? set.reps : undefined,

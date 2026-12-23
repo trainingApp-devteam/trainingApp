@@ -16,6 +16,7 @@ tags:
   - name: Body measurements
   - name: Routines
   - name: Statistics
+  - name: Exports
 paths:
   /auth/csrf:
     get:
@@ -75,7 +76,7 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
     patch:
       tags: [Authentication]
-      summary: Change the display name and/or the height of the current account (only the given fields)
+      summary: Change the display name, the height and/or the target weight of the current account (only the given fields)
       requestBody:
         required: true
         content:
@@ -89,6 +90,19 @@ paths:
               schema: { $ref: '#/components/schemas/Account' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Authentication]
+      summary: Delete the current account and all of its data after confirming the current password; the session is invalidated. Administrators cannot delete their own account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountDeleteRequest' }
+      responses:
+        '204': { description: Account and its data deleted }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /auth/me/password:
     put:
       tags: [Authentication]
@@ -471,6 +485,28 @@ paths:
       responses:
         '204': { description: Deleted }
         '404': { $ref: '#/components/responses/Error' }
+  /exports/training-sessions.csv:
+    get:
+      tags: [Exports]
+      summary: Download the current user's training sets as CSV (one set per row, UTF-8 with BOM)
+      responses:
+        '200':
+          description: CSV attachment. Only the current user's sessions are included. Cells that start with = + - @ tab or CR are prefixed with a single quote.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+  /exports/body-measurements.csv:
+    get:
+      tags: [Exports]
+      summary: Download the current user's body measurements as CSV (UTF-8 with BOM)
+      responses:
+        '200':
+          description: CSV attachment. Only the current user's measurements are included.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     sessionCookie:
@@ -513,17 +549,24 @@ components:
         displayName: { type: string }
         role: { type: string, enum: [USER, ADMIN] }
         heightCm: { type: number, nullable: true, description: Height registered once on the account (50-300 cm). Null until registered. }
+        targetWeightKg: { type: number, nullable: true, description: Target body weight (20-300 kg). Null when not set. }
     AccountUpdate:
       type: object
       properties:
         displayName: { type: string, minLength: 1, maxLength: 100 }
         heightCm: { type: number, minimum: 50, maximum: 300, description: Up to one decimal place. }
+        targetWeightKg: { type: number, nullable: true, minimum: 20, maximum: 300, description: Up to one decimal place. Null clears the target. }
     PasswordChange:
       type: object
       required: [currentPassword, newPassword]
       properties:
         currentPassword: { type: string }
         newPassword: { type: string, minLength: 12, maxLength: 128 }
+    AccountDeleteRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, description: Current password of the logged-in account. }
     InvitationAcceptRequest:
       type: object
       required: [token, username, displayName, password]
@@ -650,7 +693,8 @@ components:
         reps: { type: integer, minimum: 1, nullable: true }
         durationSeconds: { type: integer, minimum: 1, nullable: true }
         weightKg: { type: number, minimum: 0, maximum: 99999.99, nullable: true }
-        calorieEstimateId: { type: integer, format: int64, nullable: true, description: Estimate created by the same user for the same exercise. Responses also include estimatedCaloriesKcal and the rpe of that estimate. }
+        rpe: { type: integer, minimum: 1, maximum: 10, nullable: true, description: Optional RPE the user entered for this set. Responses return it as rpe as well. }
+        calorieEstimateId: { type: integer, format: int64, nullable: true, description: Estimate created by the same user for the same exercise. Responses also include estimatedCaloriesKcal and estimateRpe (the RPE used for that estimate). }
       description: Exactly one of reps or durationSeconds must be provided.
     SessionExerciseInput:
       type: object
