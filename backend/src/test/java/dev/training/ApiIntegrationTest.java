@@ -968,6 +968,90 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void summarizesOwnRecordsByCategoryWithPeriodAndHidesOthersRecords() throws Exception {
+        MockHttpSession ownerSession = login(owner);
+        MockHttpSession otherSession = login(other);
+        long bench = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'bench_press'", Long.class);
+        long legPress = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'leg_press'", Long.class);
+        long treadmill = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'treadmill'", Long.class);
+        long dumbbell = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'dumbbell'", Long.class);
+        // カテゴリーが無い種目は「その他」に入る（このテストの中だけの変更。テスト後に取り消される）
+        jdbc.update("UPDATE exercises SET category = NULL WHERE id = ?", dumbbell);
+        String session = "{\"trainingDate\":\"%s\",\"exercises\":[{\"exerciseId\":%d,\"sets\":%s}]}";
+
+        createSession(ownerSession, session.formatted("2026-10-01", bench,
+                "[{\"reps\":10,\"weightKg\":40},{\"reps\":8,\"weightKg\":45}]"));
+        createSession(ownerSession, session.formatted("2026-10-01", treadmill, "[{\"durationSeconds\":600}]"));
+        createSession(ownerSession, session.formatted("2026-10-08", bench, "[{\"reps\":12}]"));
+        createSession(ownerSession, session.formatted("2026-10-08", legPress,
+                "[{\"reps\":10,\"weightKg\":100},{\"reps\":10,\"weightKg\":100},{\"reps\":10,\"weightKg\":100}]"));
+        createSession(ownerSession, session.formatted("2026-10-08", dumbbell, "[{\"reps\":5,\"weightKg\":20}]"));
+        createSession(otherSession, session.formatted("2026-10-02", bench, "[{\"reps\":5,\"weightKg\":100}]"));
+
+        // 期間なし: セット数の多い順、同数なら部位名（文字コード順）
+        mockMvc.perform(get("/api/v1/statistics/categories").session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].category").value("胸"))
+                .andExpect(jsonPath("$[0].sessionCount").value(2))
+                .andExpect(jsonPath("$[0].setCount").value(3))
+                .andExpect(jsonPath("$[0].totalReps").value(30))
+                .andExpect(jsonPath("$[0].totalDurationSeconds").value(0))
+                // 40*10 + 45*8; the set without weight is not part of the volume
+                .andExpect(jsonPath("$[0].volumeKg").value(760))
+                .andExpect(jsonPath("$[1].category").value("脚"))
+                .andExpect(jsonPath("$[1].sessionCount").value(1))
+                .andExpect(jsonPath("$[1].setCount").value(3))
+                .andExpect(jsonPath("$[1].volumeKg").value(3000))
+                .andExpect(jsonPath("$[2].category").value("その他"))
+                .andExpect(jsonPath("$[2].volumeKg").value(100))
+                .andExpect(jsonPath("$[3].category").value("有酸素"))
+                .andExpect(jsonPath("$[3].setCount").value(1))
+                .andExpect(jsonPath("$[3].totalDurationSeconds").value(600))
+                // no weight entered: volume is 0, not null
+                .andExpect(jsonPath("$[3].volumeKg").value(0));
+
+        // 期間: 2026-10-05 以降は10-08の記録だけ
+        mockMvc.perform(get("/api/v1/statistics/categories").param("from", "2026-10-05").session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].category").value("脚"))
+                .andExpect(jsonPath("$[1].category").value("その他"))
+                .andExpect(jsonPath("$[2].category").value("胸"))
+                .andExpect(jsonPath("$[2].setCount").value(1))
+                .andExpect(jsonPath("$[2].totalReps").value(12));
+        mockMvc.perform(get("/api/v1/statistics/categories")
+                        .param("from", "2026-10-01").param("to", "2026-10-01").session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].category").value("胸"))
+                .andExpect(jsonPath("$[0].setCount").value(2))
+                .andExpect(jsonPath("$[0].volumeKg").value(760))
+                .andExpect(jsonPath("$[1].category").value("有酸素"));
+        mockMvc.perform(get("/api/v1/statistics/categories")
+                        .param("from", "2026-09-01").param("to", "2026-09-30").session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/v1/statistics/categories")
+                        .param("from", "2026-10-10").param("to", "2026-10-01").session(ownerSession))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/statistics/categories").param("from", "2026/10/01").session(ownerSession))
+                .andExpect(status().isBadRequest());
+
+        // 他人の記録は含まれず、他人側の集計にも本人の記録は含まれない
+        mockMvc.perform(get("/api/v1/statistics/categories").session(otherSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].category").value("胸"))
+                .andExpect(jsonPath("$[0].sessionCount").value(1))
+                .andExpect(jsonPath("$[0].setCount").value(1))
+                .andExpect(jsonPath("$[0].volumeKg").value(500));
+
+        mockMvc.perform(get("/api/v1/statistics/categories"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void returnsTheNewestOwnSessionWithTheExerciseForThePreviousValues() throws Exception {
         // 記録画面の前回値表示は GET /training-sessions?exerciseId=…&page=0&size=1 の先頭を使う
         MockHttpSession ownerSession = login(owner);
