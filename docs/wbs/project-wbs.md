@@ -209,6 +209,7 @@
 | 15.16 | 本人データのCSVエクスポート（設計書F-08） | 〇 | 2026/12/23 | `GET /api/v1/exports/training-sessions.csv`（1セット1行: 日付・記録メモ・種目名・セット番号・回数・秒数・重量kg・RPE・推定kcal）と`GET /api/v1/exports/body-measurements.csv`（測定日時・項目名・値・単位）を追加。認証済みの本人のデータだけを返し、UTF-8（BOM付き）・CRLF、Content-Dispositionはattachment。先頭が`=` `+` `-` `@` タブ 復帰のセルは`'`を付けて数式として解釈されないようにし（CSVインジェクション対策）、引用符・改行はエスケープ。アカウント画面に「データをダウンロード」を追加。Backend統合テスト2件、Frontend単体を追加 |
 | 15.17 | アカウント削除・本人データ全件削除（設計書F-09） | 〇 | 2026/12/23 | `DELETE /api/v1/auth/me`を追加。現在のパスワードで本人確認（不一致は400・`PASSWORD_MISMATCH`）、管理者（ADMIN）は自分を削除できない（409）。本人のセット・記録・メニュー・身体測定・推定・招待の紐づけ・本人の監査イベント・利用者を外部キーの依存順に1トランザクションで削除し、セッションを無効化。アカウント画面に「アカウントを削除」（現在のパスワードと確認チェック）を追加し、成功後はログアウトしてホームへ戻す。Backend統合テスト3件、Frontend単体を追加 |
 | 15.18 | バージョン番号の表示 | 〇 | 2026/12/23 | 版の正は`frontend/package.json`の`version`（初版1.0.0）。`vite.config.js`でビルド時に埋め込み、ヘッダーに`v1.0.0`（ツールチップにコミット）を表示。上げ方スクリプト`frontend/scripts/bump-version.mjs`、履歴`docs/versions.md`、運用ルールをAGENTS.mdに追加（`englishApp`と同じ方式） |
+| 15.19 | ログイン状態を30日続ける | 〇 | 2026/12/23 | 原因は、Cookieに有効期限がない・サーバーのセッション30分・メモリ保存でRenderの停止/再デプロイで消えること。Spring Session JDBC（V15`spring_session`）で保存し、Cookieとサーバーの有効期限を30日に。dev/テストは標準セッションのまま、`PersistentSessionTest`が実PostgreSQLでCookieだけの再認証・ログアウトでの削除を検証。実サーバーの再起動後もログインが続くことを確認。版を1.1.0に更新 |
 
 16. 利用者要望対応（2026/12/22）
 

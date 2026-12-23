@@ -59,3 +59,8 @@ dc restart backend                 # APIのみ再起動
 | 週次 | ディスク・メモリ確認、`dc logs`のエラー傾向確認 |
 | 月次 | OS・Docker・イメージの更新適用（適用前にバックアップ）、無料枠/請求確認 |
 | 四半期 | [復元テスト](backup-restore.md#4-復元テスト四半期ごと初回運用前) |
+
+## ログイン状態（セッション）の扱い
+
+- ログイン状態はDBの`spring_session`・`spring_session_attributes`に保存される（30日）。全員をログアウトさせるときは`DELETE FROM spring_session;`を実行する。
+- Spring SecurityやSpring Sessionのバージョンを上げると、保存済みのセッションを読めなくなることがある（Javaのシリアライズ形式が変わるため）。上げたリリースの前後で、利用者が再ログインになる、またはAPIが500を返すときは、`DELETE FROM spring_session;`で消す。

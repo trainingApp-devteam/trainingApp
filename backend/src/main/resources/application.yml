@@ -3,8 +3,10 @@ server:
   shutdown: graceful
   servlet:
     session:
-      timeout: 30m
+      # ログイン状態を保つ期間。セッションはDBに保存する（Render無料プランの停止・再デプロイで消えない）。Cookieの有効期限も同じ
+      timeout: ${SESSION_TIMEOUT:30d}
       cookie:
+        max-age: ${SESSION_COOKIE_MAX_AGE:30d}
         http-only: true
         secure: ${SESSION_COOKIE_SECURE:true}
         # 画面とAPIを別ドメインで配信する場合は none（secure も true のまま）
@@ -30,6 +32,11 @@ spring:
   sql:
     init:
       mode: never
+  session:
+    jdbc:
+      # テーブルはFlyway（V15）で作る。期限切れの削除は1日1回にする（毎分だとNeonが眠れず、無料枠のCU時間を使い切る）
+      initialize-schema: never
+      cleanup-cron: "0 0 4 * * *"
   jackson:
     serialization:
       write-dates-as-timestamps: false

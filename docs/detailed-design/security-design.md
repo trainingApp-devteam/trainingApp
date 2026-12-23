@@ -40,6 +40,7 @@
 - 同一オリジン配信とSpring Securityのサーバーセッションを第一案とする。
 - セッションCookieに`HttpOnly`, `Secure`, `SameSite=Lax`相当を設定し、本番ではHTTPSを強制する。
 - ログイン成功時にセッションIDをローテーションし、ログアウト時にサーバーセッションを失効させる。
+- ログイン状態は30日続く（Cookieの`Max-Age`とサーバー側の有効期限がどちらも30日。環境変数`SESSION_TIMEOUT`・`SESSION_COOKIE_MAX_AGE`で変えられる）。セッションはDB（`spring_session`・`spring_session_attributes`、Spring Session JDBC）に保存し、Render無料プランの停止・再デプロイでも切れない。Cookie名は`SESSION`、`HttpOnly`・`Secure`・`SameSite`は従来どおり。長く続く分、端末の紛失や共用端末ではログアウトを使う（ログアウトでDBのセッションも削除される）。期限切れの行は1日1回（4時）に削除する（毎分だとNeonが眠れず無料枠を使い切るため）。
 - アカウント削除（`DELETE /auth/me`）は現在のパスワードの再入力を必要とし、削除と同じ処理でサーバーセッションを失効させる。
 - Cookieベース認証ではCSRF保護を有効にする。状態変更APIでCSRFトークンを検証する。
 - CORSが必要な場合は許可Originを明示し、ワイルドカードと資格情報付きCookieを併用しない。
