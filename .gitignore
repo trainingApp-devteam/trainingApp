@@ -65,3 +65,6 @@ backend/build/
 playwright-report/
 test-results/
 !/.env.prod.example
+
+# VS Code / Eclipse の Java 拡張が作るビルド出力
+backend/bin/
