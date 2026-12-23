@@ -92,7 +92,7 @@ Oracle Cloud Always Freeを利用する場合は、無料枠の詳細と回収�
 | 要素 | サービス | 備考 |
 | --- | --- | --- |
 | 画面 | GitHub Pages（`.github/workflows/pages.yml`） | `VITE_BASE_PATH=/<repo>/`、`VITE_API_BASE_URL`でビルド。SPAの直リンク用に`404.html`を置く。非公開リポジトリでは有料プランが必要 |
-| API | Render Free（`render.yaml`、`backend/Dockerfile`） | 15分無通信で停止し起動に約1分。月750時間。JVMは`MaxRAMPercentage=70`・SerialGC |
+| API | Render Free（`render.yaml`、`backend/Dockerfile`） | 15分無通信で停止し起動に約1分。月750時間。JVMは`MaxRAMPercentage=70`・SerialGC・JITを軽量化（`TieredStopAtLevel=1`・`CICompilerCount=1`。CPUが約0.1コアのため、通常のJITでは起動が進まずポート検出が時間切れになった） |
 | DB | Neon Free（PostgreSQL） | 永続の無料プラン。1プロジェクト1GB・月100 CU時間。5分無通信でスケールゼロになり、次の接続で数百ミリ秒で復帰（削除はされない）。`sslmode=require`で直接接続（`-pooler`なしのホスト）。JDBCのタイムゾーンはJVMを`-Duser.timezone=UTC`に固定して合わせる |
 
 画面とAPIが別オリジンになるため、5章の「同一オリジン」の推奨から外れる。CORS（許可オリジンを限定、資格情報付き）、`SameSite=None; Secure`のCookie、レスポンスヘッダーによるCSRFトークンの受け渡しで対応する（API設計書）。別サイトのCookieを制限するブラウザー（Safari等）でログインを保てない場合は、独自ドメインで画面とAPIを同一サイトにそろえる。上記の無料枠は2026-10-18（DBは2026-12-22）時点の公開情報で、採用前に公式で再確認する。DBは当初Aiven for MySQLの無料プランを使っていたが、Aivenが無料MySQLの新規作成を廃止したため、Neonへ移行した（MySQLのマイグレーションV1〜V12はPostgreSQL構文へ書き換え、既存データの移行はしない）。
