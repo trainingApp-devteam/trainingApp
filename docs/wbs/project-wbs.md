@@ -206,6 +206,7 @@
 | 15.13 | テスト（15.7〜15.12） | 〇 | 2026/10/18 | Frontend単体117件、Backend統合（見積もりAPI・記録形式・別ドメイン構成`CrossSiteFrontendTest`を追加）、E2E 6件（作成時の予定kcal表示を追加）が成功。GitHub Pages用ビルドでベースパスとAPIのURLが入ることを確認 |
 | 15.14 | DBをAiven for MySQLからNeon（PostgreSQL）へ移行 | 〇 | 2026/12/22 | Aivenが無料MySQLの新規作成を廃止したため。Flyway V1〜V12をPostgreSQL構文へ書き換え（本番データなしのため例外）、ドライバ・Flyway・`ExerciseController`の検索（`ILIKE`・NULLパラメータのCAST）・Dockerfile（JVMをUTC固定）・compose・バックアップスクリプト・手順書を更新。Backend統合テストは組み込みPostgreSQL（zonky）で実行。Neonでの実環境確認: Renderへデプロイし、Flyway V1〜V12の適用・`/actuator/health`・別ドメインのCORS/CSRFを確認。無料プランのCPU（約0.1コア）で起動が止まったため`JAVA_TOOL_OPTIONS`にJIT軽量化（`TieredStopAtLevel=1`・`CICompilerCount=1`）を追加して起動できた（2026/12/23） |
 | 15.15 | プルリクエストの自動マージ | 〇 | 2026/12/23 | `.github/workflows/auto-merge.yml`（`main`宛ての非ドラフトPRに`gh pr merge --auto`）と手順書`operations/auto-merge.md`。マージ条件はCI（frontend・backend・E2E）の成功のみ。ブランチ保護・`AUTO_MERGE_TOKEN`の登録は管理者の設定が必要 |
+| 15.18 | バージョン番号の表示 | 〇 | 2026/12/23 | 版の正は`frontend/package.json`の`version`（初版1.0.0）。`vite.config.js`でビルド時に埋め込み、ヘッダーに`v1.0.0`（ツールチップにコミット）を表示。上げ方スクリプト`frontend/scripts/bump-version.mjs`、履歴`docs/versions.md`、運用ルールをAGENTS.mdに追加（`englishApp`と同じ方式） |
 
 16. 利用者要望対応（2026/12/22）
 

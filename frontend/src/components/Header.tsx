@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
+import { APP_COMMIT, APP_VERSION } from '../utils/buildInfo'
 
 export const navItems = [
   { to: '/record', label: '記録' },
@@ -60,10 +61,13 @@ export default function Header(): JSX.Element {
   return (
     <header className="w-full bg-gray-800 text-white shadow-sm">
       <div className="container mx-auto px-4 py-3 flex items-center justify-between gap-3">
-        <Link to="/" className="flex shrink-0 items-center gap-2 text-xl font-bold">
-          <img src={`${import.meta.env.BASE_URL}otter.svg`} alt="" width={36} height={36} className="h-9 w-9" />
-          TrainingApp
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link to="/" className="flex shrink-0 items-center gap-2 text-xl font-bold">
+            <img src={`${import.meta.env.BASE_URL}otter.svg`} alt="" width={36} height={36} className="h-9 w-9" />
+            TrainingApp
+          </Link>
+          <span className="text-xs text-gray-300" title={APP_COMMIT ? `版 ${APP_VERSION}（commit ${APP_COMMIT}）` : `版 ${APP_VERSION}`}>v{APP_VERSION}</span>
+        </div>
         <div className="flex min-w-0 items-center gap-3">
           {account ? (
             <>
