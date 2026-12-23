@@ -9,11 +9,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -856,6 +860,87 @@ class ApiIntegrationTest {
                 .contentType("application/json")
                 .content("{\"exerciseId\":" + exerciseId + ",\"basis\":\"" + basis + "\",\"rpe\":" + rpe
                         + ",\"bodyWeightKg\":" + bodyWeightKg + "," + amount + "}"));
+    }
+
+    @Test
+    void exportsOnlyTheLoggedInUsersTrainingSessionsAsCsvWithSafeCells() throws Exception {
+        MockHttpSession ownerSession = login(owner);
+        MockHttpSession otherSession = login(other);
+        long bench = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'bench_press'", Long.class);
+        long estimateId = objectMapper.readTree(estimate(ownerSession, bench, "REP", 8, "60", "\"reps\":10")
+                .andReturn().getResponse().getContentAsString()).get("estimateId").asLong();
+
+        createSession(ownerSession, objectMapper.writeValueAsString(Map.of(
+                "trainingDate", "2026-12-23", "note", "=1+1",
+                "exercises", java.util.List.of(Map.of("exerciseId", bench, "sets", java.util.List.of(
+                        Map.of("reps", 10, "weightKg", 40, "rpe", 8, "calorieEstimateId", estimateId),
+                        Map.of("reps", 8, "weightKg", 40.5)))))));
+        createSession(ownerSession, objectMapper.writeValueAsString(Map.of(
+                "trainingDate", "2026-12-21", "note", "@SUM(A1),\"引用\"\n次行",
+                "exercises", java.util.List.of(Map.of("exerciseId", bench, "sets", java.util.List.of(Map.of("reps", 5)))))));
+        createSession(ownerSession, objectMapper.writeValueAsString(Map.of(
+                "trainingDate", "2026-12-20", "note", "+81",
+                "exercises", java.util.List.of(Map.of("exerciseId", bench, "sets", java.util.List.of(Map.of("reps", 5)))))));
+        createSession(otherSession, objectMapper.writeValueAsString(Map.of(
+                "trainingDate", "2026-12-23", "note", "OTHER-SECRET",
+                "exercises", java.util.List.of(Map.of("exerciseId", bench, "sets", java.util.List.of(Map.of("reps", 3)))))));
+
+        MvcResult exported = mockMvc.perform(get("/api/v1/exports/training-sessions.csv").session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"training-sessions.csv\""))
+                .andReturn();
+        assertTrue(exported.getResponse().getContentType().startsWith("text/csv"));
+        String csv = csvBody(exported.getResponse().getContentAsByteArray());
+
+        assertTrue(csv.startsWith("日付,記録メモ,種目名,セット番号,回数,秒数,重量kg,RPE,推定kcal\r\n"));
+        assertTrue(csv.contains("2026-12-23,'=1+1,ベンチプレス,1,10,,40.00,8,3.15\r\n"));
+        assertTrue(csv.contains("2026-12-23,'=1+1,ベンチプレス,2,8,,40.50,,\r\n"));
+        assertTrue(csv.contains("2026-12-21,\"'@SUM(A1),\"\"引用\"\"\n次行\",ベンチプレス,1,5,,,,\r\n"));
+        assertTrue(csv.contains("2026-12-20,'+81,ベンチプレス,1,5,,,,\r\n"));
+        assertFalse(csv.contains("OTHER-SECRET"));
+
+        MvcResult otherExported = mockMvc.perform(get("/api/v1/exports/training-sessions.csv").session(otherSession))
+                .andExpect(status().isOk())
+                .andReturn();
+        String otherCsv = csvBody(otherExported.getResponse().getContentAsByteArray());
+        assertTrue(otherCsv.contains("OTHER-SECRET"));
+        assertFalse(otherCsv.contains("=1+1"));
+
+        mockMvc.perform(get("/api/v1/exports/training-sessions.csv"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void exportsOnlyTheLoggedInUsersBodyMeasurementsAsCsv() throws Exception {
+        MockHttpSession ownerSession = login(owner);
+        MockHttpSession otherSession = login(other);
+        mockMvc.perform(post("/api/v1/body-measurements")
+                        .session(ownerSession)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"measurementTypeCode\":\"weight_kg\",\"measuredAt\":\"2026-12-23T01:15:00Z\",\"value\":65.5}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/v1/body-measurements")
+                        .session(otherSession)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"measurementTypeCode\":\"weight_kg\",\"measuredAt\":\"2026-12-23T01:15:00Z\",\"value\":99.9}"))
+                .andExpect(status().isCreated());
+
+        MvcResult exported = mockMvc.perform(get("/api/v1/exports/body-measurements.csv").session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"body-measurements.csv\""))
+                .andReturn();
+
+        assertEquals("測定日時,項目名,値,単位\r\n2026-12-23T01:15:00Z,体重,65.500,kg\r\n",
+                csvBody(exported.getResponse().getContentAsByteArray()));
+    }
+
+    // 先頭のUTF-8 BOMを確認したうえで、BOMを除いた本文を返す
+    private static String csvBody(byte[] bytes) {
+        assertTrue(bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF,
+                "CSVの先頭はUTF-8のBOMでなければならない");
+        return new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
     }
 
     @Test

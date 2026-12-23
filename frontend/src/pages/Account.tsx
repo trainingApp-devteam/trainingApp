@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react"
 import { useLocation, useNavigate } from 'react-router-dom'
 import { acceptInvitation, Account as AccountInfo, changePassword, getCurrentAccount, login, updateAccount } from '../api/auth'
 import { onAuthChanged } from '../api/authEvents'
+import { downloadExport, ExportKind } from '../api/exports'
 import { ui } from '../styles/ui'
 
 export default function Account(): JSX.Element {
@@ -101,6 +102,7 @@ export default function Account(): JSX.Element {
         <div className="mt-4 max-w-md space-y-4">
           <DisplayNameForm current={current} onChanged={setCurrent} />
           <PasswordForm />
+          <DataExportForm />
         </div>
       )}
     </div>
@@ -140,6 +142,38 @@ function DisplayNameForm({ current, onChanged }: { current: AccountInfo; onChang
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
       {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
     </form>
+  )
+}
+
+// 本人のデータをCSVで保存する（認証済みの利用者だけに表示する）
+function DataExportForm(): JSX.Element {
+  const [busy, setBusy] = useState<ExportKind | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function download(kind: ExportKind) {
+    setBusy(kind)
+    setError(null)
+    try {
+      await downloadExport(kind)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'ダウンロードできませんでした')
+    } finally { setBusy(null) }
+  }
+
+  return (
+    <section className={ui.card} aria-labelledby="account-export-heading">
+      <h3 id="account-export-heading" className={ui.cardTitle}>データをダウンロード</h3>
+      <p className={`mb-3 ${ui.muted}`}>自分の記録だけをCSVで保存します。Excelで開けます。</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy !== null} onClick={() => download('training-sessions')} className={ui.btnSecondary}>
+          {busy === 'training-sessions' ? '準備中...' : 'トレーニング記録CSV'}
+        </button>
+        <button type="button" disabled={busy !== null} onClick={() => download('body-measurements')} className={ui.btnSecondary}>
+          {busy === 'body-measurements' ? '準備中...' : '身体測定CSV'}
+        </button>
+      </div>
+      {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
+    </section>
   )
 }
 

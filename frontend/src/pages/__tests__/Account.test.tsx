@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Account from '../Account'
 import { acceptInvitation, changePassword, getCurrentAccount, login, updateAccount } from '../../api/auth'
+import { downloadExport } from '../../api/exports'
 
 vi.mock('../../api/auth', () => ({
   getCurrentAccount: vi.fn(),
@@ -11,6 +12,7 @@ vi.mock('../../api/auth', () => ({
   updateAccount: vi.fn(),
   changePassword: vi.fn(),
 }))
+vi.mock('../../api/exports', () => ({ downloadExport: vi.fn() }))
 
 const member = { id: 2, username: 'taro', displayName: '太郎', role: 'USER' as const }
 
@@ -43,6 +45,7 @@ describe('Account screen when logged out', () => {
 
     expect(await screen.findByRole('button', { name: 'ログイン' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /ログイン/ })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'トレーニング記録CSV' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
   })
@@ -169,6 +172,28 @@ describe('Account screen when logged in', () => {
 
     expect(within(form).getByRole('alert')).toHaveTextContent('アカウント名を入力してください')
     expect(updateAccount).not.toHaveBeenCalled()
+  })
+
+  test('downloads the training session and body measurement CSVs', async () => {
+    const user = userEvent.setup()
+    vi.mocked(downloadExport).mockReset().mockResolvedValue(undefined)
+    renderAccount()
+
+    await user.click(await screen.findByRole('button', { name: 'トレーニング記録CSV' }))
+    expect(downloadExport).toHaveBeenLastCalledWith('training-sessions')
+    await user.click(screen.getByRole('button', { name: '身体測定CSV' }))
+    expect(downloadExport).toHaveBeenLastCalledWith('body-measurements')
+    expect(downloadExport).toHaveBeenCalledTimes(2)
+  })
+
+  test('shows the error when the CSV download fails', async () => {
+    const user = userEvent.setup()
+    vi.mocked(downloadExport).mockReset().mockRejectedValue(new Error('APIエラー (500)'))
+    renderAccount()
+
+    await user.click(await screen.findByRole('button', { name: 'トレーニング記録CSV' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('APIエラー (500)')
   })
 
   test('changes the password after confirming the new one', async () => {

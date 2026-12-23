@@ -16,6 +16,7 @@ tags:
   - name: Body measurements
   - name: Routines
   - name: Statistics
+  - name: Exports
 paths:
   /auth/csrf:
     get:
@@ -471,6 +472,28 @@ paths:
       responses:
         '204': { description: Deleted }
         '404': { $ref: '#/components/responses/Error' }
+  /exports/training-sessions.csv:
+    get:
+      tags: [Exports]
+      summary: Download the current user's training sets as CSV (one set per row, UTF-8 with BOM)
+      responses:
+        '200':
+          description: CSV attachment. Only the current user's sessions are included. Cells that start with = + - @ tab or CR are prefixed with a single quote.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+  /exports/body-measurements.csv:
+    get:
+      tags: [Exports]
+      summary: Download the current user's body measurements as CSV (UTF-8 with BOM)
+      responses:
+        '200':
+          description: CSV attachment. Only the current user's measurements are included.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     sessionCookie:
