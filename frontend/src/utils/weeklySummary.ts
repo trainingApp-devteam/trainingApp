@@ -45,3 +45,8 @@ export function formatMonthDayWithWeekday(date: string): string {
   const local = new Date(year, month - 1, day)
   return `${month}/${day}（${weekdays[local.getDay()]}）`
 }
+
+// 'YYYY-MM-DD' を「12/21(月)」の形にする（一覧用の短い表記）
+export function formatShortDate(date: string): string {
+  return formatMonthDayWithWeekday(date).replace('（', '(').replace('）', ')')
+}
