@@ -18,6 +18,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -151,6 +152,56 @@ public class AuthController {
                 userId, userId);
         request.changeSessionId();
         return ResponseEntity.noContent().build();
+    }
+
+    // 現在のパスワードで本人確認し、本人の全データを削除してセッションを無効化する。管理者は自分を削除できない
+    @DeleteMapping("/me")
+    @Transactional
+    ResponseEntity<Void> deleteMe(@RequestBody Map<String, Object> body, Authentication authentication, HttpServletRequest request) {
+        if (!(body.get("password") instanceof String password) || password.isEmpty()) {
+            throw ApiValues.invalid("password");
+        }
+        Map<String, Object> user = jdbc.query("SELECT id, password_hash, role FROM users WHERE username = ?", row -> {
+            if (!row.next()) {
+                throw ApiValues.notFound();
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("id", row.getLong("id"));
+            result.put("hash", row.getString("password_hash"));
+            result.put("role", row.getString("role"));
+            return result;
+        }, authentication.getName());
+        if (!passwordEncoder.matches(password, (String) user.get("hash"))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_MISMATCH", "現在のパスワードが正しくありません。", "password");
+        }
+        if ("ADMIN".equals(user.get("role"))) {
+            throw new ApiException(HttpStatus.CONFLICT, "ADMIN_ACCOUNT", "管理者アカウントは削除できません。", null);
+        }
+        deleteAccountData((long) user.get("id"));
+        SecurityContextHolder.clearContext();
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    // 利用者の全データを外部キーの依存順に削除する（呼び出し元のトランザクションで実行し、途中で失敗したら全体を取り消す）
+    private void deleteAccountData(long userId) {
+        jdbc.update("DELETE FROM set_records WHERE session_exercise_id IN "
+                + "(SELECT se.id FROM session_exercises se JOIN training_sessions s ON s.id = se.session_id WHERE s.user_id = ?)", userId);
+        jdbc.update("DELETE FROM session_exercises WHERE session_id IN (SELECT id FROM training_sessions WHERE user_id = ?)", userId);
+        jdbc.update("DELETE FROM training_sessions WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM routine_exercises WHERE routine_id IN (SELECT id FROM routines WHERE user_id = ?)", userId);
+        jdbc.update("DELETE FROM routines WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM body_measurements WHERE user_id = ?", userId);
+        // 記録のセットは上で削除済みのため、この利用者の推定は参照されていない
+        jdbc.update("DELETE FROM exercise_calorie_estimates WHERE user_id = ?", userId);
+        // 招待は管理者が作成した記録として残し、利用者との紐づけだけを外す
+        jdbc.update("UPDATE invitations SET requested_user_id = NULL WHERE requested_user_id = ?", userId);
+        // 監査ログのうち本人が操作したものだけ削除する（管理者が本人に対して行った操作の記録は残す）
+        jdbc.update("DELETE FROM audit_events WHERE actor_user_id = ?", userId);
+        jdbc.update("DELETE FROM users WHERE id = ?", userId);
     }
 
     private Map<String, Object> currentAccount(String username) {

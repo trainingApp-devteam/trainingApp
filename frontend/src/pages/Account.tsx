@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { useLocation, useNavigate } from 'react-router-dom'
-import { acceptInvitation, Account as AccountInfo, changePassword, getCurrentAccount, login, updateAccount } from '../api/auth'
+import { acceptInvitation, Account as AccountInfo, changePassword, deleteAccount, getCurrentAccount, login, updateAccount } from '../api/auth'
 import { onAuthChanged } from '../api/authEvents'
 import { downloadExport, ExportKind } from '../api/exports'
 import { ui } from '../styles/ui'
@@ -103,6 +103,7 @@ export default function Account(): JSX.Element {
           <DisplayNameForm current={current} onChanged={setCurrent} />
           <PasswordForm />
           <DataExportForm />
+          <DeleteAccountForm />
         </div>
       )}
     </div>
@@ -174,6 +175,44 @@ function DataExportForm(): JSX.Element {
       </div>
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
     </section>
+  )
+}
+
+// アカウントと本人のデータの削除（元に戻せない操作）。現在のパスワードと確認チェックがそろったときだけ実行できる
+function DeleteAccountForm(): JSX.Element {
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    if (!password) return setError('現在のパスワードを入力してください')
+    if (!confirmed) return setError('削除することを確認するチェックを入れてください')
+    setBusy(true)
+    try {
+      await deleteAccount(password)
+      navigate('/', { replace: true })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'アカウントを削除できませんでした')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className={ui.dangerCard} aria-labelledby="account-delete-heading">
+      <h3 id="account-delete-heading" className={ui.cardTitle}>アカウントを削除</h3>
+      <p className={`mb-3 ${ui.muted}`}>アカウントと、記録・身体測定・メニューなど本人のデータをすべて削除します。削除したデータは元に戻せません。</p>
+      <div className="mb-3"><label htmlFor="account-delete-password" className={ui.label}>現在のパスワード（本人確認）</label>
+        <input id="account-delete-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className={ui.input} /></div>
+      <label className={`mb-4 flex items-start gap-2 ${ui.muted}`}>
+        <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} className="mt-1" />
+        <span>元に戻せないことを理解したうえで、このアカウントと本人のデータを削除します</span>
+      </label>
+      <button type="submit" disabled={busy || !password || !confirmed} className={ui.btnDanger}>{busy ? '削除中...' : 'アカウントを削除'}</button>
+      {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
+    </form>
   )
 }
 

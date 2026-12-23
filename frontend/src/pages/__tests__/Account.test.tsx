@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Account from '../Account'
-import { acceptInvitation, changePassword, getCurrentAccount, login, updateAccount } from '../../api/auth'
+import { acceptInvitation, changePassword, deleteAccount, getCurrentAccount, login, updateAccount } from '../../api/auth'
 import { downloadExport } from '../../api/exports'
 
 vi.mock('../../api/auth', () => ({
@@ -11,6 +11,7 @@ vi.mock('../../api/auth', () => ({
   acceptInvitation: vi.fn(),
   updateAccount: vi.fn(),
   changePassword: vi.fn(),
+  deleteAccount: vi.fn(),
 }))
 vi.mock('../../api/exports', () => ({ downloadExport: vi.fn() }))
 
@@ -194,6 +195,39 @@ describe('Account screen when logged in', () => {
     await user.click(await screen.findByRole('button', { name: 'トレーニング記録CSV' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('APIエラー (500)')
+  })
+
+  test('deletes the account only after the password and the confirmation, then goes to the home screen', async () => {
+    const user = userEvent.setup()
+    vi.mocked(deleteAccount).mockReset().mockResolvedValue(undefined)
+    renderAccount()
+    const form = await screen.findByRole('form', { name: 'アカウントを削除' })
+    const button = within(form).getByRole('button', { name: 'アカウントを削除' })
+
+    expect(button).toBeDisabled()
+    await user.type(within(form).getByLabelText('現在のパスワード（本人確認）'), 'test-password-123')
+    expect(button).toBeDisabled()
+    await user.click(within(form).getByRole('checkbox'))
+    expect(button).toBeEnabled()
+    await user.click(button)
+
+    expect(deleteAccount).toHaveBeenCalledWith('test-password-123')
+    expect(await screen.findByText('moved to /')).toBeInTheDocument()
+  })
+
+  test('keeps the account and shows the error when the password is wrong', async () => {
+    const user = userEvent.setup()
+    vi.mocked(deleteAccount).mockReset().mockRejectedValue(new Error('現在のパスワードが正しくありません。'))
+    renderAccount()
+    const form = await screen.findByRole('form', { name: 'アカウントを削除' })
+
+    await user.type(within(form).getByLabelText('現在のパスワード（本人確認）'), 'wrong-password')
+    await user.click(within(form).getByRole('checkbox'))
+    await user.click(within(form).getByRole('button', { name: 'アカウントを削除' }))
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent('現在のパスワードが正しくありません。')
+    expect(screen.queryByText(/moved to/)).not.toBeInTheDocument()
+    expect(screen.getByText('太郎')).toBeInTheDocument()
   })
 
   test('changes the password after confirming the new one', async () => {

@@ -725,6 +725,120 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void deletesTheLoggedInAccountAndItsDataButKeepsOtherUsersData() throws Exception {
+        MockHttpSession ownerSession = login(owner);
+        MockHttpSession otherSession = login(other);
+        MockHttpSession adminSession = login(admin);
+        long ownerId = jdbc.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, owner);
+        long otherId = jdbc.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, other);
+        long bench = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'bench_press'", Long.class);
+        long squat = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'squat'", Long.class);
+        long estimateId = objectMapper.readTree(estimate(ownerSession, bench, "REP", 8, "60", "\"reps\":10")
+                .andReturn().getResponse().getContentAsString()).get("estimateId").asLong();
+        createSession(ownerSession, "{\"trainingDate\":\"2026-12-23\",\"exercises\":[{\"exerciseId\":" + bench
+                + ",\"sets\":[{\"reps\":10,\"rpe\":8,\"calorieEstimateId\":" + estimateId + "}]}]}");
+        MvcResult otherRecord = mockMvc.perform(post("/api/v1/training-sessions")
+                        .session(otherSession)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"trainingDate\":\"2026-12-23\",\"exercises\":[{\"exerciseId\":" + squat + ",\"sets\":[{\"reps\":5}]}]}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long otherRecordId = objectMapper.readTree(otherRecord.getResponse().getContentAsString()).path("id").asLong();
+        mockMvc.perform(post("/api/v1/routines").session(ownerSession).with(csrf()).contentType("application/json")
+                .content("{\"name\":\"朝メニュー\",\"exerciseIds\":[" + bench + "]}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/v1/body-measurements").session(ownerSession).with(csrf()).contentType("application/json")
+                .content("{\"measurementTypeCode\":\"weight_kg\",\"measuredAt\":\"2026-12-23T01:15:00Z\",\"value\":65.5}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/v1/body-measurements").session(otherSession).with(csrf()).contentType("application/json")
+                .content("{\"measurementTypeCode\":\"weight_kg\",\"measuredAt\":\"2026-12-23T01:15:00Z\",\"value\":70}"))
+                .andExpect(status().isCreated());
+        String invitationToken = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
+        jdbc.update("INSERT INTO invitations (token_hash, created_by_user_id, requested_user_id, expires_at) VALUES (?, "
+                + "(SELECT id FROM users WHERE username = ?), ?, CURRENT_TIMESTAMP(6))",
+                invitationToken, admin, ownerId);
+        jdbc.update("INSERT INTO audit_events (actor_user_id, action, target_type, target_id) VALUES (?, 'PASSWORD_CHANGED', 'USER', ?)",
+                ownerId, ownerId);
+
+        mockMvc.perform(delete("/api/v1/auth/me")
+                        .session(ownerSession)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"password\":\"test-password-123\"}"))
+                .andExpect(status().isNoContent());
+
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE id = ?", Integer.class, ownerId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM training_sessions WHERE user_id = ?", Integer.class, ownerId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM set_records r JOIN session_exercises se ON se.id = r.session_exercise_id "
+                + "JOIN training_sessions s ON s.id = se.session_id WHERE s.user_id = ?", Integer.class, ownerId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM routines WHERE user_id = ?", Integer.class, ownerId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM body_measurements WHERE user_id = ?", Integer.class, ownerId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM exercise_calorie_estimates WHERE user_id = ?", Integer.class, ownerId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ?", Integer.class, ownerId));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM invitations WHERE token_hash = ? AND requested_user_id IS NULL",
+                Integer.class, invitationToken));
+
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE id = ?", Integer.class, otherId));
+        mockMvc.perform(get("/api/v1/training-sessions/{id}", otherRecordId).session(otherSession))
+                .andExpect(status().isOk());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM body_measurements WHERE user_id = ?", Integer.class, otherId));
+
+        mockMvc.perform(get("/api/v1/auth/me").session(ownerSession))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/auth/me").session(adminSession))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void keepsTheAccountWhenThePasswordIsWrongOrMissingAndRequiresCsrf() throws Exception {
+        MockHttpSession session = login(owner);
+        createSession(session, "{\"trainingDate\":\"2026-12-23\",\"exercises\":[{\"exerciseId\":"
+                + jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'squat'", Long.class) + ",\"sets\":[{\"reps\":5}]}]}");
+
+        mockMvc.perform(delete("/api/v1/auth/me")
+                        .session(session)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"password\":\"wrong-password-000\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PASSWORD_MISMATCH"));
+        mockMvc.perform(delete("/api/v1/auth/me")
+                        .session(session)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("password"));
+        mockMvc.perform(delete("/api/v1/auth/me")
+                        .session(session)
+                        .contentType("application/json")
+                        .content("{\"password\":\"test-password-123\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/auth/me").session(session))
+                .andExpect(status().isOk());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM training_sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)",
+                Integer.class, owner));
+    }
+
+    @Test
+    void administratorCannotDeleteTheirOwnAccount() throws Exception {
+        MockHttpSession adminSession = login(admin);
+
+        mockMvc.perform(delete("/api/v1/auth/me")
+                        .session(adminSession)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"password\":\"test-password-123\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ADMIN_ACCOUNT"));
+
+        mockMvc.perform(get("/api/v1/auth/me").session(adminSession))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void usersCannotCreateChangeOrDeleteExercises() throws Exception {
         MockHttpSession session = login(owner);
         long bench = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'bench_press'", Long.class);
