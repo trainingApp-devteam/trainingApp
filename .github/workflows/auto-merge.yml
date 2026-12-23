@@ -1,0 +1,31 @@
+name: Auto merge
+
+# main 宛てのプルリクエスト（ドラフト以外）に自動マージを設定する。
+# 実際のマージは、ブランチ保護で必須にしたCIがすべて成功した時点でGitHubが行う（手順: docs/operations/auto-merge.md）。
+# 自動マージを止めたいPRは、ドラフトにするか、PR画面の「Disable auto-merge」を押す。
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, reopened, ready_for_review ]
+
+permissions:
+  contents: read
+
+jobs:
+  enable-auto-merge:
+    name: Enable auto-merge
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable auto-merge
+        env:
+          # GITHUB_TOKEN で有効化すると、マージ後のpushでPagesデプロイなどのワークフローが動かないため、
+          # 個人アクセストークン（Secrets: AUTO_MERGE_TOKEN）を使う。
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Secrets の AUTO_MERGE_TOKEN が未設定です（docs/operations/auto-merge.md を参照）" >&2
+            exit 1
+          fi
+          gh pr merge --auto --merge "$PR_URL"
