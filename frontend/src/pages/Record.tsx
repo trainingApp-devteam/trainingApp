@@ -8,6 +8,7 @@ import { createRecord, previewCalories, withCalorieEstimates } from '../api/reco
 import type { SetItem } from '../api/records'
 import { listRoutines } from '../api/routines'
 import { localDateString } from '../utils/date'
+import { findPersonalBests } from '../utils/personalBest'
 import MusicPlayer, { parsePlaylistId } from '../components/MusicPlayer'
 import PlanForm from '../components/record/PlanForm'
 import PlanSetsModal from '../components/record/PlanSetsModal'
@@ -271,8 +272,10 @@ export default function Record(): JSX.Element {
     setLoading(true)
     try {
       const calculatedSets = await withCalorieEstimates(sets, bodyWeightKg)
+      // 自己ベストは保存前の記録と比べる
+      const personalBests = await findPersonalBests(calculatedSets)
       await createRecord({ date, note: note.trim() || undefined, exerciseId: sets[0].exerciseId || exerciseId, sets: calculatedSets })
-      navigate('/history')
+      navigate('/history', { state: { personalBests } })
     } catch (err: any) {
       setError(err.message || '保存に失敗しました')
     } finally { setLoading(false) }

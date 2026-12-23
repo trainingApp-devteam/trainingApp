@@ -77,6 +77,11 @@ public class StatisticsController {
                        MAX(r.weight_kg) AS max_weight,
                        SUM(CASE WHEN r.reps IS NOT NULL AND r.weight_kg IS NOT NULL THEN r.weight_kg * r.reps ELSE 0 END) AS volume,
                        SUM(CASE WHEN r.reps IS NOT NULL AND r.weight_kg IS NOT NULL THEN 1 ELSE 0 END) AS volume_sets,
+                       MAX(CASE
+                               WHEN r.reps IS NULL OR r.weight_kg IS NULL THEN NULL
+                               WHEN r.reps = 1 THEN r.weight_kg
+                               ELSE r.weight_kg * (30 + r.reps) / 30.0
+                           END) AS estimated_one_rm,
                        SUM(COALESCE(r.reps, 0)) AS total_reps,
                        SUM(COALESCE(r.duration_seconds, 0)) AS total_seconds,
                        COUNT(r.id) AS set_count,
@@ -105,6 +110,8 @@ public class StatisticsController {
             // 重量を入力したセットがない場合は最大重量なし。回数と重量が両方あるセットがない場合はトレーニング量なし
             point.put("maxWeightKg", row.getBigDecimal("max_weight"));
             point.put("volumeKg", row.getInt("volume_sets") == 0 ? null : scale(row.getBigDecimal("volume")));
+            // 推定1RM（Epleyの式。1回のときは重量そのまま）。回数と重量が両方あるセットがなければなし
+            point.put("estimatedOneRmKg", scale(row.getBigDecimal("estimated_one_rm")));
             point.put("totalReps", row.getInt("total_reps"));
             point.put("totalDurationSeconds", row.getInt("total_seconds"));
             point.put("setCount", row.getInt("set_count"));

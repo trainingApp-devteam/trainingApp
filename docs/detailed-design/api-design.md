@@ -199,7 +199,7 @@
 ## 8. 消費カロリー・集計
 
 - `GET /statistics/exercises`は本人が記録したことのある種目を、最終実施日の新しい順に`exerciseId`, `exerciseName`, `category`, `sessionCount`, `lastTrainingDate`で返す。
-- `GET /statistics/exercises/{exerciseId}`は本人の種目履歴のみ返す。`from`/`to`（`YYYY-MM-DD`、任意、`from > to`は`400`）で期間を絞る。存在しない種目は`404`。`points`は記録（セッション）ごとに古い順で、`trainingDate`, `maxWeightKg`, `volumeKg`, `totalReps`, `totalDurationSeconds`, `setCount`, `estimatedCaloriesKcal`を持つ。重量のない記録の`maxWeightKg`、回数と重量が両方あるセットのない記録の`volumeKg`は`null`（0にしない）。
+- `GET /statistics/exercises/{exerciseId}`は本人の種目履歴のみ返す。`from`/`to`（`YYYY-MM-DD`、任意、`from > to`は`400`）で期間を絞る。存在しない種目は`404`。`points`は記録（セッション）ごとに古い順で、`trainingDate`, `maxWeightKg`, `volumeKg`, `estimatedOneRmKg`, `totalReps`, `totalDurationSeconds`, `setCount`, `estimatedCaloriesKcal`を持つ。重量のない記録の`maxWeightKg`、回数と重量が両方あるセットのない記録の`volumeKg`と`estimatedOneRmKg`は`null`（0にしない）。`estimatedOneRmKg`は回数と重量が両方あるセットの 重量×(1+回数÷30)（1回は重量そのまま）の最大値。
 - `GET /statistics/categories`は本人の記録を種目のカテゴリーごとに集計し、配列で`category`（未設定は「その他」）, `sessionCount`（その部位を含む記録の数）, `setCount`, `totalReps`, `totalDurationSeconds`, `volumeKg`を返す。`from`/`to`（`YYYY-MM-DD`、任意、`from > to`は`400`）で期間を絞る。記録が無い部位は含めない。並びは`setCount`の多い順、同数なら部位名。`volumeKg`は回数と重量が両方あるセットの合計で、該当するセットがなければ`0`。
 - 体重・体脂肪率の推移は既存の`GET /body-measurements?measurementTypeCode=...&from=...`をページングして取得する。
 - 最大重量は重量が存在するセットから計算する。

@@ -41,6 +41,7 @@ export default function Progress(): JSX.Element {
   const series = (pick: (p: (typeof points)[number]) => number | null): ChartPoint[] =>
     points.flatMap((p) => { const y = pick(p); return y === null ? [] : [{ x: p.trainingDate, y }] })
   const maxWeight = series((p) => p.maxWeightKg)
+  const oneRm = series((p) => p.estimatedOneRmKg ?? null)
   const volume = series((p) => p.volumeKg)
   const reps = series((p) => (p.totalReps > 0 ? p.totalReps : null))
   const minutes = series((p) => (p.totalDurationSeconds > 0 ? p.totalDurationSeconds / 60 : null))
@@ -90,7 +91,7 @@ export default function Progress(): JSX.Element {
               <div className="space-y-6">
                 <p className={ui.muted}>記録ごとに1点を表示します（{points.length}件）。</p>
                 {hasWeight && (
-                  <LineChart title="最大重量" unit="kg" points={maxWeight} note="重量を入力したセットの最大値。重量のない記録は点を表示しません。" />
+                  <LineChart title="最大重量" unit="kg" points={maxWeight} seriesLabel="最大重量" secondary={oneRm.length > 0 ? { label: '推定1RM', points: oneRm } : undefined} note="重量を入力したセットの最大値。推定1RMは 重量×(1+回数÷30)（1回は重量そのまま）の最大値。重量のない記録は点を表示しません。" />
                 )}
                 {volume.length > 0 && (
                   <LineChart title="トレーニング量" unit="kg" digits={0} points={volume} note="重量×回数の合計。時間で記録したセットと重量のないセットは含みません。" />

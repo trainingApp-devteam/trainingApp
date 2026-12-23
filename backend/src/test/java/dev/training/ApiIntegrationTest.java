@@ -935,12 +935,15 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.points[0].maxWeightKg").value(45))
                 // 40*10 + 45*8; the time set has no reps so it is not part of the volume
                 .andExpect(jsonPath("$.points[0].volumeKg").value(760))
+                // Epley: the best of 40*(1+10/30)=53.33 and 45*(1+8/30)=57
+                .andExpect(jsonPath("$.points[0].estimatedOneRmKg").value(57.0))
                 .andExpect(jsonPath("$.points[0].totalReps").value(18))
                 .andExpect(jsonPath("$.points[0].totalDurationSeconds").value(30))
                 .andExpect(jsonPath("$.points[0].setCount").value(3))
                 // no weight entered: no max weight and no volume, not zero
                 .andExpect(jsonPath("$.points[1].maxWeightKg").isEmpty())
                 .andExpect(jsonPath("$.points[1].volumeKg").isEmpty())
+                .andExpect(jsonPath("$.points[1].estimatedOneRmKg").isEmpty())
                 .andExpect(jsonPath("$.points[1].totalReps").value(12));
 
         mockMvc.perform(get("/api/v1/statistics/exercises/{id}", bench).param("from", "2026-10-05").session(ownerSession))

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import type { PersonalBest } from '../utils/personalBest'
 import { listRecordPage, deleteRecord, RecordFilter, RecordItem, SetItem } from '../api/records'
 import { searchExercises, Exercise } from '../api/exercises'
 import { ui } from '../styles/ui'
@@ -7,6 +8,8 @@ import { ui } from '../styles/ui'
 const pageSize = 20
 
 export default function History(): JSX.Element {
+  // 記録を保存した直後だけ、記録画面から自己ベストが渡される
+  const personalBests = (useLocation().state as { personalBests?: PersonalBest[] } | null)?.personalBests || []
   const [items, setItems] = useState<RecordItem[]>([])
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [filter, setFilter] = useState<RecordFilter>({ from: '', to: '', exerciseId: '' })
@@ -101,6 +104,14 @@ export default function History(): JSX.Element {
   return (
     <div className="container mx-auto px-4 py-10">
       <h2 className="text-2xl font-semibold mb-4">履歴</h2>
+      {personalBests.length > 0 && (
+        <div role="status" className="mb-4 rounded-2xl bg-amber-400/15 p-4 ring-1 ring-amber-300/50">
+          <p className="font-semibold text-amber-200">自己ベストを更新しました</p>
+          <ul className="mt-1 text-gray-100">
+            {personalBests.map((best) => <li key={`${best.exerciseName}-${best.label}`}>{best.exerciseName}：{best.label} {best.value.toLocaleString('ja-JP')}kg</li>)}
+          </ul>
+        </div>
+      )}
       <div className="p-6 bg-white/5 rounded-lg">
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
           <div>
