@@ -9,6 +9,8 @@ export const ui = {
     'rounded-md border border-white/20 bg-gray-900/70 px-3 py-2 text-gray-100 placeholder-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 disabled:opacity-60',
   input: 'w-full rounded-md border border-white/20 bg-gray-900/70 px-3 py-2 text-gray-100 placeholder-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 disabled:opacity-60',
   panel: 'rounded-lg bg-black/20 p-4 ring-1 ring-white/10',
+  // 削除など元に戻せない操作をまとめる区画（赤系の枠と背景）
+  dangerCard: 'rounded-2xl bg-red-950/30 p-6 shadow-lg ring-1 ring-red-300/40',
   btnPrimary:
     'rounded-md bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-50',
   btnSuccess:

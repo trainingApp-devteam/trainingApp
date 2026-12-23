@@ -32,3 +32,9 @@ export async function updateAccount(changes: { displayName?: string; heightCm?: 
 export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   return apiRequest<void>('/auth/me/password', { method: 'PUT', body: JSON.stringify({ currentPassword, newPassword }) })
 }
+
+// 現在のパスワードで本人確認し、本人のアカウントと全データを削除する。サーバー側でセッションも無効化されるため、ログアウト状態にする
+export async function deleteAccount(password: string): Promise<void> {
+  await apiRequest<void>('/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) })
+  notifyAuthChanged(null)
+}
