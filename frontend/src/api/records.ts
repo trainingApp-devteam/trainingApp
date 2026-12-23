@@ -38,7 +38,7 @@ type BackendSession = {
   }>
 }
 
-type SessionPage = { content: BackendSession[] }
+type SessionPage = { content: BackendSession[]; page?: number; totalPages?: number; totalElements?: number }
 
 function mapSession(session: BackendSession): RecordItem {
   const sets = session.exercises.flatMap((exercise) => exercise.sets.map((set) => ({
@@ -115,6 +115,26 @@ export async function previewCalories(set: SetItem, bodyWeightKg: number | null)
 export async function listRecords(): Promise<RecordItem[]> {
   const page = await apiRequest<SessionPage>('/training-sessions?page=0&size=100')
   return page.content.map(mapSession)
+}
+
+export type RecordFilter = { from?: string; to?: string; exerciseId?: string }
+export type RecordPage = { items: RecordItem[]; page: number; totalPages: number; totalElements: number }
+
+// 期間（YYYY-MM-DD）と種目で絞り込んだ記録の1ページ（実施日の新しい順）。空の条件は送らない
+export async function listRecordPage(filter: RecordFilter = {}, page = 0, size = 20): Promise<RecordPage> {
+  const params = new URLSearchParams()
+  if (filter.from) params.set('from', filter.from)
+  if (filter.to) params.set('to', filter.to)
+  if (filter.exerciseId) params.set('exerciseId', filter.exerciseId)
+  params.set('page', String(page))
+  params.set('size', String(size))
+  const result = await apiRequest<SessionPage>(`/training-sessions?${params}`)
+  return {
+    items: result.content.map(mapSession),
+    page: result.page ?? page,
+    totalPages: result.totalPages ?? 0,
+    totalElements: result.totalElements ?? 0,
+  }
 }
 
 export type PreviousSets = {

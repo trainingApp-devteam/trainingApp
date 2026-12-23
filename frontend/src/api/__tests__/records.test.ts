@@ -1,4 +1,4 @@
-import { createRecord, getPreviousSets, getRecord, updateRecord, withCalorieEstimates } from '../records'
+import { createRecord, getPreviousSets, getRecord, listRecordPage, updateRecord, withCalorieEstimates } from '../records'
 import { apiRequest } from '../client'
 
 vi.mock('../client', () => ({ apiRequest: vi.fn() }))
@@ -123,5 +123,27 @@ describe('getPreviousSets', () => {
     vi.mocked(apiRequest).mockResolvedValue({ content: [] })
 
     expect(await getPreviousSets('5')).toBeNull()
+  })
+})
+
+describe('listRecordPage', () => {
+  beforeEach(() => { vi.mocked(apiRequest).mockReset() })
+
+  test('sends only the filters that are set, followed by the page and size', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ content: [backendSession], page: 1, totalPages: 3, totalElements: 41 })
+
+    const result = await listRecordPage({ from: '2026-10-01', to: '2026-10-31', exerciseId: '5' }, 1, 20)
+
+    expect(apiRequest).toHaveBeenCalledWith('/training-sessions?from=2026-10-01&to=2026-10-31&exerciseId=5&page=1&size=20')
+    expect(result).toMatchObject({ page: 1, totalPages: 3, totalElements: 41 })
+    expect(result.items[0]).toMatchObject({ id: '9', date: '2026-10-13' })
+  })
+
+  test('omits empty filters and defaults to the first page', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ content: [] })
+
+    await listRecordPage({ from: '', to: '', exerciseId: '' })
+
+    expect(apiRequest).toHaveBeenCalledWith('/training-sessions?page=0&size=20')
   })
 })
