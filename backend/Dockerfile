@@ -15,4 +15,5 @@ WORKDIR /app
 COPY --from=build /workspace/build/libs/*.jar app.jar
 USER app
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+# 日時列（タイムゾーンなし）をUTCで読み書きするため、JVMのタイムゾーンをUTCに固定する
+ENTRYPOINT ["java", "-Duser.timezone=UTC", "-jar", "/app/app.jar"]

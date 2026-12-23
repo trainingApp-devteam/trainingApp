@@ -204,6 +204,7 @@
 | 15.11 | 設計書・WBSの更新タイミングの変更 | 〇 | 2026/10/18 | AGENTS.md・copilot-instructions.md・詳細設計README: 設計書とWBSは`main`へのプルリクエスト作成時にまとめて更新する（openapi.yamlとマイグレーションは実装と同じコミット） |
 | 15.12 | GitHub Pages + Render + Aiven での公開対応 | 〇 | 2026/10/18 | 画面: `VITE_API_BASE_URL`・`VITE_BASE_PATH`、Router の basename、`pages.yml`（404.html付き）。API: 環境変数でCORS許可オリジンと`SameSite=None`を設定可能に、`/auth/csrf`がヘッダーでもトークンを返す。`render.yaml`、手順書`operations/deployment-pages-render.md`。実環境への公開は未実施 |
 | 15.13 | テスト（15.7〜15.12） | 〇 | 2026/10/18 | Frontend単体117件、Backend統合（見積もりAPI・記録形式・別ドメイン構成`CrossSiteFrontendTest`を追加）、E2E 6件（作成時の予定kcal表示を追加）が成功。GitHub Pages用ビルドでベースパスとAPIのURLが入ることを確認 |
+| 15.14 | DBをAiven for MySQLからNeon（PostgreSQL）へ移行 | 〇 | 2026/12/22 | Aivenが無料MySQLの新規作成を廃止したため。Flyway V1〜V12をPostgreSQL構文へ書き換え（本番データなしのため例外）、ドライバ・Flyway・`ExerciseController`の検索（`ILIKE`・NULLパラメータのCAST）・Dockerfile（JVMをUTC固定）・compose・バックアップスクリプト・手順書を更新。Backend統合テストは組み込みPostgreSQL（zonky）で実行。Neonでの実環境確認は未実施 |
 
 16. 利用者要望対応（2026/12/22）
 

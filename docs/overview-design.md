@@ -13,7 +13,7 @@
 
 ## 2. 背景と目的
 
-スマートフォンまたはPCから筋力トレーニングと身体測定を記録し、履歴や数値の推移を確認できるWebアプリを開発する。Dockerを使ったローカル環境でReact、Java、MySQLの開発を行い、コンテナ、ネットワーク、ボリューム、環境変数も学習対象とする。
+スマートフォンまたはPCから筋力トレーニングと身体測定を記録し、履歴や数値の推移を確認できるWebアプリを開発する。Dockerを使ったローカル環境でReact、Java、PostgreSQLの開発を行い、コンテナ、ネットワーク、ボリューム、環境変数も学習対象とする。
 
 初期利用者は一般利用者2名と開発者Admin1名の合計3アカウントを想定する。公開費用は無料を優先するが、永続性やバックアップの制約がある場合は少額の有料サービスも選択肢とする。
 
@@ -58,7 +58,7 @@ flowchart LR
     subgraph TEST[開発PC上のDocker Compose：テスト環境]
         WEB[Reactテスト画面 + API proxy]
         BE[Java Spring Boot API]
-        DB[(MySQL + named volume)]
+        DB[(PostgreSQL + named volume)]
         WEB -->|/api| BE
         BE --> DB
     end
@@ -68,13 +68,13 @@ flowchart LR
 | --- | --- |
 | フロントエンド | React + TypeScript。静的ビルドをCaddyから配信 |
 | バックエンド | Java + Spring Boot。認証・認可、業務処理、REST APIを担当 |
-| DB | 開発・初期公開ともMySQLを基本とし、Compose内のprivate networkに配置 |
+| DB | 開発・初期公開ともPostgreSQLを基本とし、Compose内のprivate networkに配置 |
 | DB変更管理 | Flyway等のバージョン管理されたマイグレーション |
-| ローカル環境 | Docker ComposeでCaddy相当のproxy、frontend、backend、MySQLを起動 |
-| テスト環境 | 既存の開発PCでDocker Composeを起動。frontend、backend、MySQLの3サービス |
+| ローカル環境 | Docker ComposeでCaddy相当のproxy、frontend、backend、PostgreSQLを起動 |
+| テスト環境 | 既存の開発PCでDocker Composeを起動。frontend、backend、PostgreSQLの3サービス |
 | PCからのアクセス | `http://localhost:<frontend-port>`。同一LAN内ならスマートフォンからもアクセス |
 | LAN外からの一時アクセス | 必要な場合のみCloudflare Quick Tunnel。独自ドメイン・サーバー契約不要、URLは一時的 |
-| DB | MySQLをCompose内部だけに配置し、named volumeでテスト中のデータを保持 |
+| DB | PostgreSQLをCompose内部だけに配置し、named volumeでテスト中のデータを保持 |
 | 最終公開 | 今回は検討対象外。公開サービス・プランは決定しない |
 
 新たなクラウド契約をせず、既存PC上のComposeを使うため、テスト環境の追加利用料は0円を目標とする（PCの電気代・既存回線費用は除く）。LAN外共有はQuick Tunnelを起動している間だけ有効で、URLを知る人がアクセスできるため、メール制限と架空データを使う。今回のテストでは本番公開の可用性、バックアップ、ドメインは扱わない。Quick Tunnelの条件と手順は[インフラ・運用設計書](detailed-design/infrastructure-design.md)、将来の公開候補は[アーキテクチャ設計書](architecture.md)を参照する。
@@ -93,7 +93,7 @@ flowchart LR
 
 ## 7. テスト環境・費用方針
 
-テストは既存の開発PC上でReact、Spring Boot、MySQLをDocker Compose起動して行う。新たなVPS、独自ドメイン、マネージドDBは契約せず、追加利用料は0円を目標とする。PCのブラウザーと同一LAN内のスマートフォンからアクセスし、LAN外の共有が必要なときのみQuick Tunnelを利用する。テストデータは架空のものに限定する。
+テストは既存の開発PC上でReact、Spring Boot、PostgreSQLをDocker Compose起動して行う。新たなVPS、独自ドメイン、マネージドDBは契約せず、追加利用料は0円を目標とする。PCのブラウザーと同一LAN内のスマートフォンからアクセスし、LAN外の共有が必要なときのみQuick Tunnelを利用する。テストデータは架空のものに限定する。
 
 本番公開構成とその費用は今回決定せず、テスト完了後に改めて検討する。以前の公開候補と価格比較は[アーキテクチャ設計書](architecture.md)に参考として残す。
 

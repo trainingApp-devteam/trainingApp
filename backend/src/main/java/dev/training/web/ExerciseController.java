@@ -39,7 +39,7 @@ public class ExerciseController {
             throw ApiValues.invalid("q");
         }
         return jdbc.query(
-                SELECT + "WHERE name LIKE ? AND (? IS NULL OR category = ?) ORDER BY name, id",
+                SELECT + "WHERE name ILIKE ? AND (CAST(? AS VARCHAR) IS NULL OR category = ?) ORDER BY name, id",
                 (row, index) -> exercise(row),
                 "%" + term + "%", requestedCategory, requestedCategory);
     }

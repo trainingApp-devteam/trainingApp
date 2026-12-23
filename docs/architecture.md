@@ -12,7 +12,7 @@
 
 ## 2. アーキテクチャの決定方針
 
-今回の対象は本番公開ではなく、テスト環境の構築である。最安案は既存の開発PCでDocker Composeを使い、React、Spring Boot、MySQLの3サービスを起動する構成で、追加のクラウド利用料・独自ドメイン費用は0円を目標とする。同一LAN外から一時アクセスする必要がある場合だけ、Cloudflare Quick Tunnelを追加する。
+今回の対象は本番公開ではなく、テスト環境の構築である。最安案は既存の開発PCでDocker Composeを使い、React、Spring Boot、PostgreSQLの3サービスを起動する構成で、追加のクラウド利用料・独自ドメイン費用は0円を目標とする。同一LAN外から一時アクセスする必要がある場合だけ、Cloudflare Quick Tunnelを追加する。
 
 以下のVPS・ドメイン等は将来公開時に再検討する参考案であり、今回契約・選定する対象ではない。テスト中は架空データを使い、DBポートをインターネットへ公開しない。
 
@@ -23,11 +23,11 @@
 | ソース管理 | GitHub | ソース、設計書、レビューを共有 |
 | CI | GitHub Actions | PRでテストとイメージビルドを実施。無料枠は利用条件を確認 |
 | コンテナ保管 | GitHub Container Registry (GHCR) | CIで作った本番イメージをVPSへ渡す |
-| 公開サーバー | さくらのVPS 2GB（年額払い） | 月額換算を抑えつつ国内リージョンでCompose/MySQLを運用。メモリ監視と4GBへの増強判断が必要 |
+| 公開サーバー | さくらのVPS 2GB（年額払い） | 月額換算を抑えつつ国内リージョンでCompose/PostgreSQLを運用。メモリ監視と4GBへの増強判断が必要 |
 | OS | Ubuntu Server LTS等 | サポート期間、Docker対応、セキュリティ更新を確認 |
 | HTTPS/リバースプロキシ | Caddy | HTTPS終端、Let's Encrypt証明書管理、SPA配信とAPI振り分け |
 | TLS証明書 | Let's Encrypt | Caddyによる自動取得・更新を想定 |
-| アプリDB | MySQL | ローカル開発と公開のDB製品を統一 |
+| アプリDB | PostgreSQL | ローカル開発と公開のDB製品を統一 |
 | バックアップ保存 | Cloudflare R2 | Standard 10GB-month等の無料枠内を想定。超過時の料金を監視 |
 | ドメイン/DNS | `.com`ドメイン + Cloudflare DNS | ドメインの更新価格を確認。DNSはCloudflare Freeを想定 |
 
@@ -51,7 +51,7 @@ flowchart TB
         CADDY[Caddy + Let's Encrypt: ソフトウェア/証明書 0円]
         WEB[React build: Caddyから静的配信]
         API[Spring Boot API container]
-        MYSQL[(MySQL container + persistent volume)]
+        MYSQL[(PostgreSQL container + persistent volume)]
         PRIVATE[Docker private network]
 
         ENTRY --> CADDY
@@ -110,8 +110,8 @@ flowchart TB
 3. VPSのファイアウォールが80/443を受け付ける。SSHは鍵認証とし、可能なら接続元を制限する。
 4. CaddyがTLSを終端する。HTTPアクセスはHTTPSへ転送する。
 5. CaddyはReactの静的ファイルを配信し、`/api/*`だけをSpring Bootコンテナへ転送する。
-6. Spring BootはDockerのprivate network経由でMySQLへ接続する。
-7. MySQLはnamed volumeへデータを永続化する。DBポートはホスト/インターネットへ公開しない。
+6. Spring BootはDockerのprivate network経由でPostgreSQLへ接続する。
+7. PostgreSQLはnamed volumeへデータを永続化する。DBポートはホスト/インターネットへ公開しない。
 
 ### 3.3 デプロイ経路
 
@@ -129,33 +129,33 @@ CIとGHCRの無料利用枠・イメージ保管上限は変更されうるた�
 flowchart LR
     DEV[開発者PCのブラウザー] -->|localhost| FE[React dev server]
     FE -->|/api proxy| API[Spring Boot container]
-    API -->|Compose network| DB[(MySQL container)]
+    API -->|Compose network| DB[(PostgreSQL container)]
     DB --> VOL[(named volume)]
     COMPOSE[Docker Compose] -.起動・ネットワーク・設定.-> FE
     COMPOSE -.-> API
     COMPOSE -.-> DB
 ```
 
-ローカルと本番は同じDB製品（MySQL）を用いる。本番のCaddy/TLS経路はローカルでは省略または開発用proxyで代替できる。DBデータはnamed volumeに保持し、通常停止とボリューム削除を区別する。
+ローカルと本番は同じDB製品（PostgreSQL）を用いる。本番のCaddy/TLS経路はローカルでは省略または開発用proxyで代替できる。DBデータはnamed volumeに保持し、通常停止とボリューム削除を区別する。
 
 ## 5. サービス間の境界とポート
 
 | コンポーネント | 公開範囲 | 接続先 |
 | --- | --- | --- |
 | Caddy | インターネットから80/443 | ブラウザー、frontend静的ファイル、Spring Boot |
-| Spring Boot | Docker private networkのみ | Caddy、MySQL |
-| MySQL | Docker private networkのみ | Spring Bootのみ |
+| Spring Boot | Docker private networkのみ | Caddy、PostgreSQL |
+| PostgreSQL | Docker private networkのみ | Spring Bootのみ |
 | SSH | 管理用途。可能なら接続元IP制限 | Adminの管理端末 |
 | GitHub Actions | GitHub管理のCI環境 | GHCR。デプロイ時のみ限定SSH接続 |
 | Backup storage | アプリから暗号化データを書き込み | VPSとは独立したストレージ事業者 |
 
-本番ではMySQLの3306番ポートをインターネットへ公開しない。APIコンテナも直接公開せず、Caddy経由だけにする。
+本番ではPostgreSQLの5432番ポートをインターネットへ公開しない。APIコンテナも直接公開せず、Caddy経由だけにする。
 
 ## 6. データ、秘密情報、バックアップ
 
-- MySQLデータはnamed volumeに保存する。volumeは障害・VPS停止に対するバックアップではない。
+- PostgreSQLデータはnamed volumeに保存する。volumeは障害・VPS停止に対するバックアップではない。
 - DBパスワード、GitHub/GHCR資格情報、デプロイ鍵はGitへコミットせず、ホスト上の制限された環境ファイルまたはSecret Storeを使う。
-- バックアップはMySQL dump等を暗号化し、VPSとは別事業者のストレージへ保存する。ストレージのライフサイクルとアクセス権を設定する。
+- バックアップはPostgreSQL dump等を暗号化し、VPSとは別事業者のストレージへ保存する。ストレージのライフサイクルとアクセス権を設定する。
 - バックアップ頻度は初期案として日次、保持期間は直近30日を候補とし、費用・記録頻度・損失許容時間を見て確定する。
 - バックアップから別環境への復元テストを公開前に行う。CSVエクスポートは初期リリースに含めないため、利用者向け代替手段として扱わない。
 - 係数マスタの変更とアプリのバージョンを記録し、過去の消費カロリー推定値は記録時のスナップショットを維持する。
@@ -166,15 +166,15 @@ flowchart LR
 
 - フロント、API、DBが同一のComposeネットワークにあり、構成と通信を理解しやすい。
 - 3アカウント程度の低頻度利用なら、4GBプランより固定費を抑えて始められる。
-- ローカル開発と本番でDocker Compose/MySQLの概念を共通化できる。
+- ローカル開発と本番でDocker Compose/PostgreSQLの概念を共通化できる。
 - DBを専用マネージドサービスに分離するより月額を抑えられる可能性がある。
 
 ### リスクと対策
 
 - VPS障害がフロント/API/DBすべてに影響する。別事業者のバックアップと復元手順を持つ。
-- 2GBではJVM、MySQL、OSのメモリが競合しやすい。コンテナのメモリ上限とJVM heapを設定し、負荷試験・OOM監視を行う。継続的な逼迫があれば4GBへ増強する。
+- 2GBではJVM、PostgreSQL、OSのメモリが競合しやすい。コンテナのメモリ上限とJVM heapを設定し、負荷試験・OOM監視を行う。継続的な逼迫があれば4GBへ増強する。
 - 2GBプランはSLA対象外。可用性要件が上がった場合は上位プランや別構成を検討する。
-- OS・Docker・MySQLの更新を自分で管理する。更新前にバックアップと復元確認を行う。
+- OS・Docker・PostgreSQLの更新を自分で管理する。更新前にバックアップと復元確認を行う。
 - 単一ディスク障害・誤操作・ランサムウェアに備え、同一VPS内のコピーだけをバックアップとしない。
 - 停止やネットワーク断に備え、稼働監視と復旧手順を設ける。
 
@@ -182,7 +182,7 @@ flowchart LR
 
 ### 8.1 Oracle Cloud Always Free案
 
-ComputeのA1無料枠にDocker Composeを配置し、Spring Boot、MySQL、Caddy、React静的ファイルを同居させれば、固定のサーバー料金を0円にできる可能性がある。2026-10-13確認時点で合計2 OCPU・12GBメモリ相当、Block Volume合計200GB等が無料枠だが、ホームリージョンでの容量確保が必要。
+ComputeのA1無料枠にDocker Composeを配置し、Spring Boot、PostgreSQL、Caddy、React静的ファイルを同居させれば、固定のサーバー料金を0円にできる可能性がある。2026-10-13確認時点で合計2 OCPU・12GBメモリ相当、Block Volume合計200GB等が無料枠だが、ホームリージョンでの容量確保が必要。
 
 Always Freeインスタンスは、7日間のCPU利用率（95パーセンタイル）が20%未満、ネットワーク利用率が20%未満、A1ではメモリ利用率も20%未満の場合にアイドルと判定され、Oracleに回収される可能性がある。無料枠の利用可否や回収条件も変わりうる。選ぶ場合はVPS外の暗号化バックアップを必須とし、停止・再作成を許容できる用途に限定する。R2無料枠を使っても、無停止や復元時間は保証されない。
 
@@ -194,18 +194,18 @@ Always Freeインスタンスは、7日間のCPU利用率（95パーセンタイ
 flowchart LR
     USER[Browser] --> CDN[Static hosting / CDN]
     USER --> APP[Managed Java application service]
-    APP --> DB[(Managed MySQL-compatible database)]
+    APP --> DB[(Managed PostgreSQL-compatible database)]
     DB -.managed backup.-> STORAGE[Separate backup storage]
 ```
 
-Cloudflare PagesでReactを静的配信することもできるが、同一VPSから配信すれば構成が単純であり、今回の規模では分離してもVPS費用は下がらない。別オリジン化はCookie、CSRF、CORS、独自ドメイン設定を複雑にするため、初期案では採用しない。将来サービスを分離する場合は、Javaの稼働時間・スリープ、無料枠/課金、DB互換性、リージョン、データ保持、バックアップ復元、外部接続制限を公式情報で確認する。TiDB Cloud Starter等のMySQL互換DBも候補だが、MySQLと全機能が同一とはみなさず、マイグレーション・統合テストを行う。
+Cloudflare PagesでReactを静的配信することもできるが、同一VPSから配信すれば構成が単純であり、今回の規模では分離してもVPS費用は下がらない。別オリジン化はCookie、CSRF、CORS、独自ドメイン設定を複雑にするため、初期案では採用しない。将来サービスを分離する場合は、Javaの稼働時間・スリープ、無料枠/課金、DB互換性、リージョン、データ保持、バックアップ復元、外部接続制限を公式情報で確認する。TiDB Cloud Starter等のPostgreSQL互換DBも候補だが、PostgreSQLと全機能が同一とはみなさず、マイグレーション・統合テストを行う。
 
 ## 9. 将来公開時に確定する項目
 
 1. 0円優先（Oracle Cloud、回収・容量リスクあり）か、継続公開向け2GB VPS（月約1,862円相当）かを決定。2GBのメモリ試験結果によって4GBへの増強を判断。
 2. ドメイン登録先、DNS管理先、更新責任者。
 3. VPS firewall、SSH接続元、管理者アカウント、OS更新方法。
-4. MySQL backupの頻度・保持期間・外部保存先と復元責任者。
+4. PostgreSQL backupの頻度・保持期間・外部保存先と復元責任者。
 5. GitHub repositoryの公開範囲、Actions/GHCRの利用条件、自動デプロイの承認手順。
 6. 本番のDockerイメージ配置、ロールバック、Flyway失敗時の復旧手順。
 7. 利用規模に対するVPSメモリ・CPU・ディスク容量の検証方法。

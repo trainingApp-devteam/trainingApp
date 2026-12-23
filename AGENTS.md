@@ -10,7 +10,7 @@
 | ディレクトリ | 内容 |
 | --- | --- |
 | `frontend/` | Vite + React 18 + TypeScript + Tailwind。単体テストは Vitest + Testing Library、E2Eは Playwright（`frontend/e2e/`） |
-| `backend/` | Spring Boot（Java 17）+ Spring JDBC + Flyway。開発プロファイルはH2インメモリ、本番・Docker構成はMySQL 8.4 |
+| `backend/` | Spring Boot（Java 17）+ Spring JDBC + Flyway。開発プロファイルはH2インメモリ（PostgreSQL互換モード）、本番・Docker構成はPostgreSQL（公開はNeon、Docker構成は17）。Backendのテストは組み込みの実PostgreSQLで実行する |
 | `docs/` | 設計書（`overview-design.md`、`detailed-design/`）、API契約（`openapi.yaml`）、WBS（`wbs/project-wbs.md`）、運用手順（`operations/`） |
 | `docker/`、`docker-compose*.yml`、`infra/` | コンテナ・配信（Caddy）・バックアップ |
 
@@ -51,7 +51,7 @@ yyyy-mm-dd 修正内容の概要
 - 仕様・画面・APIを変えたら、関係する設計書（業務機能・画面・API・データ・テスト設計書）と WBS（`docs/wbs/project-wbs.md`）を更新する。更新は修正のたびではなく、`main` へのプルリクエストを作るときに、そのブランチの変更をまとめて1回行う（プルリクエストに含まれていればよい）。WBSには機能単位で作業行（状態・完了日・備考）を追加または更新する。
 - 例外として、`docs/openapi.yaml`（下記）と Flyway マイグレーションは実装と同じコミットで変える（テスト・起動が実装との一致を前提にしているため）。
 - APIのパスやメソッドを増減したら `docs/openapi.yaml` も更新する。Backendのテスト（`generatedApiDocsMatchTheOpenApiContract`）が実装との差分を検出して失敗する。
-- DBを変えるときは Flyway の新しい番号のマイグレーション（`backend/src/main/resources/db/migration/V{n}__説明.sql`）を追加する。既存のマイグレーションは書き換えない。H2（MySQL互換モード）とMySQL 8.4の両方で動くSQLにする。データを削除するマイグレーションは、適用前にバックアップが必要な旨を設計書に書く。
+- DBを変えるときは Flyway の新しい番号のマイグレーション（`backend/src/main/resources/db/migration/V{n}__説明.sql`）を追加する。既存のマイグレーションは書き換えない（例外: 2026-12-22 のMySQLからPostgreSQLへの移行では、本番データが無かったためV1〜V12をPostgreSQL構文へ書き換えた）。H2（PostgreSQL互換モード）とPostgreSQLの両方で動くSQLにする。データを削除するマイグレーションは、適用前にバックアップが必要な旨を設計書に書く。
 - 動作を変えたら、対応するテストを追加・更新する。
 
 ## 確認コマンド

@@ -1,4 +1,4 @@
-# Render の Blueprint（API のみ）。画面は GitHub Pages、DB は Aiven for MySQL（無料プラン）を使う。
+# Render の Blueprint（API のみ）。画面は GitHub Pages、DB は Neon（PostgreSQL、無料プラン）を使う。
 # 手順: docs/operations/deployment-pages-render.md
 services:
   - type: web
@@ -29,7 +29,7 @@ services:
         value: none
       - key: TRAININGAPP_CORS_ALLOWED_ORIGINS
         sync: false # 例: https://<owner>.github.io
-      # Aiven for MySQL の接続情報（例: jdbc:mysql://<host>:<port>/defaultdb?sslMode=REQUIRED&serverTimezone=UTC）
+      # Neon の接続情報。直接接続（ホスト名に -pooler を含まない方）を使う（例: jdbc:postgresql://<host>/<database>?sslmode=require）
       - key: DB_URL
         sync: false
       - key: DB_USERNAME

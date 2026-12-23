@@ -9,7 +9,7 @@
 | イメージ保管 | GitHub Container Registry（GHCR）。`ghcr.io/<owner>/trainingapp-backend` / `trainingapp-frontend` |
 | フロント配信 | `frontend/Dockerfile.prod`。Reactをビルドし、Caddyが静的配信・HTTPS終端・`/api`のリバースプロキシを行う |
 | API | `backend/Dockerfile`（非rootユーザー、JRE 17） |
-| DB | MySQL 8.4（named volume、ホストへ非公開） |
+| DB | PostgreSQL 17（named volume、ホストへ非公開） |
 | 定義 | [docker-compose.prod.yml](../../docker-compose.prod.yml)、[.env.prod.example](../../.env.prod.example) |
 
 ## 2. イメージの作成とレジストリ登録

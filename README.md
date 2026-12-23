@@ -19,9 +19,9 @@ Pop-Location
 
 API契約は [`docs/openapi.yaml`](docs/openapi.yaml)、ベースパスは `/api/v1` です。Cookieセッションを使用し、状態変更要求にはCSRFトークンが必要です。最初に `GET /api/v1/auth/csrf` を呼び、`XSRF-TOKEN` Cookieの値を `X-XSRF-TOKEN` ヘッダーへ送ってください。
 
-MySQLで実行する場合は `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` を設定してください。本番では `SESSION_COOKIE_SECURE=true` を維持し、HTTPS経由で配信してください。開発プロファイルはHTTPローカル接続のためCookieのSecure属性を無効にします。
+PostgreSQL（Neon など）で実行する場合は `DB_URL`（例: `jdbc:postgresql://<host>/<database>?sslmode=require`）, `DB_USERNAME`, `DB_PASSWORD` を設定してください。本番では `SESSION_COOKIE_SECURE=true` を維持し、HTTPS経由で配信してください。開発プロファイルはHTTPローカル接続のためCookieのSecure属性を無効にします。
 
-テストは `Push-Location backend; .\gradlew.bat test; Pop-Location` で実行します。
+テストは `Push-Location backend; .\gradlew.bat test; Pop-Location` で実行します。Backendの統合テストは、Dockerなしで起動する組み込みの実PostgreSQL（初回は実行ファイルのダウンロードあり）を使います。Gradle 8.12 は JDK 25 では動かないため、JDK 17〜21 で実行してください。
 
 ## Frontend と Backend の接続
 
@@ -60,11 +60,11 @@ docker compose up --build
 
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:8080（消費カロリー推定は POST /api/v1/calorie-estimates）
-- MySQL: 127.0.0.1:3306（ローカル接続のみ）
+- PostgreSQL: 127.0.0.1:5432（ローカル接続のみ）
 
 初回起動時にFlywayが標準種目と推定係数を投入します。ログインには、docker-compose.yml の TRAININGAPP_ADMIN_USERNAME / TRAININGAPP_ADMIN_PASSWORD で作成される初期Adminを使います。推定にはRPE、体重、動作時間を使い、入力と推定結果は`exercise_calorie_estimates`へ保存します。DB資格情報はローカルテスト専用です。
 
-ホストの3306番ポートが使用中の場合は、`DB_HOST_PORT` 環境変数でMySQLの公開ポートを変更できます（例: `$env:DB_HOST_PORT = "13307"`）。
+ホストの5432番ポートが使用中の場合は、`DB_HOST_PORT` 環境変数でPostgreSQLの公開ポートを変更できます（例: `$env:DB_HOST_PORT = "15432"`）。
 
 DBを残して停止する場合は`docker compose down`、全テストデータを削除して初期化する場合は`docker compose down -v`を使います。
 

@@ -1,4 +1,4 @@
-# デプロイ手順（GitHub Pages + Render + Aiven for MySQL）
+# デプロイ手順（GitHub Pages + Render + Neon）
 
 Dockerサーバーを持たずに、無料枠で公開する構成。サーバー構成（[deployment.md](deployment.md)）の代わりに使える。
 
@@ -6,31 +6,34 @@ Dockerサーバーを持たずに、無料枠で公開する構成。サーバ�
 | --- | --- | --- |
 | 画面 | GitHub Pages（`https://<owner>.github.io/<repo>/`） | [.github/workflows/pages.yml](../../.github/workflows/pages.yml) |
 | API | Render（Web Service、Docker、Free） | [render.yaml](../../render.yaml)、`backend/Dockerfile` |
-| DB | Aiven for MySQL（Free プラン、MySQL 8） | 接続情報をRenderの環境変数に設定 |
+| DB | Neon（PostgreSQL、Free プラン） | 接続情報をRenderの環境変数に設定 |
 
 画面とAPIが別ドメインになるため、APIは `SameSite=None; Secure` のCookieとCORSで動かし、CSRFトークンは `GET /auth/csrf` のレスポンスヘッダー `X-XSRF-TOKEN` で画面に渡す（同一ドメイン構成ではこれまでどおりCookieから読む）。
 
 ## 無料枠の制約（2026-10-18 時点の公開情報。採用前に公式で再確認する）
 
 - Render Free: 15分アクセスがないと停止し、次のアクセスで起動に約1分かかる。月750時間まで。メモリは512MB程度。
-- Aiven Free: 1 CPU・1GB RAM・1GBストレージ、単一ノード（冗長化なし）。使われていないと停止され、通知後に手動で再開する。
+- Neon Free: 永続の無料プラン（試用ではない）。1プロジェクトあたり 1GB ストレージ・月100 CU時間。5分アクセスがないとDBが自動で停止し、次の接続で数百ミリ秒で復帰する（データは消えず、接続文字列も変わらない）。CU時間・ストレージを使い切ると、そのプロジェクトのDBが止まる／書き込めなくなる。バックアップ用の履歴は6時間分。
+- Aiven の無料 MySQL は新規作成が廃止されたため使わない（以前はこの構成で Aiven を使っていた）。
 - GitHub Pages: 非公開リポジトリで使うには有料プラン（Pro/Team以上）が必要。
 - Safari など一部のブラウザーは、別ドメインのCookieを制限する設定のときにログインを保てないことがある。問題になる場合は独自ドメインで画面とAPIを同じサイト（例: `app.example.com` と `api.example.com`）にそろえる。
 
-## 1. DB（Aiven）
+## 1. DB（Neon）
 
-1. Aiven に登録し、MySQL の Free プランでサービスを作成する。
-2. 接続情報（Host、Port、User=`avnadmin`、Password、Database=`defaultdb`）を控える。
-3. JDBC URL: `jdbc:mysql://<Host>:<Port>/defaultdb?sslMode=REQUIRED&serverTimezone=UTC`
+1. Neon に登録し、このアプリ専用の Project を新しく作る（他のアプリと同じ Neon アカウントでよいが、Project は分ける。Free プランは Project を100個まで作れる）。リージョンは Render と近いところを選ぶ（Render が Oregon なら AWS US West 2）。
+2. Project の Connect から、次の接続情報を控える。
+   - 接続先は **直接接続**（ホスト名に `-pooler` を含まない方）を選ぶ。アプリ側で接続プールを持ち、Flyway も使うため、PgBouncer 経由にしない。
+   - Host（例: `ep-xxxx-123456.us-west-2.aws.neon.tech`）、Database（既定は `neondb`）、Role、Password
+3. JDBC URL: `jdbc:postgresql://<Host>/<Database>?sslmode=require`（ユーザー名とパスワードはURLに入れず、別の環境変数に設定する）
 
 ## 2. API（Render）
 
 1. Render に GitHub でログインし、New > Blueprint でこのリポジトリを選ぶ（`render.yaml` が読み込まれる）。
 2. 入力を求められる環境変数を設定する。
-   - `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`: 手順1の値
+   - `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`: 手順1の値（`DB_URL` は手順1の JDBC URL）
    - `TRAININGAPP_CORS_ALLOWED_ORIGINS`: `https://<owner>.github.io`（パスは付けない）
    - `TRAININGAPP_ADMIN_USERNAME` / `TRAININGAPP_ADMIN_PASSWORD`: 初期管理者（12文字以上）
-3. デプロイ完了後、`https://<service>.onrender.com/actuator/health` が `{"status":"UP"}` を返すことを確認する。起動時にFlywayがDBへマイグレーションを適用する。
+3. デプロイ完了後、`https://<service>.onrender.com/actuator/health` が `{"status":"UP"}` を返すことを確認する。起動時にFlywayがDBへマイグレーションを適用する。DBが停止中でも、接続時に自動で起動するため手動の再開は不要。
 4. 管理者でログインできたら、Renderの画面で `TRAININGAPP_ADMIN_USERNAME` / `TRAININGAPP_ADMIN_PASSWORD` を削除する。
 
 ## 3. 画面（GitHub Pages）
@@ -43,4 +46,4 @@ Dockerサーバーを持たずに、無料枠で公開する構成。サーバ�
 ## 4. 更新
 
 - `main` へマージすると、Render（`autoDeploy`）と GitHub Pages（`frontend/**` の変更時）が自動で更新される。
-- DBマイグレーションは元に戻せない。DBを変えるリリースの前に、Aiven のバックアップ（Freeプランの有無を確認）または `mysqldump` で退避する。
+- DBマイグレーションは元に戻せない。DBを変えるリリースの前に、Neon の Branch（Console の Branches > Create branch。元のDBのコピーを作れる）または `pg_dump` で退避する。
