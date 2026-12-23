@@ -114,6 +114,17 @@ public class AuthController {
             jdbc.update("UPDATE users SET height_cm = ?, updated_at = CURRENT_TIMESTAMP(6) WHERE username = ?",
                     heightCm, username);
         }
+        // 目標体重は null で解除する。範囲外と小数第2位以下は受け付けない
+        if (body.containsKey("targetWeightKg")) {
+            BigDecimal targetWeightKg = body.get("targetWeightKg") == null
+                    ? null
+                    : ApiValues.decimal(body.get("targetWeightKg"), "targetWeightKg", new BigDecimal("20"), new BigDecimal("300"));
+            if (targetWeightKg != null && targetWeightKg.scale() > 1) {
+                throw ApiValues.invalid("targetWeightKg");
+            }
+            jdbc.update("UPDATE users SET target_weight_kg = ?, updated_at = CURRENT_TIMESTAMP(6) WHERE username = ?",
+                    targetWeightKg, username);
+        }
         return currentAccount(username);
     }
 
@@ -155,7 +166,7 @@ public class AuthController {
 
     private Map<String, Object> currentAccount(String username) {
         return jdbc.query(
-                "SELECT id, username, display_name, role, height_cm FROM users WHERE username = ? AND status = 'ACTIVE'",
+                "SELECT id, username, display_name, role, height_cm, target_weight_kg FROM users WHERE username = ? AND status = 'ACTIVE'",
                 row -> {
                     if (!row.next()) {
                         throw ApiValues.notFound();
@@ -166,6 +177,7 @@ public class AuthController {
                     account.put("displayName", row.getString("display_name"));
                     account.put("role", row.getString("role"));
                     account.put("heightCm", row.getBigDecimal("height_cm"));
+                    account.put("targetWeightKg", row.getBigDecimal("target_weight_kg"));
                     return account;
                 }, username);
     }

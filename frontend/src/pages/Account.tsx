@@ -100,6 +100,7 @@ export default function Account(): JSX.Element {
       {current && (
         <div className="mt-4 max-w-md space-y-4">
           <DisplayNameForm current={current} onChanged={setCurrent} />
+          <TargetWeightForm current={current} onChanged={setCurrent} />
           <PasswordForm />
         </div>
       )}
@@ -137,6 +138,56 @@ function DisplayNameForm({ current, onChanged }: { current: AccountInfo; onChang
       <input id="account-new-display-name" maxLength={100} value={displayName} onChange={e => setDisplayName(e.target.value)} className={`mb-3 ${ui.input}`} />
       <p className={`mb-3 ${ui.muted}`}>ヘッダーなどに表示される名前です。ログインに使うユーザー名は変わりません。</p>
       <button type="submit" disabled={busy} className={ui.btnSuccess}>{busy ? '処理中...' : 'アカウント名を変更'}</button>
+      {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
+      {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
+    </form>
+  )
+}
+
+// 目標体重の登録・変更・解除。身体測定画面で最新の体重との差に使う
+function TargetWeightForm({ current, onChanged }: { current: AccountInfo; onChanged: (account: AccountInfo) => void }): JSX.Element {
+  const registered = current.targetWeightKg ?? null
+  const [target, setTarget] = useState<number | ''>(registered ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function change(targetWeightKg: number | null, done: string): Promise<boolean> {
+    setBusy(true)
+    try {
+      onChanged(await updateAccount({ targetWeightKg }))
+      setError(null)
+      setMessage(done)
+      return true
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '目標体重を変更できませんでした')
+      return false
+    } finally { setBusy(false) }
+  }
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault()
+    setMessage(null)
+    if (target === '' || target < 20 || target > 300) return setError('目標体重は20〜300の範囲で入力してください')
+    if (Math.abs(Math.round(target * 10) - target * 10) > 1e-9) return setError('目標体重は小数第1位までで入力してください')
+    await change(Number(target), registered === null ? '目標体重を登録しました' : '目標体重を変更しました')
+  }
+
+  async function clear() {
+    setMessage(null)
+    if (await change(null, '目標体重を解除しました')) setTarget('')
+  }
+
+  return (
+    <form onSubmit={save} className={ui.card} aria-labelledby="account-target-heading">
+      <h3 id="account-target-heading" className={ui.cardTitle}>目標体重</h3>
+      <label htmlFor="account-target-weight" className={ui.label}>目標体重(kg)</label>
+      <input id="account-target-weight" type="number" step="0.1" value={target as any} onChange={e => setTarget(e.target.value ? Number(e.target.value) : '')} className={`mb-3 ${ui.input}`} />
+      <p className={`mb-3 ${ui.muted}`}>身体測定の画面で、最新の体重との差を表示します。</p>
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy} className={ui.btnSuccess}>{registered === null ? '登録' : '保存'}</button>
+        {registered !== null && <button type="button" disabled={busy} onClick={clear} className={ui.btnSecondary}>目標体重を解除</button>}
+      </div>
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
       {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
     </form>

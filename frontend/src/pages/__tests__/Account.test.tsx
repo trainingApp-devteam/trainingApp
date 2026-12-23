@@ -171,6 +171,41 @@ describe('Account screen when logged in', () => {
     expect(updateAccount).not.toHaveBeenCalled()
   })
 
+  test('registers the target weight, then clears it with null', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateAccount).mockReset().mockImplementation(async (changes) => ({ ...member, ...changes }))
+    renderAccount()
+    const form = await screen.findByRole('form', { name: '目標体重' })
+
+    await user.type(within(form).getByLabelText('目標体重(kg)'), '65.5')
+    await user.click(within(form).getByRole('button', { name: '登録' }))
+
+    expect(updateAccount).toHaveBeenCalledWith({ targetWeightKg: 65.5 })
+    expect(await within(form).findByRole('status')).toHaveTextContent('目標体重を登録しました')
+    await user.click(within(form).getByRole('button', { name: '目標体重を解除' }))
+
+    expect(updateAccount).toHaveBeenLastCalledWith({ targetWeightKg: null })
+    expect(await within(form).findByRole('status')).toHaveTextContent('目標体重を解除しました')
+    expect(within(form).getByLabelText('目標体重(kg)')).toHaveValue(null)
+    expect(within(form).queryByRole('button', { name: '目標体重を解除' })).not.toBeInTheDocument()
+  })
+
+  test('shows the registered target weight and rejects an out-of-range value without calling the server', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, targetWeightKg: 70 })
+    vi.mocked(updateAccount).mockReset()
+    renderAccount()
+    const form = await screen.findByRole('form', { name: '目標体重' })
+    expect(within(form).getByLabelText('目標体重(kg)')).toHaveValue(70)
+
+    await user.clear(within(form).getByLabelText('目標体重(kg)'))
+    await user.type(within(form).getByLabelText('目標体重(kg)'), '19.9')
+    await user.click(within(form).getByRole('button', { name: '保存' }))
+
+    expect(within(form).getByRole('alert')).toHaveTextContent('目標体重は20〜300の範囲で入力してください')
+    expect(updateAccount).not.toHaveBeenCalled()
+  })
+
   test('changes the password after confirming the new one', async () => {
     const user = userEvent.setup()
     vi.mocked(changePassword).mockReset().mockResolvedValue(undefined)

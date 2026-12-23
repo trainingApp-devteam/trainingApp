@@ -1,7 +1,7 @@
 import { apiRequest } from './client'
 import { notifyAuthChanged } from './authEvents'
 
-export type Account = { id: number; username: string; displayName: string; role: 'USER' | 'ADMIN'; heightCm?: number | null }
+export type Account = { id: number; username: string; displayName: string; role: 'USER' | 'ADMIN'; heightCm?: number | null; targetWeightKg?: number | null }
 
 export function getCurrentAccount(): Promise<Account> {
   return apiRequest<Account>('/auth/me')
@@ -22,8 +22,8 @@ export function acceptInvitation(input: { token: string; username: string; displ
   return apiRequest<{ status: string }>('/invitations/accept', { method: 'POST', body: JSON.stringify(input) })
 }
 
-// 指定した項目（表示名・身長）だけを変更し、ヘッダー等の表示にも即時反映する
-export async function updateAccount(changes: { displayName?: string; heightCm?: number }): Promise<Account> {
+// 指定した項目（表示名・身長・目標体重）だけを変更し、ヘッダー等の表示にも即時反映する。目標体重の解除は null
+export async function updateAccount(changes: { displayName?: string; heightCm?: number; targetWeightKg?: number | null }): Promise<Account> {
   const account = await apiRequest<Account>('/auth/me', { method: 'PATCH', body: JSON.stringify(changes) })
   notifyAuthChanged(account)
   return account

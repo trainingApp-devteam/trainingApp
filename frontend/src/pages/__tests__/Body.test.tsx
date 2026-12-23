@@ -266,4 +266,44 @@ describe('Body page', () => {
     expect(await within(form).findByRole('alert')).toHaveTextContent('入力内容を確認してください。')
     expect(screen.getByRole('form', { name: '測定値の修正' })).toBeInTheDocument()
   })
+
+  test('shows the BMI from the latest weight and the height, and the difference to the target weight', async () => {
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170, targetWeightKg: 65 })
+    vi.mocked(listBodyMeasurements).mockResolvedValue([
+      row('1', 'weight_kg', 70, at(1, 8)),
+      row('2', 'weight_kg', 68, at(15, 8)),
+    ])
+    render(<Body />)
+
+    const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
+    // 68 ÷ 1.7^2 = 23.529… → 23.5（最新の体重は1日前の70kgではなく68kg）
+    expect(await within(goal).findByText('23.5')).toBeInTheDocument()
+    expect(goal).toHaveTextContent('目標体重 65 kg')
+    expect(goal).toHaveTextContent('目標まであと3.0kg')
+  })
+
+  test('shows the goal as reached when the latest weight equals the target', async () => {
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170, targetWeightKg: 68 })
+    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
+    render(<Body />)
+
+    const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
+    expect(await within(goal).findByText('目標達成')).toBeInTheDocument()
+  })
+
+  test('explains what is missing when the height or the weight is not registered', async () => {
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: null, targetWeightKg: null })
+    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
+    const { unmount } = render(<Body />)
+    const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
+    expect(await within(goal).findByText('身長を登録するとBMIを表示します（上の「身長」で登録します）。')).toBeInTheDocument()
+    expect(within(goal).getByText('目標体重は未設定です（アカウント画面で登録できます）。')).toBeInTheDocument()
+    unmount()
+
+    vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170 })
+    vi.mocked(listBodyMeasurements).mockResolvedValue([])
+    render(<Body />)
+    const noWeight = await screen.findByRole('region', { name: 'BMI・目標体重' })
+    expect(await within(noWeight).findByText('体重を登録するとBMIを表示します。')).toBeInTheDocument()
+  })
 })

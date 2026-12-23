@@ -75,7 +75,7 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
     patch:
       tags: [Authentication]
-      summary: Change the display name and/or the height of the current account (only the given fields)
+      summary: Change the display name, the height and/or the target weight of the current account (only the given fields)
       requestBody:
         required: true
         content:
@@ -513,11 +513,13 @@ components:
         displayName: { type: string }
         role: { type: string, enum: [USER, ADMIN] }
         heightCm: { type: number, nullable: true, description: Height registered once on the account (50-300 cm). Null until registered. }
+        targetWeightKg: { type: number, nullable: true, description: Target body weight (20-300 kg). Null when not set. }
     AccountUpdate:
       type: object
       properties:
         displayName: { type: string, minLength: 1, maxLength: 100 }
         heightCm: { type: number, minimum: 50, maximum: 300, description: Up to one decimal place. }
+        targetWeightKg: { type: number, nullable: true, minimum: 20, maximum: 300, description: Up to one decimal place. Null clears the target. }
     PasswordChange:
       type: object
       required: [currentPassword, newPassword]

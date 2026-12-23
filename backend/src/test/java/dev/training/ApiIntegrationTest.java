@@ -606,6 +606,51 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void storesTheTargetWeightOnTheAccountAndClearsItWithNull() throws Exception {
+        MockHttpSession session = login(owner);
+        mockMvc.perform(get("/api/v1/auth/me").session(session))
+                .andExpect(jsonPath("$.targetWeightKg").isEmpty());
+
+        mockMvc.perform(patch("/api/v1/auth/me")
+                        .session(session)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"targetWeightKg\":65.5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetWeightKg").value(65.5));
+        mockMvc.perform(get("/api/v1/auth/me").session(session))
+                .andExpect(jsonPath("$.targetWeightKg").value(65.5));
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"username\":\"" + owner + "\",\"password\":\"test-password-123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetWeightKg").value(65.5));
+
+        // 範囲外・小数第2位以下は保存されず、直前の値のまま
+        for (String invalid : new String[] {"19.9", "300.1", "65.25", "\"abc\""}) {
+            mockMvc.perform(patch("/api/v1/auth/me")
+                            .session(session)
+                            .with(csrf())
+                            .contentType("application/json")
+                            .content("{\"targetWeightKg\":" + invalid + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(get("/api/v1/auth/me").session(session))
+                .andExpect(jsonPath("$.targetWeightKg").value(65.5));
+
+        mockMvc.perform(patch("/api/v1/auth/me")
+                        .session(session)
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"targetWeightKg\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetWeightKg").isEmpty());
+        mockMvc.perform(get("/api/v1/auth/me").session(session))
+                .andExpect(jsonPath("$.targetWeightKg").isEmpty());
+    }
+
+    @Test
     void changesTheDisplayNameOfTheLoggedInAccountOnly() throws Exception {
         MockHttpSession session = login(owner);
         mockMvc.perform(patch("/api/v1/auth/me")

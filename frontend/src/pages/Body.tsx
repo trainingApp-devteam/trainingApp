@@ -64,6 +64,43 @@ function HeightCard(): JSX.Element {
   )
 }
 
+// 最新の体重と登録済みの身長からBMIを出し、目標体重との差を表示する。どちらかが未登録なら案内を出す
+function GoalCard({ latestWeight, loading }: { latestWeight: number | null; loading: boolean }): JSX.Element {
+  const { account } = useAuth()
+  const height = account?.heightCm ?? null
+  const target = account?.targetWeightKg ?? null
+  // BMI = 体重(kg) ÷ 身長(m)^2。小数第1位に丸める
+  const bmi = height !== null && latestWeight !== null ? Math.round((latestWeight / ((height / 100) ** 2)) * 10) / 10 : null
+  // 目標体重との差（現在 − 目標）。増減のどちらでも差の大きさを出し、小数第1位で一致したら達成
+  const diff = target !== null && latestWeight !== null ? Math.round((latestWeight - target) * 10) / 10 : null
+
+  let bmiMessage = '身長と体重を登録するとBMIを表示します。'
+  if (height !== null && latestWeight === null) bmiMessage = '体重を登録するとBMIを表示します。'
+  if (height === null && latestWeight !== null) bmiMessage = '身長を登録するとBMIを表示します（上の「身長」で登録します）。'
+
+  return (
+    <section className={ui.card} aria-labelledby="body-goal-heading">
+      <h3 id="body-goal-heading" className={ui.cardTitle}>BMI・目標体重</h3>
+      {loading ? <div className="text-gray-300">読み込み中...</div> : (
+        <div className="space-y-2 text-gray-100">
+          {bmi !== null ? <div>BMI <span className="text-2xl font-semibold">{bmi.toFixed(1)}</span></div> : <p className={ui.muted}>{bmiMessage}</p>}
+          {target === null && <p className={ui.muted}>目標体重は未設定です（アカウント画面で登録できます）。</p>}
+          {target !== null && (
+            <div>
+              目標体重 {target} kg
+              <span className="ml-3">
+                {diff === null && <span className={ui.muted}>体重を登録すると差を表示します。</span>}
+                {diff === 0 && <span className={`font-semibold ${ui.success}`}>目標達成</span>}
+                {diff !== null && diff !== 0 && <span className="font-semibold">{`目標まであと${Math.abs(diff).toFixed(1)}kg`}</span>}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 // 同じ測定日時で保存した体重・体脂肪を1行にまとめる
 function groupMeasurements(values: BodyMeasurement[]): Measurement[] {
   const groups = new Map<string, Measurement>()
@@ -203,6 +240,9 @@ export default function Body(): JSX.Element {
 
   useEffect(() => { refresh() }, [])
 
+  // 一覧は測定日時の新しい順なので、最初に体重がある行が最新の体重
+  const latestWeight = items.find((item) => item.weight !== undefined)?.weight ?? null
+
   function validate(): string|null {
     if (!measuredAt || Number.isNaN(new Date(measuredAt).getTime())) return '測定日時を入力してください'
     if (weight !== '' && (weight < 20 || weight > 300)) return '体重は20〜300の範囲で入力してください'
@@ -248,6 +288,7 @@ export default function Body(): JSX.Element {
       <h2 className="text-2xl font-semibold mb-4">身体測定</h2>
       <div className="max-w-md space-y-4">
         <HeightCard />
+        <GoalCard latestWeight={latestWeight} loading={loading} />
 
         <form onSubmit={add} className={ui.card} aria-labelledby="body-form-heading">
           <h3 id="body-form-heading" className={ui.cardTitle}>体重・体脂肪率を登録</h3>
