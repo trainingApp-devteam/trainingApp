@@ -45,6 +45,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Account' }
         '401': { $ref: '#/components/responses/Error' }
+        # 失敗が続いたユーザー名・接続元は、時間が過ぎるまで受け付けない。Retry-After（秒）を返す
+        '429': { $ref: '#/components/responses/Error' }
   /auth/logout:
     post:
       tags: [Authentication]
