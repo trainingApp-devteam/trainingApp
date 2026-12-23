@@ -45,6 +45,16 @@ yyyy-mm-dd 修正内容の概要
 - コミット・プッシュは、依頼された場合にだけ行う。
 - `main` 宛てのプルリクエスト（ドラフト以外）は、CIがすべて成功すると自動でマージされ、そのまま本番（Render・GitHub Pages）にデプロイされる。確認してからマージしたいPRはドラフトで作る。設定は `docs/operations/auto-merge.md`。
 
+## バージョン番号
+
+- 形式は `MAJOR.MINOR.PATCH`（例: `1.2.0`）。**正は `frontend/package.json` の `version`**。ビルドで埋め込まれ（`vite.config.js` の `__APP_VERSION__`）、画面のヘッダーに `v1.2.0` と出る。マウスを重ねるとコミット（短いハッシュ）も見える。`backend/build.gradle.kts` の version は使わない。
+- 区分:
+  - **MAJOR**: 今までの使い方や保存データを続けられない変更（DBを作り直す、記録の意味が変わる）。
+  - **MINOR**: 利用者に見える新しい機能・画面の大きな作り直し。
+  - **PATCH**: 不具合の修正、文言・表示の調整、性能の改善。
+- 上げ方: `main` へのプルリクエストを作るとき、そのブランチの変更で1回上げる。`frontend/` で `node scripts/bump-version.mjs [patch|minor|major]` を実行する（`package.json` と `package-lock.json` を合わせて直す）。1つのブランチに区分の違う変更があれば、一番大きい区分で上げる（MINORとPATCHならMINORを上げ、PATCHは0に戻す）。
+- MAJOR・MINOR を上げたら、[docs/versions.md](docs/versions.md) に1行足す。PATCH は git のコミットの要約で追えるので、履歴には書かない。
+
 ## 変更時に必ず一緒に更新するもの
 
 `docs/detailed-design/README.md` の変更ルールに従う。特に次を守る。
