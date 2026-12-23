@@ -1,0 +1,91 @@
+name: Backup database (Neon)
+
+# 本番DB（Neon）を毎日バックアップする。pg_dump → 一時のPostgreSQLへ復元できるか検証 → age暗号化 → Artifact（30日保持）。
+# このリポジトリは公開で、Artifactは誰でもダウンロードできるため、必ず暗号化してから保存する（秘密鍵はリポジトリに置かない）。
+# 設定と復元手順: docs/operations/backup-restore.md
+#   Secrets  BACKUP_DATABASE_URL    Neonの接続文字列（libpq形式、直接接続）。例: postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require
+#   Variables BACKUP_AGE_RECIPIENT  age の公開鍵（age1...）。秘密鍵は管理者のPCにだけ置く
+on:
+  schedule:
+    - cron: '0 18 * * *' # 毎日 03:00（日本時間）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Dump, verify and encrypt
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # NeonのPostgreSQLのメジャーバージョン以上のクライアントでダンプする（古いpg_dumpは新しいサーバーに接続できない）
+      PG_IMAGE: postgres:18
+    steps:
+      - name: Check settings
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          if [ -z "$BACKUP_DATABASE_URL" ]; then echo "Secrets の BACKUP_DATABASE_URL が未設定です（docs/operations/backup-restore.md を参照）" >&2; exit 1; fi
+          case "$BACKUP_AGE_RECIPIENT" in
+            age1*) ;;
+            *) echo "Variables の BACKUP_AGE_RECIPIENT（age の公開鍵 age1...）が未設定です" >&2; exit 1 ;;
+          esac
+
+      - name: Install age
+        env:
+          AGE_VERSION: v1.4.0
+          # 公式リリースの age-v1.4.0-linux-amd64.tar.gz のSHA-256（ランナーのaptのageは古く、現行形式の鍵を扱えない）
+          AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+        run: |
+          curl -fsSL -o age.tar.gz "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz"
+          echo "${AGE_SHA256}  age.tar.gz" | sha256sum -c -
+          tar -xzf age.tar.gz
+          sudo install -m 0755 age/age /usr/local/bin/age
+          rm -rf age age.tar.gz
+          age --version
+
+      - name: Dump
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          umask 077
+          # publicスキーマだけ（アプリのテーブルとFlywayの履歴、ログイン状態）。所有者・権限は復元先で付け直すため含めない
+          docker run --rm -e PGURL="$BACKUP_DATABASE_URL" "$PG_IMAGE" \
+            sh -c 'pg_dump "$PGURL" --schema=public --no-owner --no-privileges --clean --if-exists' \
+            | gzip -9 > dump.sql.gz
+          [ -s dump.sql.gz ] || { echo "ダンプが空です" >&2; exit 1; }
+
+      - name: Verify the dump restores
+        run: |
+          # 取れたダンプを、使い捨てのPostgreSQLへ復元できることを確かめる（復元できないバックアップを残さない）
+          docker run -d --name verify -e POSTGRES_PASSWORD=verify "$PG_IMAGE" >/dev/null
+          for i in $(seq 1 30); do docker exec verify pg_isready -U postgres >/dev/null 2>&1 && break; sleep 2; done
+          gunzip -c dump.sql.gz | docker exec -i verify psql -U postgres -v ON_ERROR_STOP=1 -q >/dev/null
+          migrations=$(docker exec verify psql -U postgres -tAc "SELECT count(*) FROM flyway_schema_history WHERE success")
+          tables=$(docker exec verify psql -U postgres -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")
+          [ "${migrations:-0}" -gt 0 ] && [ "${tables:-0}" -gt 0 ] || { echo "復元結果が不正です" >&2; exit 1; }
+          echo "復元の検証に成功しました（件数や内容は、公開ログに出さない）"
+          docker rm -f verify >/dev/null
+
+      - name: Encrypt
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          echo "BACKUP_FILE=trainingapp-${stamp}.sql.gz.age" >> "$GITHUB_ENV"
+          age -r "$BACKUP_AGE_RECIPIENT" -o "trainingapp-${stamp}.sql.gz.age" dump.sql.gz
+          rm -f dump.sql.gz
+
+      - name: Upload (encrypted)
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-backup-${{ github.run_id }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error
