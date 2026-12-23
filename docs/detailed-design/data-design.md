@@ -54,6 +54,7 @@ erDiagram
 | `role` | VARCHAR(20) NOT NULL | CHECK | `ADMIN`または`USER` |
 | `status` | VARCHAR(24) NOT NULL | CHECK | `PENDING_APPROVAL`, `ACTIVE`, `REJECTED` |
 | `height_cm` | DECIMAL(4,1) NULL | CHECK 50〜300 | 一度だけ登録する身長（V9）。推定用体重の列（V6）はV8で廃止し、体重は`body_measurements`の最新値を使う |
+| `target_weight_kg` | DECIMAL(5,1) NULL | CHECK 20〜300（NULLは未設定） | 目標体重（V13）。身体測定画面でBMIと最新の体重との差に使う |
 | `created_at` | DATETIME(6) NOT NULL |  | 作成日時UTC |
 | `updated_at` | DATETIME(6) NOT NULL |  | 更新日時UTC |
 
@@ -224,6 +225,7 @@ seedは身長(cm)・体重(kg)・体脂肪率(%)（V3）。V9で身長`height_cm
 
 - 全DDL変更はFlywayの番号付きマイグレーションで管理し、既存マイグレーションを書き換えない。
 - V9（身長のアカウント移行）、V10（全標準種目の係数・筋トレの時間係数）、V11（独自種目の廃止）を追加した。V9は身長測定を、V11は独自種目とそれを参照する記録のセット・メニューの種目（独自種目だけの記録は記録ごと）を削除するため、適用前にバックアップを取る。
+- V13（目標体重`users.target_weight_kg`の追加）を追加した。既存の利用者はNULL（未設定）になり、データは削除しない。
 - 標準種目と初期測定項目のseedは、複数回適用しても重複しない方法にする。
 - Backendの結合テストは、組み込みの実PostgreSQL（Docker不要）で実行する。本番（Neon）とメジャーバージョンが異なる場合があるため、バージョン固有の機能は使わない。開発プロファイル（H2のPostgreSQL互換モード）は動作確認用で、DB固有の挙動の検証には使わない。
 - マイグレーションの適用順、ロールバック可否、バックアップ要否をPRで説明する。

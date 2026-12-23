@@ -42,8 +42,8 @@
 | `POST` | `/auth/login` | 公開 | ユーザー名・パスワードでログイン |
 | `POST` | `/auth/logout` | ログイン必須 | セッション無効化 |
 | `POST` | `/auth/refresh` | ログイン必須 | セッションID更新 |
-| `GET` | `/auth/me` | ログイン必須 | 自分のアカウント情報（登録済みの身長 `heightCm` を含む） |
-| `PATCH` | `/auth/me` | ログイン必須 | アカウント名（`displayName`）・身長（`heightCm`）のうち指定した項目だけを変更 |
+| `GET` | `/auth/me` | ログイン必須 | 自分のアカウント情報（登録済みの身長 `heightCm` と目標体重 `targetWeightKg` を含む） |
+| `PATCH` | `/auth/me` | ログイン必須 | アカウント名（`displayName`）・身長（`heightCm`）・目標体重（`targetWeightKg`）のうち指定した項目だけを変更 |
 | `PUT` | `/auth/me/password` | ログイン必須 | 現在のパスワードを確認してパスワードを変更 |
 | `GET` | `/auth/csrf` | 公開 | CSRFトークン取得 |
 | `POST` | `/invitations/accept` | 有効な招待トークン | アカウント申請。状態は承認待ち |
@@ -103,11 +103,12 @@
 `PATCH /auth/me`は指定した項目だけを変更し、変更後のアカウント情報を返す。
 
 ```json
-{ "displayName": "新しい表示名", "heightCm": 171.5 }
+{ "displayName": "新しい表示名", "heightCm": 171.5, "targetWeightKg": 65.5 }
 ```
 
 - `displayName`: 1〜100文字（前後空白は除去）。ログイン用の`username`は変更しない。
 - `heightCm`: 50〜300、小数第1位まで。`null`は`400`。身長は身体測定ではなくここで一度だけ登録し、入力誤りの訂正にも使う。
+- `targetWeightKg`: 20〜300、小数第1位まで。`null`で目標体重を解除する（未設定に戻す）。範囲外・小数第2位以下は`400`。`GET /auth/me`とログイン応答の`targetWeightKg`は、未設定なら`null`。
 
 `PUT /auth/me/password`は`currentPassword`と`newPassword`（12〜128文字）を受け取る。現在のパスワード不一致は`400 PASSWORD_MISMATCH`、現在と同じ値は`400`。成功時は`204`でセッションIDを更新し、監査イベントを記録する。
 
@@ -142,7 +143,7 @@
 
 ### 6.2 一覧と更新
 
-`GET /training-sessions`は`from`, `to`, `exerciseId`, `page`, `size`を任意指定する。結果は実施日降順、同日は作成日時降順。`PUT`は対象記録の全体更新とし、未指定項目の扱いを部分更新と混同しない。部分更新が必要になった場合は`PATCH`の契約を別途定義する。
+`GET /training-sessions`は`from`, `to`, `exerciseId`, `page`, `size`を任意指定する。結果は実施日降順、同日は作成日時降順。履歴画面は`size=20`で読み込み、`totalPages`が`page+1`より大きければ「さらに表示」で次のページを取得する。`PUT`は対象記録の全体更新とし、未指定項目の扱いを部分更新と混同しない。部分更新が必要になった場合は`PATCH`の契約を別途定義する。
 
 他ユーザーのIDを指定した取得・更新・削除は`404 NOT_FOUND`相当とし、存在有無を区別できない応答にする。
 
@@ -173,6 +174,8 @@
 ```
 
 測定項目は`weight_kg`と`body_fat_pct`。`height_cm`は無効化しており`400`とする（身長は`PATCH /auth/me`）。サーバーは有効な項目コード、利用者の所有範囲、項目固有の単位・値範囲を検証する。レスポンスには項目コード、表示名、値、単位、測定日時を含める。同日に複数値を許可する。
+
+`PUT /body-measurements/{id}`は`measurementTypeCode`, `measuredAt`, `value`で測定を全体更新する（本人の測定以外は`404`）。画面は同じ測定日時の体重・体脂肪率をそれぞれのIDで更新し、未登録の項目は`POST`で追加する。
 
 ## 8. 消費カロリー・集計
 
