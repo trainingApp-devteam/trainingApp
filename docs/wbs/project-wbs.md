@@ -87,7 +87,7 @@
 
 |  ID | 作業                                           | 状態 | 完了日 | 備考                   |
 | --: | ---------------------------------------------- | ---- | ------ | ----------------------- |
-| 6.1 | コンテナ化（Dockerfile multi-stage） | 〇 | 2026/10/13 | backend(Gradle/JDK17・非root)、frontend、本番用(Caddy)のDockerfileとcompose。開発用composeと本番用composeをDocker実機で起動し、画面表示・SPAフォールバック・API・actuator非公開・セキュリティヘッダーを確認 |
+| 6.1 | コンテナ化（Dockerfile multi-stage） | 〇 | 2026/10/13 | backend(Gradle/JDK17→2026/12/23にJDK25へ更新・非root)、frontend、本番用(Caddy)のDockerfileとcompose。開発用composeと本番用composeをDocker実機で起動し、画面表示・SPAフォールバック・API・actuator非公開・セキュリティヘッダーを確認 |
 | 6.2 | レジストリ & デプロイ手順整備 | 〇 | 2026/10/13 | GHCR運用とサーバー手順を `docs/operations/deployment.md` に整備。タグpushで `release.yml` がイメージを公開 |
 | 6.3 | Infra テンプレート作成（Bicep/Terraform） | 〇 | 2026/10/13 | 設計書の構成（単一VPS+Compose+Caddy）に合わせ、Bicep/Terraformの代わりに `docker-compose.prod.yml`・`docker/caddy/Caddyfile`・`.env.prod.example` を作成。マネージドクラウド採用時にIaCを追加 |
 | 6.4 | GitHub Actions: build/test/deploy ワークフロー | 〇 | 2026/10/13 | ci.yml（frontend/backend/e2e）と release.yml（GHCR公開・Release作成・任意のSSHデプロイ）。デプロイジョブは `DEPLOY_ENABLED` とSecrets設定時のみ有効 |
