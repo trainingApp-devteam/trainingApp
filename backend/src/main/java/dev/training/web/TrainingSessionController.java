@@ -115,6 +115,47 @@ public class TrainingSessionController {
         return ResponseEntity.noContent().build();
     }
 
+    // Claudeコネクタ（McpController）から使う。利用者はトークンで特定済みなので userId を受け取る
+    Map<String, Object> createForUser(long userId, Map<String, Object> body) {
+        return readSession(insertSession(userId, body), userId);
+    }
+
+    // 既存の記録の末尾に種目を足す（同じ日の続きをチャットで送った場合）
+    Map<String, Object> appendForUser(long sessionId, long userId, List<Map<String, Object>> exerciseItems) {
+        ensureOwned(sessionId, userId);
+        Integer maxOrder = jdbc.queryForObject(
+                "SELECT COALESCE(MAX(display_order), 0) FROM session_exercises WHERE session_id = ?", Integer.class, sessionId);
+        int order = maxOrder == null ? 0 : maxOrder;
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Map<String, Object> item : exerciseItems) {
+            Map<String, Object> copy = new LinkedHashMap<>(item);
+            copy.put("displayOrder", ++order);
+            items.add(copy);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("exercises", items);
+        List<Map<String, Object>> exercises = validateExercises(body);
+        insertExercises(sessionId, exercises);
+        jdbc.update("UPDATE training_sessions SET updated_at = CURRENT_TIMESTAMP(6) WHERE id = ? AND user_id = ?", sessionId, userId);
+        return readSession(sessionId, userId);
+    }
+
+    // その日の一番新しい記録のID。無ければ null
+    Long latestSessionIdOn(long userId, LocalDate date) {
+        return jdbc.query(
+                "SELECT id FROM training_sessions WHERE user_id = ? AND training_date = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+                (row, index) -> row.getLong(1), userId, Date.valueOf(date))
+                .stream().findFirst().orElse(null);
+    }
+
+    // 新しい順に最大 limit 件
+    List<Map<String, Object>> recentForUser(long userId, int limit) {
+        return jdbc.query(
+                "SELECT id FROM training_sessions WHERE user_id = ? ORDER BY training_date DESC, created_at DESC LIMIT ?",
+                (row, index) -> row.getLong(1), userId, limit)
+                .stream().map(id -> readSession(id, userId)).toList();
+    }
+
     private long insertSession(long userId, Map<String, Object> body) {
         LocalDate trainingDate = ApiValues.date(body.get("trainingDate"), "trainingDate");
         String note = ApiValues.text(body, "note", false, 1000);

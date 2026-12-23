@@ -228,6 +228,27 @@
 - 値に`"`・`,`・改行を含むときはダブルクォートで囲み、中の`"`は`""`にする。
 - 未ログインは`401`。
 
+## 9.1 Claudeコネクタ（秘密のURL + MCP）
+
+利用者がClaude（チャット）に「ベンチプレス 60kg×10回×3セット」のように書くだけで記録できるよう、APIにMCP（Model Context Protocol）のエンドポイントを置き、Claudeの「カスタムコネクタ」として本人が登録する。Claudeのコネクタは利用者の端末ではなくAnthropicのサーバーから呼ばれるため、Renderの公開APIに届く。
+
+本人用URLの管理（ログイン中のセッションで操作、状態を変える操作はCSRF必須）:
+
+- `GET /auth/me/connector`: `{issued, createdAt, lastUsedAt}`。URLそのものは返さない。
+- `POST /auth/me/connector`: URLを発行して`201 {url, createdAt}`。URLは`<APIの公開URL>/mcp/<鍵>`（鍵は32バイトの乱数をBase64URL化した43文字）。発行済みなら置き換え、前のURLは使えなくなる。URLはこの応答でだけ返す。APIの公開URLは前段のプロキシの`X-Forwarded-*`から組み立て、合わない構成では`TRAININGAPP_PUBLIC_BASE_URL`で上書きする。
+- `DELETE /auth/me/connector`: 無効化して`204`。
+
+MCPエンドポイント `POST /mcp/{鍵}`（`/api/v1`の外。`docs/openapi.yaml`には載せない）:
+
+- Streamable HTTPのうち、状態を持たないJSON応答だけを実装する（SSE・セッションIDは使わない）。対応する版は`2025-06-18`・`2025-03-26`・`2024-11-05`。
+- 鍵のSHA-256が`connector_tokens`にあり、利用者が`ACTIVE`のときだけ受け付け、`last_used_at`を更新する。それ以外は本文なしの`404`（鍵の存在を明かさない）。Cookie・CSRFは使わない。`GET`・`DELETE`は`405`。
+- メソッド: `initialize`、`ping`、`tools/list`、`tools/call`。`id`の無い通知は本文なしの`202`。その他は JSON-RPC エラー`-32601`。
+- ツール:
+  - `record_workout`（書き込み）: `date`（`YYYY-MM-DD`、省略で日本時間の今日、未来は不可）、`note`、`newSession`、`exercises[{exercise, sets[{weightKg, reps|minutes, count, rpe}], note}]`。`count`は同じ内容のセット数（「×3セット」）。種目名は標準種目に当てる（表記ゆれ・ひらがな・よく使う呼び名・一意な部分一致）。決まらない種目が1つでもあれば何も保存せず候補を返す。回数の種目に`minutes`、時間の種目に`reps`を渡すと保存しない。同じ日の記録があれば最新の記録の末尾に種目を足し（`note`は記録のメモに追記）、無ければ新しい記録を作る。消費カロリーは画面と同じく、最新の体重（身体測定）とRPE（省略時6）でサーバーが推定する。体重が未登録なら推定せずに記録し、その旨を返す。
+  - `list_exercises`（読み取り）: 標準種目と部位・記録の仕方（回数/時間）。
+  - `list_recent_workouts`（読み取り）: 最近の記録（`limit`1〜10、省略5）。
+- 入力の誤りはツールの結果（`isError: true`）の文章で返し、Claudeが利用者に聞き直せるようにする。
+
 ## 10. HTTPステータス
 
 | Status | 用途 |

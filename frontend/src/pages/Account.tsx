@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react"
 import { useLocation, useNavigate } from 'react-router-dom'
 import { acceptInvitation, Account as AccountInfo, changePassword, deleteAccount, getCurrentAccount, login, updateAccount } from '../api/auth'
 import { onAuthChanged } from '../api/authEvents'
+import { ConnectorStatus, getConnectorStatus, issueConnectorUrl, revokeConnectorUrl } from '../api/connector'
 import { downloadExport, ExportKind } from '../api/exports'
+import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
 
 export default function Account(): JSX.Element {
@@ -103,6 +105,7 @@ export default function Account(): JSX.Element {
           <DisplayNameForm current={current} onChanged={setCurrent} />
           <TargetWeightForm current={current} onChanged={setCurrent} />
           <PasswordForm />
+          <ClaudeConnectorForm />
           <DataExportForm />
           <DeleteAccountForm />
         </div>
@@ -194,6 +197,90 @@ function TargetWeightForm({ current, onChanged }: { current: AccountInfo; onChan
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
       {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
     </form>
+  )
+}
+
+// Claude（チャット）から記録するための秘密のURLの発行・再発行・無効化。
+// URLはサーバーにハッシュしか残らないため、発行した直後のこの画面でだけ表示する
+function ClaudeConnectorForm(): JSX.Element {
+  const [status, setStatus] = useState<ConnectorStatus | null>(null)
+  const [url, setUrl] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    getConnectorStatus().then(setStatus).catch(() => setStatus(null))
+  }, [])
+
+  async function issue() {
+    if (status?.issued && !window.confirm('今のURLは使えなくなります。新しいURLを発行しますか？')) return
+    setBusy(true); setError(null); setMessage(null)
+    try {
+      const issued = await issueConnectorUrl()
+      setUrl(issued.url)
+      setStatus({ issued: true, createdAt: issued.createdAt, lastUsedAt: null })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'URLを発行できませんでした')
+    } finally { setBusy(false) }
+  }
+
+  async function revoke() {
+    if (!window.confirm('URLを無効にすると、Claudeから記録できなくなります。無効にしますか？')) return
+    setBusy(true); setError(null); setMessage(null)
+    try {
+      await revokeConnectorUrl()
+      setUrl(null)
+      setStatus({ issued: false, createdAt: null, lastUsedAt: null })
+      setMessage('URLを無効にしました')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'URLを無効にできませんでした')
+    } finally { setBusy(false) }
+  }
+
+  async function copy() {
+    if (!url) return
+    try {
+      await navigator.clipboard.writeText(url)
+      setMessage('URLをコピーしました')
+    } catch {
+      setError('コピーできませんでした。URLを選択してコピーしてください')
+    }
+  }
+
+  return (
+    <section className={ui.card} aria-labelledby="account-connector-heading">
+      <h3 id="account-connector-heading" className={ui.cardTitle}>Claudeから記録する</h3>
+      <p className={`mb-3 ${ui.muted}`}>
+        URLをClaudeのカスタムコネクタに登録すると、チャットに「ベンチプレス 60kg×10回×3セット」のように書くだけで記録できます。
+        URLを知っている人は誰でもあなたの記録を書き込めるため、人に見せないでください。
+      </p>
+      {status?.issued && !url && (
+        <p className={`mb-3 ${ui.muted}`}>
+          発行済み（{status.createdAt ? formatDateTime(status.createdAt) : '-'}）
+          {status.lastUsedAt ? `・最後に使われた日時 ${formatDateTime(status.lastUsedAt)}` : '・まだ使われていません'}。
+          URLは発行したときにだけ表示します。分からなくなったら再発行してください。
+        </p>
+      )}
+      {url && (
+        <div className={`mb-3 ${ui.panel}`}>
+          <label htmlFor="account-connector-url" className={ui.label}>あなた専用のURL（この画面を離れると再表示できません）</label>
+          <input id="account-connector-url" readOnly value={url} onFocus={e => e.target.select()} className={`mb-2 ${ui.input}`} />
+          <button type="button" onClick={copy} className={`${ui.btnSecondary} ${ui.btnSmall}`}>コピー</button>
+          <p className={`mt-3 ${ui.muted}`}>
+            Claudeの「設定」→「コネクタ」→「カスタムコネクタを追加」で、名前（例: TrainingApp）とこのURLを入力して追加します。
+          </p>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy || status === null} onClick={issue} className={ui.btnSuccess}>
+          {busy ? '処理中...' : status?.issued ? 'URLを再発行' : 'URLを発行'}
+        </button>
+        {status?.issued && <button type="button" disabled={busy} onClick={revoke} className={ui.btnSecondary}>URLを無効にする</button>}
+      </div>
+      {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
+      {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
+    </section>
   )
 }
 

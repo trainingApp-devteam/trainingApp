@@ -222,3 +222,5 @@
 | --: | --- | --- | --- | --- |
 | 16.1 | セット間の休憩タイマー | 〇 | 2026/12/22 | 実行画面で「次のメニューへ」を押すと休憩のカウントダウンを開始（`components/record/useRestTimer.ts`・`RestTimer.tsx`）。初期値60秒、「セット間の休憩」でなし/30秒/45秒/1分/1分30秒/2分/3分を選び端末に保存。+15秒・休憩を終える・0で合図音と「休憩終了」表示。最初のセットの前と最後のセットの後は休憩しない。終了時刻から残りを計算し画面切替でもずれない。API・DBの変更なし |
 | 16.2 | テスト・設計書の更新（16.1） | 〇 | 2026/12/22 | 画面/業務機能/テスト設計書を更新。Frontend単体を追加（`useRestTimer` 4件、休憩時間の表示・保存 3件、記録画面の休憩 4件） |
+| 16.3 | Claude（チャット）からの記録（F-12） | 〇 | 2026/12/23 | APIにMCPのエンドポイント`POST /mcp/{鍵}`（Streamable HTTPの状態なしJSON応答、ツール`record_workout`・`list_exercises`・`list_recent_workouts`）を追加し、Claudeのカスタムコネクタとして登録できるようにした。鍵はアカウント画面で発行・再発行・無効化（`/auth/me/connector`、V16`connector_tokens`にSHA-256だけ保存）。種目名の照合（`ExerciseNameMatcher`）、同じ日の記録への追記、画面と同じ消費カロリー推定。手順書`operations/claude-connector.md`。版を1.3.0に更新。本番の環境変数の変更は不要。Claudeへの登録は利用者が行う |
+| 16.4 | テスト・設計書の更新（16.3） | 〇 | 2026/12/23 | API/データ/画面/業務機能/セキュリティ/テスト設計書と`openapi.yaml`を更新。Backend統合5件（`ClaudeConnectorTest`）・単体2件（`ExerciseNameMatcherTest`）、Frontend単体3件（アカウント画面）を追加。E2Eは未実行 |

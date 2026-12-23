@@ -92,9 +92,14 @@ public class SecurityConfiguration {
         http.cors(cors -> {})
                 .csrf(csrf -> csrf
                 .csrfTokenRepository(csrfRepository)
-                .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+                .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
+                // Claudeコネクタ（MCP）はCookieを使わず、URLの秘密の鍵で利用者を決めるためCSRFの対象外
+                .ignoringRequestMatchers("/mcp/**"))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/invitations/accept", "/actuator/health/**", "/error")
+                        .permitAll()
+                        // 認証はMcpControllerがURLの鍵で行う（鍵が無効なら404）
+                        .requestMatchers("/mcp/**")
                         .permitAll()
                         .anyRequest()
                         .authenticated())

@@ -74,15 +74,33 @@ public class CalorieController {
     @PostMapping("/calorie-estimates")
     @Transactional
     ResponseEntity<Map<String, Object>> estimate(@RequestBody Map<String, Object> body, Authentication authentication) {
-        Calculation c = calculate(body);
-        String basis = c.basis();
-        int rpe = c.rpe();
-        BigDecimal bodyWeightKg = c.bodyWeightKg();
-        BigDecimal activeSeconds = c.activeSeconds();
-        BigDecimal calories = c.calories();
-        Rate rate = c.rate();
-
         long userId = jdbc.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, authentication.getName());
+        Saved saved = save(userId, body);
+        Calculation c = saved.calculation();
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("estimateId", saved.id());
+        result.put("exerciseId", c.exerciseId());
+        result.put("exerciseCode", c.rate().exerciseCode());
+        result.put("basis", c.basis());
+        result.put("rpe", c.rpe());
+        result.put("bodyWeightKg", c.bodyWeightKg());
+        result.put("activeSeconds", c.activeSeconds());
+        result.put("metValue", c.rate().metValue());
+        result.put("estimatedCaloriesKcal", c.calories());
+        result.put("note", NOTE);
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    }
+
+    // 推定を保存し、推定IDと消費カロリーを返す（Claudeコネクタからの記録でも、画面と同じ式・係数を使う）
+    SavedEstimate saveEstimate(long userId, Map<String, Object> body) {
+        Saved saved = save(userId, body);
+        return new SavedEstimate(saved.id(), saved.calculation().calories());
+    }
+
+    private Saved save(long userId, Map<String, Object> body) {
+        Calculation c = calculate(body);
+        Rate rate = c.rate();
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement("""
@@ -94,33 +112,21 @@ public class CalorieController {
             statement.setLong(1, userId);
             statement.setString(2, rate.exerciseCode());
             statement.setLong(3, rate.id());
-            statement.setString(4, basis);
-            statement.setInt(5, rpe);
-            statement.setBigDecimal(6, bodyWeightKg);
+            statement.setString(4, c.basis());
+            statement.setInt(5, c.rpe());
+            statement.setBigDecimal(6, c.bodyWeightKg());
             statement.setBigDecimal(7, c.externalLoadKg());
             statement.setObject(8, c.reps());
             statement.setObject(9, c.durationSeconds());
-            statement.setBigDecimal(10, activeSeconds);
-            statement.setBigDecimal(11, calories);
+            statement.setBigDecimal(10, c.activeSeconds());
+            statement.setBigDecimal(11, c.calories());
             return statement;
         }, keys);
         Number key = keys.getKey();
         if (key == null) {
             throw new IllegalStateException("Calorie estimate insert did not return an identifier");
         }
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("estimateId", key.longValue());
-        result.put("exerciseId", c.exerciseId());
-        result.put("exerciseCode", rate.exerciseCode());
-        result.put("basis", basis);
-        result.put("rpe", rpe);
-        result.put("bodyWeightKg", bodyWeightKg);
-        result.put("activeSeconds", activeSeconds);
-        result.put("metValue", rate.metValue());
-        result.put("estimatedCaloriesKcal", calories);
-        result.put("note", NOTE);
-        return ResponseEntity.status(HttpStatus.CREATED).body(result);
+        return new Saved(key.longValue(), c);
     }
 
     // 入力を検証し、係数から消費カロリーを計算する（保存・見積もり共通）
@@ -181,6 +187,10 @@ public class CalorieController {
         }
         return rates.get(0);
     }
+
+    record SavedEstimate(long id, BigDecimal calories) {}
+
+    private record Saved(long id, Calculation calculation) {}
 
     private record Rate(long id, String exerciseCode, BigDecimal metValue, BigDecimal secondsPerRep) {}
 
