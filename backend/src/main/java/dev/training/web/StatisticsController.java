@@ -74,11 +74,11 @@ public class StatisticsController {
 
         StringBuilder sql = new StringBuilder("""
                 SELECT s.id, s.training_date, s.created_at,
-                       MAX(r.weight_kg) AS max_weight,
-                       SUM(CASE WHEN r.reps IS NOT NULL AND r.weight_kg IS NOT NULL THEN r.weight_kg * r.reps ELSE 0 END) AS volume,
-                       SUM(CASE WHEN r.reps IS NOT NULL AND r.weight_kg IS NOT NULL THEN 1 ELSE 0 END) AS volume_sets,
+                       MAX(CASE WHEN r.set_type = 'WARMUP' THEN NULL ELSE r.weight_kg END) AS max_weight,
+                       SUM(CASE WHEN r.set_type <> 'WARMUP' AND r.reps IS NOT NULL AND r.weight_kg IS NOT NULL THEN r.weight_kg * r.reps ELSE 0 END) AS volume,
+                       SUM(CASE WHEN r.set_type <> 'WARMUP' AND r.reps IS NOT NULL AND r.weight_kg IS NOT NULL THEN 1 ELSE 0 END) AS volume_sets,
                        MAX(CASE
-                               WHEN r.reps IS NULL OR r.weight_kg IS NULL THEN NULL
+                               WHEN r.set_type = 'WARMUP' OR r.reps IS NULL OR r.weight_kg IS NULL THEN NULL
                                WHEN r.reps = 1 THEN r.weight_kg
                                ELSE r.weight_kg * (30 + r.reps) / 30.0
                            END) AS estimated_one_rm,

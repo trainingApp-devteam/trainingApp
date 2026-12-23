@@ -35,7 +35,7 @@ public class ExportController {
         long userId = userId(authentication.getName());
         List<List<Object>> rows = jdbc.query("""
                 SELECT s.training_date, s.note, e.name, r.set_number, r.reps, r.duration_seconds, r.weight_kg, r.rpe,
-                       c.estimated_calories_kcal
+                       c.estimated_calories_kcal, r.set_type
                 FROM training_sessions s
                 JOIN session_exercises se ON se.session_id = s.id
                 JOIN exercises e ON e.id = se.exercise_id
@@ -52,10 +52,19 @@ public class ExportController {
                         row.getObject("duration_seconds"),
                         row.getBigDecimal("weight_kg"),
                         row.getObject("rpe"),
-                        row.getBigDecimal("estimated_calories_kcal")),
+                        row.getBigDecimal("estimated_calories_kcal"),
+                        setTypeLabel(row.getString("set_type"))),
                 userId);
         return csvResponse("training-sessions.csv",
-                List.of("日付", "記録メモ", "種目名", "セット番号", "回数", "秒数", "重量kg", "RPE", "推定kcal"), rows);
+                List.of("日付", "記録メモ", "種目名", "セット番号", "回数", "秒数", "重量kg", "RPE", "推定kcal", "種別"), rows);
+    }
+
+    private static String setTypeLabel(String setType) {
+        return switch (setType) {
+            case "WARMUP" -> "ウォームアップ";
+            case "DROP" -> "ドロップ";
+            default -> "通常";
+        };
     }
 
     @GetMapping("/body-measurements.csv")

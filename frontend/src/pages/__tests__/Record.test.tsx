@@ -70,6 +70,17 @@ describe('Record page', () => {
     expect(screen.queryByRole('button', { name: '音楽を再生' })).not.toBeInTheDocument()
   })
 
+  test('saves the set type chosen while running the menu', async () => {
+    const user = await renderRecord()
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    await user.click(screen.getByRole('button', { name: '実行開始' }))
+    await user.selectOptions(screen.getByLabelText('このセットの種別'), 'ウォームアップ')
+    await user.click(screen.getByRole('button', { name: '完了して記録' }))
+
+    await vi.waitFor(() => expect(createRecord).toHaveBeenCalled())
+    expect(vi.mocked(createRecord).mock.calls[0][0].sets[0].kind).toBe('WARMUP')
+  })
+
   test('adds the selected exercise and shows the sets in a dialog', async () => {
     const user = await renderRecord()
     await user.clear(screen.getByLabelText('回数'))

@@ -763,6 +763,7 @@ components:
         durationSeconds: { type: integer, minimum: 1, nullable: true }
         weightKg: { type: number, minimum: 0, maximum: 99999.99, nullable: true }
         rpe: { type: integer, minimum: 1, maximum: 10, nullable: true, description: Optional RPE the user entered for this set. Responses return it as rpe as well. }
+        setType: { type: string, enum: [NORMAL, WARMUP, DROP], default: NORMAL, description: Warm-up sets are left out of max weight, volume and estimated 1RM. Responses always include it. }
         calorieEstimateId: { type: integer, format: int64, nullable: true, description: Estimate created by the same user for the same exercise. Responses also include estimatedCaloriesKcal and estimateRpe (the RPE used for that estimate). }
       description: Exactly one of reps or durationSeconds must be provided.
     SessionExerciseInput:

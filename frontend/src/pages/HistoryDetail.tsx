@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { getRecord, updateRecord, withCalorieEstimates, RecordItem, SetItem } from '../api/records'
 import { canEstimate, searchExercises } from '../api/exercises'
 import { getLatestBodyWeight } from '../api/bodyMeasurements'
+import { SET_KIND_LABELS } from '../components/record/recordUtils'
+import SetKindSelect from '../components/record/SetKindSelect'
 
 type Draft = { date: string; note: string; sets: SetItem[] }
 
@@ -140,6 +142,7 @@ export default function HistoryDetail(): JSX.Element {
                 <span>{s.type === 'reps' ? '回' : '秒'}</span>
                 <input type="number" min={0} step={0.5} aria-label={`セット${i + 1}の重量(kg)`} value={s.weight ?? ''} onChange={(e) => changeWeight(i, e.target.value)} className="w-24 px-2 py-1 rounded bg-gray-800/60" />
                 <span>kg</span>
+                <SetKindSelect label={`セット${i + 1}の種別`} value={s.kind} onChange={(kind) => changeSet(i, { kind })} />
                 <button type="button" onClick={() => copySet(i)} className="px-2 py-1 rounded bg-gray-600">コピー</button>
                 <button type="button" onClick={() => removeSet(i)} className="px-2 py-1 rounded bg-red-700">削除</button>
               </li>
@@ -159,7 +162,7 @@ export default function HistoryDetail(): JSX.Element {
           <div className="mb-3">セット:</div>
           <ul className="space-y-2">
             {item.sets.map((s, i) => (
-              <li key={i} className="bg-gray-800/40 p-2 rounded">{s.exerciseName ? `${s.exerciseName}: ` : ''}{renderSet(s)}{s.rpe !== undefined ? ` ・RPE ${s.rpe}` : ''}{s.estimatedCaloriesKcal !== undefined ? `（推定 ${s.estimatedCaloriesKcal} kcal）` : ''}</li>
+              <li key={i} className="bg-gray-800/40 p-2 rounded">{s.kind && <span className="mr-2 rounded-full bg-amber-400/20 px-2 py-0.5 text-xs text-amber-200">{SET_KIND_LABELS[s.kind]}</span>}{s.exerciseName ? `${s.exerciseName}: ` : ''}{renderSet(s)}{s.rpe !== undefined ? ` ・RPE ${s.rpe}` : ''}{s.estimatedCaloriesKcal !== undefined ? `（推定 ${s.estimatedCaloriesKcal} kcal）` : ''}</li>
             ))}
           </ul>
           {hasKcal && <div className="mt-3">推定消費カロリー合計: <span className="font-medium">{Math.round(totalKcal * 100) / 100} kcal</span>（推定値）</div>}

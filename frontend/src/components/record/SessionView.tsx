@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { Exercise } from '../../api/exercises'
 import type { SetItem } from '../../api/records'
 import { ui } from '../../styles/ui'
-import { setAmount, setKcalText, setName } from './recordUtils'
+import { SET_KIND_LABELS, setAmount, setKcalText, setName } from './recordUtils'
+import SetKindSelect from './SetKindSelect'
 import RestTimer from './RestTimer'
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
   remaining: number | null
   isTimerRunning: boolean
   onToggleTimer: () => void
+  onKindChange: (kind: SetItem['kind']) => void
   onNext: () => void
   onStop: () => void
   // セット間の休憩（null=休憩なし、1以上=休憩中、0=休憩終了）と、休憩時間の設定
@@ -64,6 +66,11 @@ export default function SessionView(props: Props): JSX.Element {
           <div className="text-xs text-gray-300 mb-1">負荷</div>
           <div className="px-4 py-2 bg-black/30 ring-1 ring-white/10 rounded text-gray-100">{current.weight ? `${current.weight} kg` : '-'}</div>
         </div>
+      </div>
+
+      <div className="mb-3 flex items-center gap-2 text-sm text-gray-200">
+        このセットの種別
+        <SetKindSelect label="このセットの種別" value={current.kind} onChange={props.onKindChange} />
       </div>
 
       <label className="mb-4 flex flex-wrap items-center gap-2">
@@ -139,7 +146,7 @@ export default function SessionView(props: Props): JSX.Element {
                     className={`border-b border-white/10 ${i === currentIndex ? 'bg-indigo-500/25 font-semibold ring-1 ring-indigo-300/50' : ''}`}
                   >
                     <td className="px-4 py-3 align-top">{i + 1}</td>
-                    <td className="px-4 py-3 align-top text-gray-100">{setName(s, exercises)}</td>
+                    <td className="px-4 py-3 align-top text-gray-100">{setName(s, exercises)}{s.kind && <span className="block text-xs text-amber-200">{SET_KIND_LABELS[s.kind]}</span>}</td>
                     <td className="px-4 py-3 align-top">{s.type === 'reps' ? '回数' : '時間'}</td>
                     <td className="px-4 py-3 align-top">{setAmount(s)}</td>
                     <td className="px-4 py-3 align-top">{s.weight !== undefined ? `${s.weight} kg` : '-'}</td>

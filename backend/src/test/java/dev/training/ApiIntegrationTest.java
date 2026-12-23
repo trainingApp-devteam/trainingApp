@@ -971,6 +971,25 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void keepsSetTypesAndLeavesWarmupsOutOfWeightStatistics() throws Exception {
+        MockHttpSession ownerSession = login(owner);
+        long bench = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'bench_press'", Long.class);
+        String session = "{\"trainingDate\":\"2026-10-01\",\"exercises\":[{\"exerciseId\":%d,\"sets\":%s}]}";
+        createSession(ownerSession, session.formatted(bench,
+                "[{\"reps\":10,\"weightKg\":100,\"setType\":\"WARMUP\"},{\"reps\":10,\"weightKg\":40},"
+                        + "{\"reps\":12,\"weightKg\":20,\"setType\":\"DROP\"}]"));
+
+        mockMvc.perform(get("/api/v1/statistics/exercises/{id}", bench).session(ownerSession))
+                .andExpect(jsonPath("$.points[0].maxWeightKg").value(40))
+                .andExpect(jsonPath("$.points[0].volumeKg").value(640))
+                .andExpect(jsonPath("$.points[0].setCount").value(3));
+        mockMvc.perform(get("/api/v1/training-sessions").session(ownerSession))
+                .andExpect(jsonPath("$.content[0].exercises[0].sets[0].setType").value("WARMUP"))
+                .andExpect(jsonPath("$.content[0].exercises[0].sets[1].setType").value("NORMAL"))
+                .andExpect(jsonPath("$.content[0].exercises[0].sets[2].setType").value("DROP"));
+    }
+
+    @Test
     void summarizesOwnRecordsByCategoryWithPeriodAndHidesOthersRecords() throws Exception {
         MockHttpSession ownerSession = login(owner);
         MockHttpSession otherSession = login(other);
@@ -1138,11 +1157,11 @@ class ApiIntegrationTest {
         assertTrue(exported.getResponse().getContentType().startsWith("text/csv"));
         String csv = csvBody(exported.getResponse().getContentAsByteArray());
 
-        assertTrue(csv.startsWith("日付,記録メモ,種目名,セット番号,回数,秒数,重量kg,RPE,推定kcal\r\n"));
-        assertTrue(csv.contains("2026-12-23,'=1+1,ベンチプレス,1,10,,40.00,8,3.15\r\n"));
-        assertTrue(csv.contains("2026-12-23,'=1+1,ベンチプレス,2,8,,40.50,,\r\n"));
-        assertTrue(csv.contains("2026-12-21,\"'@SUM(A1),\"\"引用\"\"\n次行\",ベンチプレス,1,5,,,,\r\n"));
-        assertTrue(csv.contains("2026-12-20,'+81,ベンチプレス,1,5,,,,\r\n"));
+        assertTrue(csv.startsWith("日付,記録メモ,種目名,セット番号,回数,秒数,重量kg,RPE,推定kcal,種別\r\n"));
+        assertTrue(csv.contains("2026-12-23,'=1+1,ベンチプレス,1,10,,40.00,8,3.15,通常\r\n"));
+        assertTrue(csv.contains("2026-12-23,'=1+1,ベンチプレス,2,8,,40.50,,,通常\r\n"));
+        assertTrue(csv.contains("2026-12-21,\"'@SUM(A1),\"\"引用\"\"\n次行\",ベンチプレス,1,5,,,,,通常\r\n"));
+        assertTrue(csv.contains("2026-12-20,'+81,ベンチプレス,1,5,,,,,通常\r\n"));
         assertFalse(csv.contains("OTHER-SECRET"));
 
         MvcResult otherExported = mockMvc.perform(get("/api/v1/exports/training-sessions.csv").session(otherSession))

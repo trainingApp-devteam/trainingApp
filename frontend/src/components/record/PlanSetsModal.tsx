@@ -3,6 +3,7 @@ import type { Exercise } from '../../api/exercises'
 import type { SetItem } from '../../api/records'
 import { ui } from '../../styles/ui'
 import Modal from '../Modal'
+import SetKindSelect from './SetKindSelect'
 import { setAmount, setKcalText, setName } from './recordUtils'
 
 type Props = {
@@ -14,11 +15,12 @@ type Props = {
   upcoming: string[]
   onMove: (index: number, dir: -1 | 1) => void
   onRemove: (index: number) => void
+  onKindChange: (index: number, kind: SetItem['kind']) => void
   onClear: () => void
 }
 
 // 作成中のセットの一覧（並べ替え・削除）
-export default function PlanSetsModal({ open, onClose, sets, exercises, upcoming, onMove, onRemove, onClear }: Props): JSX.Element {
+export default function PlanSetsModal({ open, onClose, sets, exercises, upcoming, onMove, onRemove, onKindChange, onClear }: Props): JSX.Element {
   return (
     <Modal open={open} title="作成中のセット" onClose={onClose}>
       {sets.length === 0 && <div className="text-sm text-gray-300">まだセットがありません</div>}
@@ -38,6 +40,7 @@ export default function PlanSetsModal({ open, onClose, sets, exercises, upcoming
                   ].filter(Boolean).join(' · ')}
                 </div>
               </div>
+              <SetKindSelect label={`セット${i + 1}の種別`} value={s.kind} onChange={(kind) => onKindChange(i, kind)} />
               <div className="flex shrink-0 gap-1">
                 <button type="button" aria-label={`セット${i + 1}を上へ`} onClick={() => onMove(i, -1)} className="px-2 py-1 bg-gray-700 text-gray-100 hover:bg-gray-600 rounded">↑</button>
                 <button type="button" aria-label={`セット${i + 1}を下へ`} onClick={() => onMove(i, 1)} className="px-2 py-1 bg-gray-700 text-gray-100 hover:bg-gray-600 rounded">↓</button>

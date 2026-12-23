@@ -91,10 +91,10 @@ export default function Progress(): JSX.Element {
               <div className="space-y-6">
                 <p className={ui.muted}>記録ごとに1点を表示します（{points.length}件）。</p>
                 {hasWeight && (
-                  <LineChart title="最大重量" unit="kg" points={maxWeight} seriesLabel="最大重量" secondary={oneRm.length > 0 ? { label: '推定1RM', points: oneRm } : undefined} note="重量を入力したセットの最大値。推定1RMは 重量×(1+回数÷30)（1回は重量そのまま）の最大値。重量のない記録は点を表示しません。" />
+                  <LineChart title="最大重量" unit="kg" points={maxWeight} seriesLabel="最大重量" secondary={oneRm.length > 0 ? { label: '推定1RM', points: oneRm } : undefined} note="ウォームアップを除く、重量を入力したセットの最大値。推定1RMは 重量×(1+回数÷30)（1回は重量そのまま）の最大値。重量のない記録は点を表示しません。" />
                 )}
                 {volume.length > 0 && (
-                  <LineChart title="トレーニング量" unit="kg" digits={0} points={volume} note="重量×回数の合計。時間で記録したセットと重量のないセットは含みません。" />
+                  <LineChart title="トレーニング量" unit="kg" digits={0} points={volume} note="重量×回数の合計。ウォームアップ、時間で記録したセットと重量のないセットは含みません。" />
                 )}
                 {reps.length > 0 && !hasWeight && <LineChart title="合計回数" unit="回" digits={0} points={reps} />}
                 {minutes.length > 0 && <LineChart title="合計時間" unit="分" points={minutes} note="時間で記録したセットの合計（休憩は含みません）。" />}
