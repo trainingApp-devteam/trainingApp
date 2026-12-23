@@ -37,6 +37,8 @@ Dockerサーバーを持たずに、無料枠で公開する構成。サーバ�
 3. デプロイ完了後、`https://<service>.onrender.com/actuator/health` が `{"status":"UP"}` を返すことを確認する。起動時にFlywayがDBへマイグレーションを適用する。DBが停止中でも、接続時に自動で起動するため手動の再開は不要。
 4. 管理者でログインできたら、Renderの画面で `TRAININGAPP_ADMIN_USERNAME` / `TRAININGAPP_ADMIN_PASSWORD` を削除する。
 
+ログイン状態は30日続く。セッションはDB（Neon）の`spring_session`に保存する。期間は環境変数`SESSION_TIMEOUT`・`SESSION_COOKIE_MAX_AGE`（例: `7d`）で変えられる。全員を強制的にログアウトさせたいときは、`DELETE FROM spring_session;`を実行する。
+
 起動が止まるときの調べ方: Render の Environment に `LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_BEANS=DEBUG`・`LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_CONTEXT=DEBUG`・`LOGGING_LEVEL_ORG_APACHE_CATALINA=DEBUG` を追加すると、どの処理で止まっているかがログに出る。調べ終わったら削除する（ログが増えて起動も遅くなる）。
 
 ## 3. 画面（GitHub Pages）
