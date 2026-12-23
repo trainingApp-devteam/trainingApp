@@ -213,6 +213,7 @@
 | 15.20 | ログインのレート制限 | 〇 | 2026/12/23 | 15分に同じユーザー名で10回・同じ接続元で30回失敗すると`429`（`Retry-After`付き）。成功で数え直し。メモリ上で数える（DB書き込みを増やさない）。環境変数で変更可。`LoginRateLimiter`と単体・統合テスト。版を1.1.1に更新 |
 | 15.21 | Renderの起動待ち表示 | 〇 | 2026/12/23 | 無料プランの停止後の初回アクセスは約40秒かかるため、API応答が3秒以上返らないあいだ、画面上部に「サーバーを起動しています。最大1分ほどかかります。」の帯（`role="status"`）を表示し、応答が返ると消す。`api/client.ts`の進行中リクエスト数とタイマーのストアを`components/ServerWakeupBanner.tsx`が購読し、同時リクエストは全部終わるまで表示。Frontend単体を追加。API・DBの変更なし |
 | 15.22 | 新機能のE2Eテスト追加 | 〇 | 2026/12/23 | `frontend/e2e/`に5本を追加（`history-filter`: 期間・種目の絞り込みと「さらに表示」、`body-measurement-edit`: 身体測定の編集、`body-goal-bmi`: 身長・目標体重とBMI、`data-export`: CSVのダウンロードとBOM・見出し、`account-deletion`: 利用者の削除と管理者の削除不可）。利用者は管理者の招待・申請・承認で一意な名前を付けて作る（`e2e/helpers.ts`）。既存と合わせてE2E 13件が成功。画面・APIの変更なし。テスト設計書に4.8を追記 |
+| 15.23 | Neonのバックアップの自動化 | 〇 | 2026/12/23 | `.github/workflows/backup.yml`: 毎日03:00（日本時間）に`pg_dump`（PostgreSQL 18）→ 使い捨てのPostgreSQLへ復元して検証 → age暗号化 → Artifact（30日）。公開リポジトリのため暗号化必須（秘密鍵は管理者のPCのみ）。手順は`operations/backup-restore.md`の0章。設定: Secrets `BACKUP_DATABASE_URL`、Variables `BACKUP_AGE_RECIPIENT` |
 
 16. 利用者要望対応（2026/12/22）
 

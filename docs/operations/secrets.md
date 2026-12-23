@@ -10,6 +10,7 @@
 
 | 名前 | 用途 | 保管場所 | 更新契機 |
 | --- | --- | --- | --- |
+| `BACKUP_DATABASE_URL` / `BACKUP_AGE_RECIPIENT` | Neonのバックアップ（GitHub Actions）の接続文字列と暗号化の公開鍵 | GitHubのSecrets / Variables（秘密鍵は管理者のPCのみ） | パスワード変更時に接続文字列を更新。鍵は紛失・漏えい時に作り直す |
 | `POSTGRES_PASSWORD` | DB接続・管理 | サーバーの`.env.prod` | 年1回、担当者の変更時、漏えい疑い時 |
 | `TRAININGAPP_ADMIN_USERNAME/PASSWORD` | 初期Admin作成 | `.env.prod`（作成後に削除） | 初回のみ。ログイン後にパスワードを変更 |
 | `DEPLOY_HOST` / `DEPLOY_USER` / `DEPLOY_SSH_KEY` | SSHデプロイ | GitHub Environment `production` のSecrets | 鍵ローテーション時 |
