@@ -66,6 +66,7 @@ describe('Header hamburger menu', () => {
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['記録', '/record'],
       ['履歴', '/history'],
+      ['カレンダー', '/calendar'],
       ['メニュー', '/menu'],
       ['推移', '/progress'],
       ['身体測定', '/body'],
