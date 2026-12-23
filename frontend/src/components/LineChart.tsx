@@ -16,10 +16,14 @@ type Props = {
   digits?: number
   emptyText?: string
   note?: string
+  // 同じ単位の2本目の系列（破線）。seriesLabel は1本目の名前
+  seriesLabel?: string
+  secondary?: { label: string; points: ChartPoint[] }
 }
 
 // 1系列の折れ線グラフ。色はダークテーマ用に検証済みの系列色（dataviz既定パレットのslot1・dark）
 const SERIES = '#3987e5'
+const SECONDARY = '#d95926'
 const SURFACE = '#252b37'
 // 描画幅は表示幅に合わせる（縮小表示で文字が小さくならないよう、SVGの座標=実ピクセルにする）
 const DEFAULT_WIDTH = 640
@@ -56,7 +60,7 @@ function niceTicks(min: number, max: number, count = 4): number[] {
   return ticks
 }
 
-export default function LineChart({ title, unit, points, formatX = defaultFormatX, digits = 1, emptyText = 'この期間のデータがありません', note }: Props): JSX.Element {
+export default function LineChart({ title, unit, points, formatX = defaultFormatX, digits = 1, emptyText = 'この期間のデータがありません', note, seriesLabel, secondary }: Props): JSX.Element {
   const id = useId()
   const svgRef = useRef<SVGSVGElement | null>(null)
   const boxRef = useRef<HTMLDivElement | null>(null)
@@ -75,12 +79,13 @@ export default function LineChart({ title, unit, points, formatX = defaultFormat
   }, [points.length > 0])
   const [active, setActive] = useState<number | null>(null)
   const sorted = useMemo(() => [...points].sort((a, b) => time(a.x) - time(b.x)), [points])
+  const sortedSecondary = useMemo(() => [...(secondary?.points || [])].sort((a, b) => time(a.x) - time(b.x)), [secondary])
   const format = (v: number) => v.toLocaleString('ja-JP', { maximumFractionDigits: digits })
 
   const geometry = useMemo(() => {
     if (sorted.length === 0) return null
     const xs = sorted.map((p) => time(p.x))
-    const ys = sorted.map((p) => p.y)
+    const ys = [...sorted, ...sortedSecondary].map((p) => p.y)
     const ticks = niceTicks(Math.min(...ys), Math.max(...ys))
     const yMin = ticks[0]
     const yMax = ticks[ticks.length - 1]
@@ -93,8 +98,9 @@ export default function LineChart({ title, unit, points, formatX = defaultFormat
     const coords = sorted.map((p) => ({ cx: sx(time(p.x)), cy: sy(p.y) }))
     const xTickCount = Math.min(WIDTH < 420 ? 3 : 4, sorted.length)
     const xTicks = xMax === xMin ? [xMin] : Array.from({ length: xTickCount }, (_, i) => xMin + ((xMax - xMin) * i) / Math.max(1, xTickCount - 1))
-    return { ticks, coords, sx, sy, xTicks }
-  }, [sorted, WIDTH])
+    const secondaryCoords = sortedSecondary.map((p) => ({ cx: sx(time(p.x)), cy: sy(p.y) }))
+    return { ticks, coords, secondaryCoords, sx, sy, xTicks }
+  }, [sorted, sortedSecondary, WIDTH])
 
   function nearest(clientX: number): number | null {
     if (!geometry || !svgRef.current) return null
@@ -127,6 +133,12 @@ export default function LineChart({ title, unit, points, formatX = defaultFormat
         <span className="font-semibold text-gray-100">{title}<span className="ml-1 text-sm font-normal text-gray-300">({unit})</span></span>
         {last && <span className="text-sm text-gray-300">最新 <strong className="text-gray-100">{format(last.y)}</strong> {unit}（{formatX(last.x)}）</span>}
       </figcaption>
+      {secondary && (
+        <div className="mb-1 flex gap-4 text-xs text-gray-300">
+          <span className="flex items-center gap-1"><span aria-hidden="true" className="inline-block w-4 border-t-2" style={{ borderColor: SERIES }} />{seriesLabel}</span>
+          <span className="flex items-center gap-1"><span aria-hidden="true" className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: SECONDARY }} />{secondary.label}</span>
+        </div>
+      )}
       {note && <p className="mb-2 text-xs text-gray-300">{note}</p>}
 
       {!geometry && <div className="rounded-lg bg-black/20 p-4 text-sm text-gray-300">{emptyText}</div>}
@@ -165,6 +177,12 @@ export default function LineChart({ title, unit, points, formatX = defaultFormat
                 strokeLinecap="round"
               />
             )}
+            {geometry.secondaryCoords.length > 1 && (
+              <polyline points={geometry.secondaryCoords.map((c) => `${c.cx},${c.cy}`).join(' ')} fill="none" stroke={SECONDARY} strokeWidth={2} strokeDasharray="6 4" strokeLinejoin="round" />
+            )}
+            {(showMarkers || geometry.secondaryCoords.length === 1) && geometry.secondaryCoords.map((c, i) => (
+              <circle key={i} cx={c.cx} cy={c.cy} r={3} fill={SECONDARY} stroke={SURFACE} strokeWidth={1} />
+            ))}
             {(showMarkers || sorted.length === 1) && geometry.coords.map((c, i) => (
               <circle key={i} cx={c.cx} cy={c.cy} r={4} fill={SERIES} stroke={SURFACE} strokeWidth={2} />
             ))}
@@ -198,6 +216,12 @@ export default function LineChart({ title, unit, points, formatX = defaultFormat
                 <span aria-hidden="true" className="inline-block h-0.5 w-3" style={{ background: SERIES }} />
                 <strong>{format(activePoint.y)} {unit}</strong>
               </div>
+              {sortedSecondary.filter((p) => p.x === activePoint.x).slice(0, 1).map((p) => (
+                <div key={p.x} className="flex items-center gap-2">
+                  <span aria-hidden="true" className="inline-block h-0.5 w-3" style={{ background: SECONDARY }} />
+                  <span>{secondary?.label} {format(p.y)} {unit}</span>
+                </div>
+              ))}
               <div className="text-xs text-gray-300">{formatX(activePoint.x)}</div>
             </div>
           )}
@@ -210,10 +234,12 @@ export default function LineChart({ title, unit, points, formatX = defaultFormat
           <div className="mt-2 max-h-64 overflow-auto rounded-lg ring-1 ring-white/10">
             <table className="min-w-full text-left">
               <caption className="sr-only">{title}の数値一覧</caption>
-              <thead><tr className="bg-black/20 text-gray-300"><th scope="col" className="px-3 py-1">日付</th><th scope="col" className="px-3 py-1 text-right">{title}({unit})</th></tr></thead>
+              <thead><tr className="bg-black/20 text-gray-300"><th scope="col" className="px-3 py-1">日付</th><th scope="col" className="px-3 py-1 text-right">{seriesLabel || title}({unit})</th>{secondary && <th scope="col" className="px-3 py-1 text-right">{secondary.label}({unit})</th>}</tr></thead>
               <tbody>
                 {[...sorted].reverse().map((p, i) => (
-                  <tr key={i} className="border-t border-white/10"><td className="px-3 py-1">{formatX(p.x)}</td><td className="px-3 py-1 text-right tabular-nums">{format(p.y)}</td></tr>
+                  <tr key={i} className="border-t border-white/10"><td className="px-3 py-1">{formatX(p.x)}</td><td className="px-3 py-1 text-right tabular-nums">{format(p.y)}</td>
+                    {secondary && <td className="px-3 py-1 text-right tabular-nums">{sortedSecondary.filter((s) => s.x === p.x).map((s) => format(s.y))[0] ?? '-'}</td>}
+                  </tr>
                 ))}
               </tbody>
             </table>

@@ -27,7 +27,7 @@ describe('Progress page', () => {
     ])
     vi.mocked(getExerciseProgress).mockReset().mockImplementation(async (id) => id === 6
       ? { exerciseId: 6, exerciseName: 'ベンチプレス', points: [
-          point('2026-10-01', { maxWeightKg: 45, volumeKg: 760, totalReps: 18 }),
+          point('2026-10-01', { maxWeightKg: 45, estimatedOneRmKg: 57, volumeKg: 760, totalReps: 18 }),
           point('2026-10-08', { maxWeightKg: 50, volumeKg: 800, totalReps: 16, estimatedCaloriesKcal: 3.2 }),
         ] }
       : { exerciseId: 1, exerciseName: 'トレッドミル', points: [point('2026-10-01', { totalDurationSeconds: 1200 })] })
@@ -41,6 +41,7 @@ describe('Progress page', () => {
     expect(screen.getByRole('img', { name: /トレーニング量の推移（2件）/ })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /推定消費カロリーの推移（1件）/ })).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /合計時間/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: '推定1RM(kg)' })).toBeInTheDocument()
     expect(screen.getByText(/時間で記録したセットと重量のないセットは含みません/)).toBeInTheDocument()
     const [id, from] = vi.mocked(getExerciseProgress).mock.calls[0]
     expect(id).toBe(6)

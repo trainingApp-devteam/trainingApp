@@ -7,6 +7,8 @@ export type ProgressPoint = {
   trainingDate: string
   maxWeightKg: number | null
   volumeKg: number | null
+  // 版の古いAPIは返さない
+  estimatedOneRmKg?: number | null
   totalReps: number
   totalDurationSeconds: number
   setCount: number

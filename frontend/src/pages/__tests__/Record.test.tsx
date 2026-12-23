@@ -23,6 +23,7 @@ vi.mock('../../api/records', () => ({
   previewCalories: vi.fn(async () => null),
   getPreviousSets: vi.fn(async () => null),
 }))
+vi.mock('../../api/statistics', () => ({ getExerciseProgress: vi.fn(async () => ({ exerciseId: 1, exerciseName: '既存種目', points: [] })) }))
 vi.mock('../../api/routines', () => ({ listRoutines: vi.fn(async () => []) }))
 vi.mock('../../api/bodyMeasurements', () => ({ getLatestBodyWeight: vi.fn(async () => null) }))
 // 音楽プレーヤーはYouTubeを読み込むため、受け取った値だけを表示する代わりの部品にする

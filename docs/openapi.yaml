@@ -706,6 +706,7 @@ components:
               trainingDate: { type: string, format: date }
               maxWeightKg: { type: number, nullable: true, description: Null when no set of the session has a weight. }
               volumeKg: { type: number, nullable: true, description: Sum of weightKg * reps over sets that have both. Null when there is none. }
+              estimatedOneRmKg: { type: number, nullable: true, description: 'Best Epley estimate weightKg * (1 + reps / 30) over sets that have both (the weight itself for 1 rep). Null when there is none.' }
               totalReps: { type: integer }
               totalDurationSeconds: { type: integer }
               setCount: { type: integer }
