@@ -219,6 +219,12 @@ test('every screen keeps text readable against the dark background', async ({ pa
   await expect(page.getByRole('alert')).toBeVisible()
   await expectReadable(page, '履歴詳細(編集エラー)')
 
+  // カレンダー
+  await page.goto('/calendar')
+  await expect(page.getByRole('table')).toBeVisible()
+  await expect(page.getByText('読み込み中...')).toHaveCount(0)
+  await expectReadable(page, 'カレンダー')
+
   // メニュー管理
   await page.goto('/menu')
   await expect(page.getByText('配色確認メニュー').first()).toBeVisible()

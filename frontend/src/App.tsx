@@ -11,6 +11,7 @@ import Menu from "./pages/Menu";
 import Account from "./pages/Account";
 import Progress from "./pages/Progress";
 import Admin from "./pages/Admin";
+import Calendar from "./pages/Calendar";
 import Header from "./components/Header";
 import ServerWakeupBanner from "./components/ServerWakeupBanner";
 import RequireAuth from "./components/RequireAuth";
@@ -32,6 +33,7 @@ export default function App(): JSX.Element {
               <Route path="/record/select-menu" element={<RequireAuth><SelectMenu /></RequireAuth>} />
               <Route path="/history" element={<RequireAuth><History /></RequireAuth>} />
               <Route path="/history/:id" element={<RequireAuth><HistoryDetail /></RequireAuth>} />
+              <Route path="/calendar" element={<RequireAuth><Calendar /></RequireAuth>} />
               <Route path="/body" element={<RequireAuth><Body /></RequireAuth>} />
               <Route path="/menu" element={<RequireAuth><Menu /></RequireAuth>} />
               <Route path="/progress" element={<RequireAuth><Progress /></RequireAuth>} />
