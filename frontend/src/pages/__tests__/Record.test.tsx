@@ -410,7 +410,7 @@ describe('Record page: previous sets of the selected exercise', () => {
     vi.mocked(getPreviousSets).mockReset().mockResolvedValue(null)
   })
 
-  test('shows the previous sets without changing the inputs, and fills them only on request', async () => {
+  test('shows the previous sets without changing the inputs, and fills every set only on request', async () => {
     const user = await renderRecord()
 
     const previous = await screen.findByRole('region', { name: '前回の記録' })
@@ -420,12 +420,112 @@ describe('Record page: previous sets of the selected exercise', () => {
     expect(screen.getByLabelText('回数')).toHaveValue(8)
     expect(screen.getByLabelText('負荷（kg・任意）')).toHaveValue(null)
 
-    await user.clear(screen.getByLabelText('回数'))
-    await user.type(screen.getByLabelText('回数'), '12')
-    await user.click(within(previous).getByRole('button', { name: '前回の値を入れる' }))
+    await user.click(within(previous).getByRole('button', { name: '前回と同じ内容を入れる' }))
 
+    // 前回の2セットが、セットごとの行に入る（セット数も含めて）
+    expect(screen.queryByLabelText('回数')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('1セット目の回数')).toHaveValue(8)
+    expect(screen.getByLabelText('1セット目の負荷（kg・任意）')).toHaveValue(60)
+    expect(screen.getByLabelText('2セット目の回数')).toHaveValue(10)
+    expect(screen.getByLabelText('2セット目の負荷（kg・任意）')).toHaveValue(55)
+
+    // 行のまま追加すると、2セットとも作成中のセットに入る
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    expect(screen.getByRole('button', { name: '作成中のセット（2）' })).toBeInTheDocument()
+    const dialog = await openPlan(user)
+    expect(within(dialog).getByText('8 回 · 60 kg · 予定RPE 6 · kcal対象外')).toBeInTheDocument()
+    expect(within(dialog).getByText('10 回 · 55 kg · 予定RPE 6 · kcal対象外')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    // 追加したあとは、1セット分の入力欄に戻る
     expect(screen.getByLabelText('回数')).toHaveValue(8)
-    expect(screen.getByLabelText('負荷（kg・任意）')).toHaveValue(60)
+  })
+
+  test('lets the filled sets be changed, added and removed before they are added', async () => {
+    const user = await renderRecord()
+    await user.click(await screen.findByRole('button', { name: '前回と同じ内容を入れる' }))
+
+    await user.clear(screen.getByLabelText('2セット目の回数'))
+    await user.type(screen.getByLabelText('2セット目の回数'), '12')
+    await user.click(screen.getByRole('button', { name: 'セットを増やす' }))
+    expect(screen.getByLabelText('3セット目の回数')).toHaveValue(12)
+    expect(screen.getByLabelText('3セット目の負荷（kg・任意）')).toHaveValue(55)
+    await user.click(screen.getByRole('button', { name: '1セット目を削除' }))
+    expect(screen.queryByLabelText('3セット目の回数')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('1セット目の回数')).toHaveValue(12)
+
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    const dialog = await openPlan(user)
+    expect(within(dialog).getAllByText('12 回 · 55 kg · 予定RPE 6 · kcal対象外')).toHaveLength(2)
+  })
+
+  test('fills the seconds of every previous set for a time exercise', async () => {
+    const exercises = await import('../../api/exercises')
+    vi.mocked(exercises.searchExercises).mockImplementation((async () => [{ id: 'e3', name: 'トレッドミル', group: '有酸素', calorieEnabled: true, calorieBases: ['MINUTE'], recordType: 'time' }]) as any)
+    // 有酸素マシンは消費カロリーを推定するため、追加には体重が要る
+    vi.mocked(getLatestBodyWeight).mockResolvedValue(70)
+    vi.mocked(getPreviousSets).mockResolvedValue({
+      date: '2026-12-18',
+      sets: [
+        { exerciseId: 'e3', type: 'time', timeSeconds: 900 },
+        { exerciseId: 'e3', type: 'time', timeSeconds: 600 },
+        { exerciseId: 'e3', type: 'time', timeSeconds: 300 },
+      ],
+    })
+    try {
+      render(<MemoryRouter><Record /></MemoryRouter>)
+      await screen.findByRole('option', { name: 'トレッドミル' })
+      const previous = await screen.findByRole('region', { name: '前回の記録' })
+      expect(previous).toHaveTextContent('前回（12/18）: 900秒 / 600秒 / 300秒')
+
+      await userEvent.click(within(previous).getByRole('button', { name: '前回と同じ内容を入れる' }))
+      expect(screen.getByLabelText('3セット目の秒数')).toHaveValue(300)
+      expect(screen.queryByLabelText('回数')).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'セットを追加' }))
+      expect(screen.getByRole('button', { name: '作成中のセット（3）' })).toBeInTheDocument()
+    } finally {
+      vi.mocked(exercises.searchExercises).mockImplementation((async (_q = '', category?: string) => [{ id: 'e1', name: '既存種目', group: category || 'その他' }]) as any)
+    }
+  })
+
+  test('drops the filled sets when another exercise is chosen', async () => {
+    const exercises = await import('../../api/exercises')
+    vi.mocked(exercises.searchExercises).mockImplementation((async () => [
+      { id: 'e1', name: '既存種目', group: 'その他' },
+      { id: 'e2', name: '別の種目', group: 'その他' },
+    ]) as any)
+    try {
+      const user = await renderRecord()
+      await user.click(await screen.findByRole('button', { name: '前回と同じ内容を入れる' }))
+      expect(screen.getByLabelText('2セット目の回数')).toHaveValue(10)
+
+      await user.selectOptions(screen.getByRole('combobox', { name: '種目' }), 'e2')
+
+      expect(screen.queryByLabelText('2セット目の回数')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('回数')).toHaveValue(8)
+    } finally {
+      vi.mocked(exercises.searchExercises).mockImplementation((async (_q = '', category?: string) => [{ id: 'e1', name: '既存種目', group: category || 'その他' }]) as any)
+    }
+  })
+
+  test('fills at most 50 sets of one exercise, the number the record API accepts', async () => {
+    vi.mocked(getPreviousSets).mockResolvedValue({
+      date: '2026-12-18',
+      sets: Array.from({ length: 60 }, () => ({ exerciseId: 'e1', type: 'reps' as const, reps: 5 })),
+    })
+    const user = await renderRecord()
+    await user.click(await screen.findByRole('button', { name: '前回と同じ内容を入れる' }))
+
+    expect(screen.getByLabelText('50セット目の回数')).toBeInTheDocument()
+    expect(screen.queryByLabelText('51セット目の回数')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'セットを増やす' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    expect(screen.getByRole('button', { name: '作成中のセット（50）' })).toBeInTheDocument()
+
+    // 同じ種目の作成中のセットが50件あるので、もう1セット足すと上限を超える
+    await user.click(screen.getByRole('button', { name: 'セットを追加' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('1種目のセットは50件までです')
+    expect(screen.getByRole('button', { name: '作成中のセット（50）' })).toBeInTheDocument()
   })
 
   test('says so when the exercise has no previous record', async () => {
@@ -433,7 +533,7 @@ describe('Record page: previous sets of the selected exercise', () => {
     await renderRecord()
 
     expect(await screen.findByText('この種目の前回の記録はありません')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '前回の値を入れる' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '前回と同じ内容を入れる' })).not.toBeInTheDocument()
   })
 
   test('shows nothing when the previous record cannot be read', async () => {

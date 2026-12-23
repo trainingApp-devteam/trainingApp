@@ -5,6 +5,12 @@ import type { SetItem } from '../../api/records'
 // step: 1種目のセットを組んで実行し、終わったら次の種目を設定する
 export type Flow = 'batch' | 'step'
 
+// 1種目のセット数の上限。保存API（バックエンドのTrainingSessionController）が1種目50セットまでしか受け付けない
+export const MAX_SETS_PER_EXERCISE = 50
+
+// 入力欄の1セット分（回数または秒数と負荷）。「前回と同じ内容を入れる」で複数行になる
+export type DraftSet = { amount: number; weight: number | '' }
+
 // 実行時に流すプレイリストのURL。端末ごとの入力の手間を省くためだけに保存する
 const PLAYLIST_STORAGE_KEY = 'trainingApp.playlistUrl'
 
