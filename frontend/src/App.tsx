@@ -10,7 +10,9 @@ import Body from "./pages/Body";
 import Menu from "./pages/Menu";
 import Account from "./pages/Account";
 import Progress from "./pages/Progress";
+import Admin from "./pages/Admin";
 import Header from "./components/Header";
+import ServerWakeupBanner from "./components/ServerWakeupBanner";
 import RequireAuth from "./components/RequireAuth";
 import { AuthProvider } from "./auth/AuthContext";
 
@@ -20,6 +22,7 @@ export default function App(): JSX.Element {
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <AuthProvider>
           <Header />
+          <ServerWakeupBanner />
           <main className="pt-6">
             <Routes>
               <Route path="/" element={<Home />} />
@@ -32,6 +35,7 @@ export default function App(): JSX.Element {
               <Route path="/body" element={<RequireAuth><Body /></RequireAuth>} />
               <Route path="/menu" element={<RequireAuth><Menu /></RequireAuth>} />
               <Route path="/progress" element={<RequireAuth><Progress /></RequireAuth>} />
+              <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
             </Routes>
           </main>
         </AuthProvider>
