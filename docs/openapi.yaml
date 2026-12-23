@@ -307,6 +307,23 @@ paths:
               schema: { $ref: '#/components/schemas/ExerciseProgress' }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /statistics/categories:
+    get:
+      tags: [Statistics]
+      summary: Sets, reps, time and volume per exercise category for the current user (categories without records are omitted)
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Categories ordered by setCount (descending), then by category name
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CategoryStatistic' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
   /training-sessions:
     get:
       tags: [Training sessions]
@@ -653,6 +670,15 @@ components:
               totalDurationSeconds: { type: integer }
               setCount: { type: integer }
               estimatedCaloriesKcal: { type: number, nullable: true }
+    CategoryStatistic:
+      type: object
+      properties:
+        category: { type: string, description: Exercise category. Exercises without a category are grouped as その他. }
+        sessionCount: { type: integer, description: Number of sessions that include the category. }
+        setCount: { type: integer }
+        totalReps: { type: integer }
+        totalDurationSeconds: { type: integer }
+        volumeKg: { type: number, description: Sum of weightKg * reps over sets that have both. 0 when there is none. }
     CalorieRate:
       type: object
       properties:

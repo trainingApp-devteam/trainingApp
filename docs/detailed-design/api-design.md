@@ -63,6 +63,7 @@
 | `PUT`, `DELETE` | `/body-measurements/{id}` | ログイン、本人データ | 測定更新・個別削除 |
 | `GET` | `/statistics/exercises` | ログイン、本人データ | 記録したことのある種目（記録回数・最終実施日） |
 | `GET` | `/statistics/exercises/{exerciseId}` | ログイン、本人データ | 種目別推移（記録ごとの最大重量・トレーニング量等） |
+| `GET` | `/statistics/categories` | ログイン、本人データ | 部位（種目のカテゴリー）別のセット数・回数・時間・トレーニング量（`from`/`to`で期間指定） |
 | `GET` | `/exercises/{id}/calorie-rates` | ログイン | 種目・記録形式・RPE帯別のMET係数 |
 | `POST` | `/calorie-estimates` | ログイン | 標準種目の消費カロリーを推定し、入力・係数・結果を保存 |
 | `POST` | `/calorie-estimates/preview` | ログイン | 同じ入力・式で消費カロリーを見積もる（保存しない。`estimateId`なし）。メニュー作成時の表示用 |
@@ -199,6 +200,7 @@
 
 - `GET /statistics/exercises`は本人が記録したことのある種目を、最終実施日の新しい順に`exerciseId`, `exerciseName`, `category`, `sessionCount`, `lastTrainingDate`で返す。
 - `GET /statistics/exercises/{exerciseId}`は本人の種目履歴のみ返す。`from`/`to`（`YYYY-MM-DD`、任意、`from > to`は`400`）で期間を絞る。存在しない種目は`404`。`points`は記録（セッション）ごとに古い順で、`trainingDate`, `maxWeightKg`, `volumeKg`, `totalReps`, `totalDurationSeconds`, `setCount`, `estimatedCaloriesKcal`を持つ。重量のない記録の`maxWeightKg`、回数と重量が両方あるセットのない記録の`volumeKg`は`null`（0にしない）。
+- `GET /statistics/categories`は本人の記録を種目のカテゴリーごとに集計し、配列で`category`（未設定は「その他」）, `sessionCount`（その部位を含む記録の数）, `setCount`, `totalReps`, `totalDurationSeconds`, `volumeKg`を返す。`from`/`to`（`YYYY-MM-DD`、任意、`from > to`は`400`）で期間を絞る。記録が無い部位は含めない。並びは`setCount`の多い順、同数なら部位名。`volumeKg`は回数と重量が両方あるセットの合計で、該当するセットがなければ`0`。
 - 体重・体脂肪率の推移は既存の`GET /body-measurements?measurementTypeCode=...&from=...`をページングして取得する。
 - 最大重量は重量が存在するセットから計算する。
 - トレーニング量は重量と回数が両方存在するセットのみ`weightKg * reps`で集計する。時間セットは含めない。
