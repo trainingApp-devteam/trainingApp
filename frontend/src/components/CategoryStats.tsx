@@ -81,7 +81,8 @@ export default function CategoryStats(): JSX.Element {
 }
 
 function CategoryRow({ stat, maxSets }: { stat: CategoryStat; maxSets: number }): JSX.Element {
-  const aerobic = stat.category === '有酸素'
+  // 時間で記録する部位（有酸素マシン・ストレッチ）は時間を出す
+  const aerobic = stat.category === '有酸素' || stat.category === 'ストレッチ'
   const cells: Array<[string, string]> = aerobic
     ? [['セット数', formatNumber(stat.setCount)], ['時間(分)', formatNumber(stat.totalDurationSeconds / 60, 1)]]
     : [['セット数', formatNumber(stat.setCount)], ['トレーニング量(kg)', formatNumber(stat.volumeKg)], ['回数', formatNumber(stat.totalReps)]]

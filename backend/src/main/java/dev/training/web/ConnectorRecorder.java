@@ -55,10 +55,12 @@ class ConnectorRecorder {
 
         // 先に全種目を確かめ、1つでも決まらなければ何も保存しない
         List<ExerciseNameMatcher.Exercise> matched = new ArrayList<>();
+        List<String> noteHints = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         for (Map<String, Object> input : exerciseInputs) {
             String name = input.get("exercise") instanceof String text ? text : "";
             ExerciseNameMatcher.Result result = ExerciseNameMatcher.match(name, catalog);
+            noteHints.add(result.noteHint());
             if (result.found()) {
                 matched.add(result.match());
             } else {
@@ -105,7 +107,12 @@ class ConnectorRecorder {
             }
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("exerciseId", exercise.id());
-            item.put("note", input.get("note"));
+            // メモが無く、同じマシンの別の動作（アダクション等）で当てたときは動作名をメモに残す
+            Object exerciseNote = input.get("note");
+            if ((exerciseNote == null || String.valueOf(exerciseNote).isBlank()) && noteHints.get(i) != null) {
+                exerciseNote = noteHints.get(i);
+            }
+            item.put("note", exerciseNote);
             item.put("sets", sets);
             items.add(item);
         }
