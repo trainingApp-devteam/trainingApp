@@ -2,7 +2,7 @@ import React from 'react'
 import type { Exercise } from '../../api/exercises'
 import { ui } from '../../styles/ui'
 import PreviousSets from './PreviousSets'
-import { MAX_SETS_PER_EXERCISE } from './recordUtils'
+import { MAX_SETS_PER_EXERCISE, SET_KIND_LABELS } from './recordUtils'
 import type { DraftSet } from './recordUtils'
 
 type Props = {
@@ -87,7 +87,7 @@ export default function PlanForm(props: Props): JSX.Element {
         <section aria-label="入力中のセット" className="space-y-2">
           {draftSets.map((draft, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <span className="w-16 text-sm text-gray-200">{i + 1}セット目</span>
+              <span className="w-16 text-sm text-gray-200">{i + 1}セット目{draft.kind && <span className="block text-xs text-amber-200">{SET_KIND_LABELS[draft.kind]}</span>}</span>
               <input type="number" min={1} aria-label={`${i + 1}セット目の${amountLabel}`} value={draft.amount} onChange={(e) => updateDraft(i, { amount: Number(e.target.value) })} className={`w-20 ${ui.field}`} />
               <span className="text-sm text-gray-200">{unit}</span>
               <input type="number" min={0} placeholder="負荷" aria-label={`${i + 1}セット目の負荷（kg・任意）`} value={draft.weight as any} onChange={(e) => updateDraft(i, { weight: e.target.value === '' ? '' : Number(e.target.value) })} className={`ml-2 w-20 ${ui.field}`} />

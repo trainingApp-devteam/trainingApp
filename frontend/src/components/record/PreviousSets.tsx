@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { getPreviousSets } from '../../api/records'
 import type { PreviousSets as PreviousSetsData, SetItem } from '../../api/records'
 import { ui } from '../../styles/ui'
-import { MAX_SETS_PER_EXERCISE } from './recordUtils'
+import { MAX_SETS_PER_EXERCISE, SET_KIND_LABELS } from './recordUtils'
 import type { DraftSet } from './recordUtils'
 
 type Props = {
@@ -16,14 +16,15 @@ type Props = {
 // 「60kg×8回」「8回」「60秒」の形にする
 export function formatPreviousSet(set: SetItem): string {
   const amount = set.type === 'time' ? `${set.timeSeconds ?? '-'}秒` : `${set.reps ?? '-'}回`
-  return set.weight !== undefined ? `${set.weight}kg×${amount}` : amount
+  const text = set.weight !== undefined ? `${set.weight}kg×${amount}` : amount
+  return set.kind ? `${text}（${SET_KIND_LABELS[set.kind]}）` : text
 }
 
 // 前回のセットを入力欄の行にする。記録形式が種目と違うセットは除き、上限を超える分は切る
 export function previousDraftSets(sets: SetItem[], setType: 'reps' | 'time'): DraftSet[] {
   return sets.flatMap((set): DraftSet[] => {
     const amount = setType === 'reps' ? set.reps : set.timeSeconds
-    return set.type === setType && amount !== undefined ? [{ amount, weight: set.weight ?? '' }] : []
+    return set.type === setType && amount !== undefined ? [{ amount, weight: set.weight ?? '', ...(set.kind ? { kind: set.kind } : {}) }] : []
   }).slice(0, MAX_SETS_PER_EXERCISE)
 }
 

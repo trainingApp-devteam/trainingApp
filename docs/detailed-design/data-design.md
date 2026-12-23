@@ -246,3 +246,7 @@ Claudeコネクタの秘密のURLの鍵。1利用者につき1つ。
 - マイグレーションの適用順、ロールバック可否、バックアップ要否をPRで説明する。
 - V16（Claudeコネクタの鍵`connector_tokens`の追加）を追加した。既存データは変更しない。
 - V17（標準種目「ストレッチ」の追加。部位「ストレッチ」、時間で記録、`exercise_calorie_rates`に2024 Adult Compendium 02101 Stretching, mild の2.3 METをRPE 1〜10に1行）を追加した。既存データは変更しない。
+
+## セットの種別（V18）
+
+`set_records.set_type`（`VARCHAR(10) NOT NULL DEFAULT 'NORMAL'`、`NORMAL`/`WARMUP`/`DROP`）。列の追加だけで、既存の行は`NORMAL`になる。データの削除はない。

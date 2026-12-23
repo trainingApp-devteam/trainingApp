@@ -18,6 +18,10 @@ describe('personal bests', () => {
     expect(bestsOfSets([set(40, 10), set(45, 8), set(undefined, 20)])).toEqual({ maxWeightKg: 45, estimatedOneRmKg: 57, volumeKg: 760 })
   })
 
+  test('leaves warm-up sets out', () => {
+    expect(bestsOfSets([{ ...set(100, 10), kind: 'WARMUP' }, set(40, 10), { ...set(20, 12), kind: 'DROP' }]).maxWeightKg).toBe(40)
+  })
+
   test('reports only the values that beat every earlier record', async () => {
     vi.mocked(getExerciseProgress).mockResolvedValue({ exerciseId: 6, exerciseName: 'ベンチプレス', points: [point(45, 57, 1000), point(40, 50, 2000)] })
     expect(await findPersonalBests([set(50, 5)])).toEqual([

@@ -217,12 +217,18 @@ public class TrainingSessionController {
                 if (rpe != null && rpe > 10) {
                     throw ApiValues.invalid("rpe");
                 }
+                // 省略時は通常（種別を送らない画面やClaudeからの記録と互換）
+                Object setType = set.get("setType") == null ? "NORMAL" : set.get("setType");
+                if (!List.of("NORMAL", "WARMUP", "DROP").contains(setType)) {
+                    throw ApiValues.invalid("setType");
+                }
                 Map<String, Object> validatedSet = new LinkedHashMap<>();
                 validatedSet.put("setNumber", number);
                 validatedSet.put("reps", reps);
                 validatedSet.put("durationSeconds", duration);
                 validatedSet.put("weightKg", weight);
                 validatedSet.put("rpe", rpe);
+                validatedSet.put("setType", setType);
                 validatedSet.put("calorieEstimateId", set.get("calorieEstimateId") == null
                         ? null : ApiValues.positiveLong(set.get("calorieEstimateId"), "calorieEstimateId"));
                 validatedSets.add(validatedSet);
@@ -276,8 +282,9 @@ public class TrainingSessionController {
                         throw ApiValues.invalid("calorieEstimateId");
                     }
                 }
-                jdbc.update("INSERT INTO set_records (session_exercise_id, set_number, reps, duration_seconds, weight_kg, calorie_estimate_id, rpe) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        sessionExerciseId, set.get("setNumber"), set.get("reps"), set.get("durationSeconds"), set.get("weightKg"), estimateId, set.get("rpe"));
+                jdbc.update("INSERT INTO set_records (session_exercise_id, set_number, reps, duration_seconds, weight_kg, calorie_estimate_id, rpe, set_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        sessionExerciseId, set.get("setNumber"), set.get("reps"), set.get("durationSeconds"), set.get("weightKg"), estimateId, set.get("rpe"),
+                        set.get("setType"));
             }
         }
     }
@@ -314,7 +321,7 @@ public class TrainingSessionController {
                     exercise.put("displayOrder", row.getInt("display_order"));
                     exercise.put("note", row.getString("note"));
                     exercise.put("sets", jdbc.query(
-                            "SELECT r.set_number, r.reps, r.duration_seconds, r.weight_kg, r.rpe, r.calorie_estimate_id, "
+                            "SELECT r.set_number, r.reps, r.duration_seconds, r.weight_kg, r.rpe, r.set_type, r.calorie_estimate_id, "
                                     + "c.estimated_calories_kcal, c.rpe AS estimate_rpe "
                                     + "FROM set_records r LEFT JOIN exercise_calorie_estimates c ON c.id = r.calorie_estimate_id "
                                     + "WHERE r.session_exercise_id = ? ORDER BY r.set_number",
@@ -325,6 +332,7 @@ public class TrainingSessionController {
                                 set.put("durationSeconds", (Integer) setRow.getObject("duration_seconds"));
                                 set.put("weightKg", setRow.getBigDecimal("weight_kg"));
                                 set.put("rpe", (Integer) (setRow.getObject("rpe") == null ? null : setRow.getInt("rpe")));
+                                set.put("setType", setRow.getString("set_type"));
                                 set.put("calorieEstimateId", (Long) setRow.getObject("calorie_estimate_id"));
                                 set.put("estimatedCaloriesKcal", setRow.getBigDecimal("estimated_calories_kcal"));
                                 // 推定に使ったRPE（記録詳細で回数・時間を変えたときの再推定に使う）

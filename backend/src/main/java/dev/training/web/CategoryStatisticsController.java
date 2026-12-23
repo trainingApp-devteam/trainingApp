@@ -44,7 +44,7 @@ public class CategoryStatisticsController {
                        COUNT(r.id) AS set_count,
                        SUM(COALESCE(r.reps, 0)) AS total_reps,
                        SUM(COALESCE(r.duration_seconds, 0)) AS total_seconds,
-                       COALESCE(SUM(CASE WHEN r.reps IS NOT NULL AND r.weight_kg IS NOT NULL THEN r.weight_kg * r.reps ELSE 0 END), 0) AS volume
+                       COALESCE(SUM(CASE WHEN r.set_type <> 'WARMUP' AND r.reps IS NOT NULL AND r.weight_kg IS NOT NULL THEN r.weight_kg * r.reps ELSE 0 END), 0) AS volume
                 FROM training_sessions s
                 JOIN session_exercises se ON se.session_id = s.id
                 JOIN exercises e ON e.id = se.exercise_id

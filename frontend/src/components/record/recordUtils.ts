@@ -9,7 +9,9 @@ export type Flow = 'batch' | 'step'
 export const MAX_SETS_PER_EXERCISE = 50
 
 // 入力欄の1セット分（回数または秒数と負荷）。「前回と同じ内容を入れる」で複数行になる
-export type DraftSet = { amount: number; weight: number | '' }
+export type DraftSet = { amount: number; weight: number | ''; kind?: SetItem['kind'] }
+
+export const SET_KIND_LABELS = { WARMUP: 'ウォームアップ', DROP: 'ドロップ' } as const
 
 // 実行時に流すプレイリストのURL。端末ごとの入力の手間を省くためだけに保存する
 const PLAYLIST_STORAGE_KEY = 'trainingApp.playlistUrl'

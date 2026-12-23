@@ -18,9 +18,9 @@ export function estimatedOneRm(weight: number, reps: number): number {
   return reps === 1 ? weight : weight * (1 + reps / 30)
 }
 
-// 1回の記録の、1種目分の値。回数と重量が両方あるセットだけを対象にする（時間で記録する種目は対象外）
+// 1回の記録の、1種目分の値。ウォームアップは除き、回数と重量が両方あるセットだけを対象にする（時間で記録する種目は対象外）
 export function bestsOfSets(sets: SetItem[]): Bests {
-  const weighted = sets.filter((set) => set.type === 'reps' && set.reps && set.weight)
+  const weighted = sets.filter((set) => set.type === 'reps' && set.kind !== 'WARMUP' && set.reps && set.weight)
   if (weighted.length === 0) return { maxWeightKg: null, estimatedOneRmKg: null, volumeKg: null }
   return {
     maxWeightKg: Math.max(...weighted.map((set) => set.weight as number)),

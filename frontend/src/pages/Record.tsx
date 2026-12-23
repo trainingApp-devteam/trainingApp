@@ -201,6 +201,7 @@ export default function Record(): JSX.Element {
       if (setType === 'reps') newSet.reps = row.amount
       else newSet.timeSeconds = row.amount
       if (row.weight !== '') newSet.weight = Number(row.weight)
+      if (row.kind) newSet.kind = row.kind
       if (bodyWeightKg !== null) newSet.bodyWeightKg = bodyWeightKg
       return newSet
     })
@@ -411,6 +412,7 @@ export default function Record(): JSX.Element {
         upcoming={groupSets(pendingMenuSets).map((g) => g.name)}
         onMove={moveSet}
         onRemove={removeSet}
+        onKindChange={(index, kind) => setPlanSets((prev) => prev.map((s, i) => i === index ? { ...s, kind } : s))}
         onClear={() => { setPlanSets([]); setError(null) }}
       />
 
@@ -430,6 +432,7 @@ export default function Record(): JSX.Element {
             if (!isTimerRunning) rest.clear()
             setIsTimerRunning((s) => { if (s) stopTimer(); return !s })
           }}
+          onKindChange={(kind) => setPlanSets((prev) => prev.map((s, i) => i === currentIndex ? { ...s, kind } : s))}
           onNext={handleNext}
           onStop={() => { setInSession(false); setCurrentIndex(0); setIsTimerRunning(false); rest.clear() }}
           restRemaining={rest.remaining}

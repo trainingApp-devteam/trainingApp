@@ -9,6 +9,8 @@ export type SetItem = {
   reps?: number
   timeSeconds?: number
   weight?: number
+  // セットの種別。通常は持たない
+  kind?: 'WARMUP' | 'DROP'
   // セットごとに利用者が入力したきつさ（任意）。保存・取得の対象
   rpe?: number
   // 推定に使ったRPE（記録詳細で回数・時間を変えたときの再推定に使う）
@@ -37,7 +39,7 @@ type BackendSession = {
     exerciseId: number
     exerciseName: string
     category?: string
-    sets: Array<{ reps: number | null; durationSeconds: number | null; weightKg: number | null; rpe?: number | null; calorieEstimateId?: number | null; estimatedCaloriesKcal?: number | null; estimateRpe?: number | null }>
+    sets: Array<{ reps: number | null; durationSeconds: number | null; weightKg: number | null; setType?: 'NORMAL' | 'WARMUP' | 'DROP'; rpe?: number | null; calorieEstimateId?: number | null; estimatedCaloriesKcal?: number | null; estimateRpe?: number | null }>
   }>
 }
 
@@ -52,6 +54,7 @@ function mapSession(session: BackendSession): RecordItem {
     reps: set.reps ?? undefined,
     timeSeconds: set.durationSeconds ?? undefined,
     weight: set.weightKg ?? undefined,
+    ...(set.setType && set.setType !== 'NORMAL' ? { kind: set.setType } : {}),
     calorieEstimateId: set.calorieEstimateId ?? undefined,
     estimatedCaloriesKcal: set.estimatedCaloriesKcal ?? undefined,
     rpe: set.rpe ?? undefined,
@@ -178,6 +181,7 @@ function buildSessionBody(body: Omit<RecordItem, 'id'>) {
         durationSeconds: set.type === 'time' ? set.timeSeconds : undefined,
         weightKg: set.weight,
         rpe: set.rpe,
+        setType: set.kind,
         calorieEstimateId: set.calorieEstimateId,
       })),
     })),
