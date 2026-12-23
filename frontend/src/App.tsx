@@ -12,6 +12,7 @@ import Account from "./pages/Account";
 import Progress from "./pages/Progress";
 import Admin from "./pages/Admin";
 import Header from "./components/Header";
+import ServerWakeupBanner from "./components/ServerWakeupBanner";
 import RequireAuth from "./components/RequireAuth";
 import { AuthProvider } from "./auth/AuthContext";
 
@@ -21,6 +22,7 @@ export default function App(): JSX.Element {
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <AuthProvider>
           <Header />
+          <ServerWakeupBanner />
           <main className="pt-6">
             <Routes>
               <Route path="/" element={<Home />} />
