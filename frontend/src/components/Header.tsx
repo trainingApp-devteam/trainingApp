@@ -61,12 +61,13 @@ export default function Header(): JSX.Element {
   return (
     <header className="w-full bg-gray-800 text-white shadow-sm">
       <div className="container mx-auto px-4 py-3 flex items-center justify-between gap-3">
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-col leading-tight">
           <Link to="/" className="flex shrink-0 items-center gap-2 text-xl font-bold">
             <img src={`${import.meta.env.BASE_URL}otter.svg`} alt="" width={36} height={36} className="h-9 w-9" />
             TrainingApp
           </Link>
-          <span className="text-xs text-gray-300" title={APP_COMMIT ? `版 ${APP_VERSION}（commit ${APP_COMMIT}）` : `版 ${APP_VERSION}`}>v{APP_VERSION}</span>
+          {/* ロゴの幅（36px + 余白8px）に合わせて名前の下にそろえ、スマホの横幅を広げない */}
+          <span className="pl-11 text-[0.65rem] text-gray-300" title={APP_COMMIT ? `版 ${APP_VERSION}（commit ${APP_COMMIT}）` : `版 ${APP_VERSION}`}>v{APP_VERSION}</span>
         </div>
         <div className="flex min-w-0 items-center gap-3">
           {account ? (
