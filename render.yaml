@@ -15,9 +15,11 @@ services:
         value: "8080"
       - key: SERVER_PORT
         value: "8080"
-      # 無料プラン（メモリ512MB）に収まるようにJVMのメモリを抑える
+      # 無料プラン（メモリ512MB・CPU約0.1コア）で動かすためのJVM設定。
+      # メモリを抑え、JITコンパイルを軽くする（TieredStopAtLevel=1・CICompilerCount=1）。
+      # JITを軽くしないと、起動が進まずRenderのポート検出が時間切れになった（2026-12-23）
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k"
+        value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1"
       - key: DB_POOL_MAX
         value: "5"
       - key: DB_POOL_MIN_IDLE

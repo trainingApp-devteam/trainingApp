@@ -87,7 +87,7 @@
 
 |  ID | 作業                                           | 状態 | 完了日 | 備考                   |
 | --: | ---------------------------------------------- | ---- | ------ | ----------------------- |
-| 6.1 | コンテナ化（Dockerfile multi-stage） | 〇 | 2026/10/13 | backend(Gradle/JDK17・非root)、frontend、本番用(Caddy)のDockerfileとcompose。開発用composeと本番用composeをDocker実機で起動し、画面表示・SPAフォールバック・API・actuator非公開・セキュリティヘッダーを確認 |
+| 6.1 | コンテナ化（Dockerfile multi-stage） | 〇 | 2026/10/13 | backend(Gradle/JDK17→2026/12/23にJDK25へ更新・非root)、frontend、本番用(Caddy)のDockerfileとcompose。開発用composeと本番用composeをDocker実機で起動し、画面表示・SPAフォールバック・API・actuator非公開・セキュリティヘッダーを確認 |
 | 6.2 | レジストリ & デプロイ手順整備 | 〇 | 2026/10/13 | GHCR運用とサーバー手順を `docs/operations/deployment.md` に整備。タグpushで `release.yml` がイメージを公開 |
 | 6.3 | Infra テンプレート作成（Bicep/Terraform） | 〇 | 2026/10/13 | 設計書の構成（単一VPS+Compose+Caddy）に合わせ、Bicep/Terraformの代わりに `docker-compose.prod.yml`・`docker/caddy/Caddyfile`・`.env.prod.example` を作成。マネージドクラウド採用時にIaCを追加 |
 | 6.4 | GitHub Actions: build/test/deploy ワークフロー | 〇 | 2026/10/13 | ci.yml（frontend/backend/e2e）と release.yml（GHCR公開・Release作成・任意のSSHデプロイ）。デプロイジョブは `DEPLOY_ENABLED` とSecrets設定時のみ有効 |
@@ -204,7 +204,7 @@
 | 15.11 | 設計書・WBSの更新タイミングの変更 | 〇 | 2026/10/18 | AGENTS.md・copilot-instructions.md・詳細設計README: 設計書とWBSは`main`へのプルリクエスト作成時にまとめて更新する（openapi.yamlとマイグレーションは実装と同じコミット） |
 | 15.12 | GitHub Pages + Render + Aiven での公開対応 | 〇 | 2026/10/18 | 画面: `VITE_API_BASE_URL`・`VITE_BASE_PATH`、Router の basename、`pages.yml`（404.html付き）。API: 環境変数でCORS許可オリジンと`SameSite=None`を設定可能に、`/auth/csrf`がヘッダーでもトークンを返す。`render.yaml`、手順書`operations/deployment-pages-render.md`。実環境への公開は未実施 |
 | 15.13 | テスト（15.7〜15.12） | 〇 | 2026/10/18 | Frontend単体117件、Backend統合（見積もりAPI・記録形式・別ドメイン構成`CrossSiteFrontendTest`を追加）、E2E 6件（作成時の予定kcal表示を追加）が成功。GitHub Pages用ビルドでベースパスとAPIのURLが入ることを確認 |
-| 15.14 | DBをAiven for MySQLからNeon（PostgreSQL）へ移行 | 〇 | 2026/12/22 | Aivenが無料MySQLの新規作成を廃止したため。Flyway V1〜V12をPostgreSQL構文へ書き換え（本番データなしのため例外）、ドライバ・Flyway・`ExerciseController`の検索（`ILIKE`・NULLパラメータのCAST）・Dockerfile（JVMをUTC固定）・compose・バックアップスクリプト・手順書を更新。Backend統合テストは組み込みPostgreSQL（zonky）で実行。Neonでの実環境確認は未実施 |
+| 15.14 | DBをAiven for MySQLからNeon（PostgreSQL）へ移行 | 〇 | 2026/12/22 | Aivenが無料MySQLの新規作成を廃止したため。Flyway V1〜V12をPostgreSQL構文へ書き換え（本番データなしのため例外）、ドライバ・Flyway・`ExerciseController`の検索（`ILIKE`・NULLパラメータのCAST）・Dockerfile（JVMをUTC固定）・compose・バックアップスクリプト・手順書を更新。Backend統合テストは組み込みPostgreSQL（zonky）で実行。Neonでの実環境確認: Renderへデプロイし、Flyway V1〜V12の適用・`/actuator/health`・別ドメインのCORS/CSRFを確認。無料プランのCPU（約0.1コア）で起動が止まったため`JAVA_TOOL_OPTIONS`にJIT軽量化（`TieredStopAtLevel=1`・`CICompilerCount=1`）を追加して起動できた（2026/12/23） |
 | 15.15 | プルリクエストの自動マージ | 〇 | 2026/12/23 | `.github/workflows/auto-merge.yml`（`main`宛ての非ドラフトPRに`gh pr merge --auto`）と手順書`operations/auto-merge.md`。マージ条件はCI（frontend・backend・E2E）の成功のみ。ブランチ保護・`AUTO_MERGE_TOKEN`の登録は管理者の設定が必要 |
 
 16. 利用者要望対応（2026/12/22）
