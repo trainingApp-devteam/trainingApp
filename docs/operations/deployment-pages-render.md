@@ -33,8 +33,11 @@ Dockerサーバーを持たずに、無料枠で公開する構成。サーバ�
    - `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`: 手順1の値（`DB_URL` は手順1の JDBC URL）
    - `TRAININGAPP_CORS_ALLOWED_ORIGINS`: `https://<owner>.github.io`（パスは付けない）
    - `TRAININGAPP_ADMIN_USERNAME` / `TRAININGAPP_ADMIN_PASSWORD`: 初期管理者（12文字以上）
+   - `JAVA_TOOL_OPTIONS`: `render.yaml` の値（`-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1`）。無料プランはCPUが約0.1コアのため、JITコンパイルを軽くしないと起動が進まず、ログが `Exposing 1 endpoint ...` で止まって `Port scan timeout reached` → `Timed Out` になる。
 3. デプロイ完了後、`https://<service>.onrender.com/actuator/health` が `{"status":"UP"}` を返すことを確認する。起動時にFlywayがDBへマイグレーションを適用する。DBが停止中でも、接続時に自動で起動するため手動の再開は不要。
 4. 管理者でログインできたら、Renderの画面で `TRAININGAPP_ADMIN_USERNAME` / `TRAININGAPP_ADMIN_PASSWORD` を削除する。
+
+起動が止まるときの調べ方: Render の Environment に `LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_BEANS=DEBUG`・`LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_CONTEXT=DEBUG`・`LOGGING_LEVEL_ORG_APACHE_CATALINA=DEBUG` を追加すると、どの処理で止まっているかがログに出る。調べ終わったら削除する（ログが増えて起動も遅くなる）。
 
 ## 3. 画面（GitHub Pages）
 
