@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Account from '../Account'
 import { acceptInvitation, changePassword, deleteAccount, getCurrentAccount, login, updateAccount } from '../../api/auth'
 import { downloadExport } from '../../api/exports'
+import { getConnectorStatus, issueConnectorUrl, revokeConnectorUrl } from '../../api/connector'
 
 vi.mock('../../api/auth', () => ({
   getCurrentAccount: vi.fn(),
@@ -14,6 +15,11 @@ vi.mock('../../api/auth', () => ({
   deleteAccount: vi.fn(),
 }))
 vi.mock('../../api/exports', () => ({ downloadExport: vi.fn() }))
+vi.mock('../../api/connector', () => ({
+  getConnectorStatus: vi.fn(() => Promise.resolve({ issued: false, createdAt: null, lastUsedAt: null })),
+  issueConnectorUrl: vi.fn(),
+  revokeConnectorUrl: vi.fn(),
+}))
 
 const member = { id: 2, username: 'taro', displayName: '太郎', role: 'USER' as const }
 
@@ -305,5 +311,59 @@ describe('Account screen when logged in', () => {
     await user.type(confirmation, 'new-password-456')
     await user.click(within(form).getByRole('button', { name: 'パスワードを変更' }))
     expect(await within(form).findByRole('alert')).toHaveTextContent('現在のパスワードが正しくありません。')
+  })
+})
+
+describe('Claude connector on the account screen', () => {
+  beforeEach(() => {
+    vi.mocked(getCurrentAccount).mockReset().mockResolvedValue(member)
+    vi.mocked(getConnectorStatus).mockReset().mockResolvedValue({ issued: false, createdAt: null, lastUsedAt: null })
+    vi.mocked(issueConnectorUrl).mockReset().mockResolvedValue({ url: 'https://api.example.com/mcp/secret-key', createdAt: '2026-12-23T12:00:00Z' })
+    vi.mocked(revokeConnectorUrl).mockReset().mockResolvedValue(undefined)
+  })
+
+  test('issues a secret URL and shows it once with how to register it', async () => {
+    const user = userEvent.setup()
+    renderAccount()
+    const section = (await screen.findByRole('heading', { name: 'Claudeから記録する' })).closest('section') as HTMLElement
+
+    await user.click(await within(section).findByRole('button', { name: 'URLを発行' }))
+
+    expect(issueConnectorUrl).toHaveBeenCalled()
+    expect(within(section).getByLabelText(/あなた専用のURL/)).toHaveValue('https://api.example.com/mcp/secret-key')
+    expect(within(section).getByText(/カスタムコネクタを追加/)).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'URLを再発行' })).toBeInTheDocument()
+  })
+
+  test('shows when the issued URL was last used and can invalidate it after confirmation', async () => {
+    vi.mocked(getConnectorStatus).mockResolvedValue({ issued: true, createdAt: '2026-12-20T00:00:00Z', lastUsedAt: '2026-12-22T10:00:00Z' })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+    renderAccount()
+    const section = (await screen.findByRole('heading', { name: 'Claudeから記録する' })).closest('section') as HTMLElement
+
+    expect(await within(section).findByText(/最後に使われた日時/)).toBeInTheDocument()
+    expect(within(section).queryByLabelText(/あなた専用のURL/)).not.toBeInTheDocument()
+    await user.click(within(section).getByRole('button', { name: 'URLを無効にする' }))
+
+    expect(confirm).toHaveBeenCalled()
+    expect(revokeConnectorUrl).toHaveBeenCalled()
+    expect(await within(section).findByRole('status')).toHaveTextContent('URLを無効にしました')
+    expect(within(section).getByRole('button', { name: 'URLを発行' })).toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  test('asks before replacing an issued URL', async () => {
+    vi.mocked(getConnectorStatus).mockResolvedValue({ issued: true, createdAt: '2026-12-20T00:00:00Z', lastUsedAt: null })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const user = userEvent.setup()
+    renderAccount()
+    const section = (await screen.findByRole('heading', { name: 'Claudeから記録する' })).closest('section') as HTMLElement
+
+    await user.click(await within(section).findByRole('button', { name: 'URLを再発行' }))
+
+    expect(confirm).toHaveBeenCalled()
+    expect(issueConnectorUrl).not.toHaveBeenCalled()
+    confirm.mockRestore()
   })
 })

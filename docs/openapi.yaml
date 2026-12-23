@@ -118,6 +118,33 @@ paths:
         '204': { description: Password changed }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+  /auth/me/connector:
+    get:
+      tags: [Authentication]
+      summary: Show whether a secret URL for the Claude custom connector is issued (the URL itself is never shown again)
+      responses:
+        '200':
+          description: Connector status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorStatus' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Authentication]
+      summary: Issue (or re-issue) the secret URL that the Claude custom connector posts MCP requests to. Re-issuing invalidates the previous URL. The URL is returned only in this response.
+      responses:
+        '201':
+          description: Issued URL
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorIssued' }
+        '401': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Authentication]
+      summary: Invalidate the secret URL of the Claude custom connector
+      responses:
+        '204': { description: URL invalidated }
+        '401': { $ref: '#/components/responses/Error' }
   /invitations/accept:
     post:
       tags: [Invitations and administration]
@@ -581,6 +608,19 @@ components:
       properties:
         currentPassword: { type: string }
         newPassword: { type: string, minLength: 12, maxLength: 128 }
+    ConnectorStatus:
+      type: object
+      required: [issued]
+      properties:
+        issued: { type: boolean }
+        createdAt: { type: string, format: date-time, nullable: true }
+        lastUsedAt: { type: string, format: date-time, nullable: true, description: Last time Claude called the connector with this URL. }
+    ConnectorIssued:
+      type: object
+      required: [url, createdAt]
+      properties:
+        url: { type: string, description: "<API base>/mcp/<secret>. Register it as a custom connector in Claude. Keep it private: anyone with it can write records for this account." }
+        createdAt: { type: string, format: date-time }
     AccountDeleteRequest:
       type: object
       required: [password]

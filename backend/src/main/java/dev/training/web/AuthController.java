@@ -225,6 +225,8 @@ public class AuthController {
         jdbc.update("DELETE FROM exercise_calorie_estimates WHERE user_id = ?", userId);
         // 招待は管理者が作成した記録として残し、利用者との紐づけだけを外す
         jdbc.update("UPDATE invitations SET requested_user_id = NULL WHERE requested_user_id = ?", userId);
+        // Claudeコネクタの鍵（秘密のURL）
+        jdbc.update("DELETE FROM connector_tokens WHERE user_id = ?", userId);
         // 監査ログのうち本人が操作したものだけ削除する（管理者が本人に対して行った操作の記録は残す）
         jdbc.update("DELETE FROM audit_events WHERE actor_user_id = ?", userId);
         jdbc.update("DELETE FROM users WHERE id = ?", userId);
