@@ -4,7 +4,8 @@ import { listRecords, RecordItem } from '../api/records'
 import { BodyMeasurement, latestMeasurements, listBodyMeasurements, MeasurementType } from '../api/bodyMeasurements'
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime } from '../utils/date'
-import { formatMonthDayWithWeekday, summarizeWeek } from '../utils/weeklySummary'
+import { formatMonthDayWithWeekday, formatShortDate, summarizeWeek } from '../utils/weeklySummary'
+import { summarizeRecord } from '../utils/recordSummary'
 import { ui } from '../styles/ui'
 
 const bodyItems: Array<{ type: MeasurementType; label: string; unit: string }> = [
@@ -27,24 +28,24 @@ function BodyStats({ measurements, heightCm }: { measurements: BodyMeasurement[]
           <Link to="/body" className={`${ui.btnPrimary} shrink-0 text-center`}>身体測定を登録する</Link>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         {bodyItems.map((item) => {
           const value = item.type === 'height_cm' ? null : latest[item.type]
           const amount = item.type === 'height_cm' ? heightCm : value?.value
           return (
-            <div key={item.type} className={ui.card} data-testid={`body-${item.type}`}>
+            <div key={item.type} className="min-w-0 rounded-2xl bg-white/5 px-2 py-3 shadow-lg ring-1 ring-white/10 sm:p-6" data-testid={`body-${item.type}`}>
               <div className="text-sm font-medium text-gray-300">{item.label}</div>
               {amount !== null && amount !== undefined ? (
                 <>
-                  <div className="mt-1 text-4xl font-bold text-white sm:text-5xl">
-                    {amount}<span className="ml-1 text-xl font-medium text-gray-300">{item.unit}</span>
+                  <div className="mt-1 text-2xl font-bold text-white sm:text-5xl">
+                    {amount}<span className="ml-0.5 text-sm font-medium sm:ml-1 sm:text-xl text-gray-300">{item.unit}</span>
                   </div>
-                  {value && <div className="mt-2 text-sm text-gray-300">測定日時: <time dateTime={value.measuredAt}>{formatDateTime(value.measuredAt)}</time></div>}
+                  {value && <div className="mt-1 text-xs text-gray-300 sm:mt-2 sm:text-sm"><span className="sr-only sm:not-sr-only">測定日時: </span><time dateTime={value.measuredAt}>{formatDateTime(value.measuredAt)}</time></div>}
                 </>
               ) : (
                 <>
-                  <div className="mt-1 text-2xl font-semibold text-gray-200">未登録</div>
-                  <Link to="/body" className={`mt-2 inline-block text-sm ${ui.link}`}>身体測定で登録する</Link>
+                  <div className="mt-1 text-lg font-semibold text-gray-200 sm:text-2xl">未登録</div>
+                  <Link to="/body" className={`mt-1 inline-block text-xs sm:mt-2 sm:text-sm ${ui.link}`}>身体測定で登録する</Link>
                 </>
               )}
             </div>
@@ -65,13 +66,13 @@ function WeeklySummaryCard({ records }: { records: RecordItem[] }): JSX.Element 
         <span className="text-sm text-gray-300" data-testid="weekly-range">{formatMonthDayWithWeekday(summary.from)}〜{formatMonthDayWithWeekday(summary.to)}</span>
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <div className={ui.card} data-testid="weekly-sessions">
+        <div className="rounded-2xl bg-white/5 p-4 shadow-lg ring-1 ring-white/10 sm:p-6" data-testid="weekly-sessions">
           <div className="text-sm font-medium text-gray-300">回数</div>
           <div className="mt-1 text-4xl font-bold text-white sm:text-5xl">
             {summary.sessionCount}<span className="ml-1 text-xl font-medium text-gray-300">回</span>
           </div>
         </div>
-        <div className={ui.card} data-testid="weekly-kcal">
+        <div className="rounded-2xl bg-white/5 p-4 shadow-lg ring-1 ring-white/10 sm:p-6" data-testid="weekly-kcal">
           <div className="text-sm font-medium text-gray-300">推定消費カロリー</div>
           {summary.sessionCount > 0 && summary.estimatedCaloriesKcal === null ? (
             <div className="mt-1 text-2xl font-semibold text-gray-200">推定なし</div>
@@ -86,6 +87,27 @@ function WeeklySummaryCard({ records }: { records: RecordItem[] }): JSX.Element 
         </div>
       </div>
     </section>
+  )
+}
+
+// 直近の記録の1件分。種目名は並べず、部位・量・消費カロリーにまとめる（内訳は記録の詳細で見る）
+function RecentRecordItem({ record }: { record: RecordItem }): JSX.Element {
+  const summary = summarizeRecord(record)
+  return (
+    <li>
+      <Link to={`/history/${record.id}`} className="block rounded-lg bg-black/20 p-3 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-300">
+        <div className="flex items-baseline justify-between gap-3">
+          <time dateTime={record.date} className="font-semibold text-gray-100">{formatShortDate(record.date)}</time>
+          {summary.estimatedCaloriesKcal !== null && (
+            <span className="font-semibold text-gray-100">{summary.estimatedCaloriesKcal.toLocaleString('ja-JP')} kcal</span>
+          )}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
+          {summary.groups.map((group) => <span key={group} className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-indigo-100">{group}</span>)}
+          <span className="ml-auto text-gray-300">{summary.exerciseCount}種目・{summary.setCount}セット</span>
+        </div>
+      </Link>
+    </li>
   )
 }
 
@@ -139,9 +161,9 @@ export default function Home(): JSX.Element {
       {recordsLoaded && <WeeklySummaryCard records={records} />}
 
       <main>
-        <section className={ui.card}>
+        <section className="rounded-2xl bg-white/5 p-4 shadow-lg ring-1 ring-white/10 sm:p-6">
           <h2 className="mb-4 text-xl font-semibold text-gray-100">トレーニングを記録</h2>
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex gap-3 sm:gap-4">
             <Link
               to="/record/select"
               className="flex-1 rounded-lg bg-gradient-to-r from-purple-700 to-indigo-700 py-3 text-center font-medium text-white hover:from-purple-600 hover:to-indigo-600"
@@ -160,10 +182,7 @@ export default function Home(): JSX.Element {
             <h3 className="mb-2 font-semibold text-gray-100">直近の記録</h3>
             {records.length === 0 ? <div className="rounded-lg bg-black/20 p-4">まだ記録がありません。最初の記録を追加しましょう。</div> : (
               <ul className="space-y-2">
-                {records.slice(0, 3).map((record) => <li key={record.id} className="rounded-lg bg-black/20 p-3">
-                  <Link to={`/history/${record.id}`} className={ui.link}>{record.date}</Link>
-                  <div className="mt-1 text-sm">{record.sets.map((set) => set.exerciseName || set.exerciseId).filter((name, index, names) => name && names.indexOf(name) === index).join('、')}</div>
-                </li>)}
+                {records.slice(0, 3).map((record) => <RecentRecordItem key={record.id} record={record} />)}
               </ul>
             )}
           </div>

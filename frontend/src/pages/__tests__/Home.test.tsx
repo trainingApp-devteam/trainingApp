@@ -183,6 +183,43 @@ describe('Home page weekly summary', () => {
   })
 })
 
+describe('Home page recent records', () => {
+  const set = (exerciseId: string, exerciseName: string, exerciseGroup: string, estimatedCaloriesKcal?: number) =>
+    ({ exerciseId, exerciseName, exerciseGroup, type: 'reps' as const, reps: 10, estimatedCaloriesKcal })
+
+  beforeEach(() => {
+    vi.mocked(getCurrentAccount).mockReset().mockResolvedValue(member)
+    vi.mocked(listBodyMeasurements).mockReset().mockResolvedValue([])
+    vi.mocked(listRecords).mockReset()
+  })
+
+  test('summarizes each record by date, body parts, volume and calories instead of exercise names', async () => {
+    vi.mocked(listRecords).mockResolvedValue([{
+      id: '7', date: '2026-12-22', exerciseId: '1',
+      sets: [set('1', 'チェストプレス', '胸', 200.2), set('1', 'チェストプレス', '胸', 100), set('2', 'ラットプルダウン', '背中', 20), set('3', 'トレッドミル', '有酸素')],
+    }])
+    renderHome()
+
+    const link = await screen.findByRole('link', { name: /12\/22\(火\)/ })
+    expect(link).toHaveAttribute('href', '/history/7')
+    expect(link).toHaveTextContent('320 kcal')
+    expect(link).toHaveTextContent('3種目・4セット')
+    for (const group of ['胸', '背中', '有酸素']) expect(within(link).getByText(group)).toBeInTheDocument()
+    expect(screen.queryByText(/チェストプレス/)).not.toBeInTheDocument()
+  })
+
+  test('leaves out the calories when none could be estimated and shows only the latest three', async () => {
+    vi.mocked(listRecords).mockResolvedValue(['4', '3', '2', '1'].map((id) => (
+      { id, date: `2026-12-0${id}`, exerciseId: '1', sets: [set('1', 'スクワット', '脚')] }
+    )))
+    renderHome()
+
+    const link = await screen.findByRole('link', { name: /12\/4\(金\)/ })
+    expect(link).not.toHaveTextContent('kcal')
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+  })
+})
+
 describe('Home page when not logged in', () => {
   beforeEach(() => {
     vi.mocked(getCurrentAccount).mockReset().mockRejectedValue(new Error('unauthenticated'))
