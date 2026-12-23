@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "3.4.5"
+    id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -9,7 +9,7 @@ version = "1.0.0"
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -30,6 +30,8 @@ dependencies {
     runtimeOnly("com.h2database:h2")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.security:spring-security-test")
+    // Gradle 9 は JUnit Platform ランチャーを自動で読み込まないため、明示する
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // 統合テストを実際のPostgreSQLで実行する（Docker不要。H2のPostgreSQL互換モードでは検出できない非互換を防ぐ）
     testImplementation("io.zonky.test:embedded-postgres:2.1.0")
 }

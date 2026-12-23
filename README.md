@@ -3,7 +3,7 @@
 
 ## Backend
 
-Java 17以降が必要です。Gradle Wrapperを使用し、ローカルではH2で起動できます。
+Java 25 が必要です（Gradle 9.9 で Java 25 を使います）。Gradle Wrapperを使用し、ローカルではH2で起動できます。
 
 ```powershell
 Push-Location backend
@@ -21,7 +21,7 @@ API契約は [`docs/openapi.yaml`](docs/openapi.yaml)、ベースパスは `/api
 
 PostgreSQL（Neon など）で実行する場合は `DB_URL`（例: `jdbc:postgresql://<host>/<database>?sslmode=require`）, `DB_USERNAME`, `DB_PASSWORD` を設定してください。本番では `SESSION_COOKIE_SECURE=true` を維持し、HTTPS経由で配信してください。開発プロファイルはHTTPローカル接続のためCookieのSecure属性を無効にします。
 
-テストは `Push-Location backend; .\gradlew.bat test; Pop-Location` で実行します。Backendの統合テストは、Dockerなしで起動する組み込みの実PostgreSQL（初回は実行ファイルのダウンロードあり）を使います。Gradle 8.12 は JDK 25 では動かないため、JDK 17〜21 で実行してください。
+テストは `Push-Location backend; .\gradlew.bat test; Pop-Location` で実行します。Backendの統合テストは、Dockerなしで起動する組み込みの実PostgreSQL（初回は実行ファイルのダウンロードあり）を使います。
 
 ## Frontend と Backend の接続
 

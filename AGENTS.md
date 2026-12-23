@@ -10,7 +10,7 @@
 | ディレクトリ | 内容 |
 | --- | --- |
 | `frontend/` | Vite + React 18 + TypeScript + Tailwind。単体テストは Vitest + Testing Library、E2Eは Playwright（`frontend/e2e/`） |
-| `backend/` | Spring Boot（Java 17）+ Spring JDBC + Flyway。開発プロファイルはH2インメモリ（PostgreSQL互換モード）、本番・Docker構成はPostgreSQL（公開はNeon、Docker構成は17）。Backendのテストは組み込みの実PostgreSQLで実行する |
+| `backend/` | Spring Boot 3.5（Java 25、Gradle 9）+ Spring JDBC + Flyway。開発プロファイルはH2インメモリ（PostgreSQL互換モード）、本番・Docker構成はPostgreSQL（公開はNeon、Docker構成は17）。Backendのテストは組み込みの実PostgreSQLで実行する |
 | `docs/` | 設計書（`overview-design.md`、`detailed-design/`）、API契約（`openapi.yaml`）、WBS（`wbs/project-wbs.md`）、運用手順（`operations/`） |
 | `docker/`、`docker-compose*.yml`、`infra/` | コンテナ・配信（Caddy）・バックアップ |
 
