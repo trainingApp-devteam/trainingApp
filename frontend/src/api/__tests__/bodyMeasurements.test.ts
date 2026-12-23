@@ -1,4 +1,4 @@
-import { getLatestBodyWeight, latestMeasurements, listBodyMeasurements } from '../bodyMeasurements'
+import { getLatestBodyWeight, latestMeasurements, listBodyMeasurements, updateBodyMeasurement } from '../bodyMeasurements'
 import { apiRequest } from '../client'
 
 vi.mock('../client', () => ({ apiRequest: vi.fn() }))
@@ -28,6 +28,17 @@ describe('body measurements API', () => {
     expect(latest.weight_kg?.value).toBe(67.5)
     expect(latest.height_cm?.value).toBe(170)
     expect(latest.body_fat_pct).toBeUndefined()
+  })
+
+  test('updates a measurement with PUT, keeping its type in the body', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({})
+
+    await updateBodyMeasurement('7', '2026-10-16T07:00:00.000Z', 'body_fat_pct', 17.9)
+
+    expect(apiRequest).toHaveBeenCalledWith('/body-measurements/7', {
+      method: 'PUT',
+      body: JSON.stringify({ measurementTypeCode: 'body_fat_pct', measuredAt: '2026-10-16T07:00:00.000Z', value: 17.9 }),
+    })
   })
 
   test('uses the latest registered weight for calorie estimates, or null when none', async () => {
