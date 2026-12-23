@@ -1,5 +1,6 @@
 package dev.training.web;
 
+import dev.training.security.LoginRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
@@ -34,11 +35,14 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
+    private final LoginRateLimiter loginRateLimiter;
 
-    public AuthController(AuthenticationManager authenticationManager, JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
+    public AuthController(AuthenticationManager authenticationManager, JdbcTemplate jdbc, PasswordEncoder passwordEncoder,
+            LoginRateLimiter loginRateLimiter) {
         this.authenticationManager = authenticationManager;
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
+        this.loginRateLimiter = loginRateLimiter;
     }
 
     @GetMapping("/csrf")
@@ -56,9 +60,19 @@ public class AuthController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "ユーザー名とパスワードを入力してください。", "username");
         }
 
+        String normalizedUser = user.trim().toLowerCase(Locale.ROOT);
+        String clientIp = request.getRemoteAddr();
+        // 失敗が続いているユーザー名・接続元は、パスワードを確かめる前に止める（正しいパスワードでも、時間が過ぎるまで受け付けない）
+        long retryAfter = loginRateLimiter.retryAfterSeconds(normalizedUser, clientIp);
+        if (retryAfter > 0) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ATTEMPTS",
+                    "ログインに失敗した回数が多すぎます。しばらく待ってから、もう一度お試しください。", null, retryAfter);
+        }
+
         try {
             Authentication authentication = authenticationManager.authenticate(
-                    UsernamePasswordAuthenticationToken.unauthenticated(user.trim().toLowerCase(Locale.ROOT), pass));
+                    UsernamePasswordAuthenticationToken.unauthenticated(normalizedUser, pass));
+            loginRateLimiter.recordSuccess(normalizedUser);
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
@@ -69,6 +83,7 @@ public class AuthController {
             session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
             return currentAccount(authentication.getName());
         } catch (AuthenticationException exception) {
+            loginRateLimiter.recordFailure(normalizedUser, clientIp);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_FAILED", "ユーザー名またはパスワードが正しくありません。", null);
         }
     }

@@ -23,7 +23,11 @@ public class ApiExceptionHandler {
         List<ApiError.Detail> details = exception.field() == null
                 ? List.of()
                 : List.of(new ApiError.Detail(exception.field(), exception.code()));
-        return ResponseEntity.status(exception.status()).body(new ApiError(
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(exception.status());
+        if (exception.retryAfterSeconds() != null) {
+            response.header("Retry-After", String.valueOf(exception.retryAfterSeconds()));
+        }
+        return response.body(new ApiError(
                 exception.code(), exception.getMessage(), details, RequestIdFilter.current()));
     }
 
