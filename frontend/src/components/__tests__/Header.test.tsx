@@ -150,6 +150,27 @@ describe('Header hamburger menu', () => {
       expect(await screen.findByText('taro')).toBeInTheDocument()
     })
 
+    test('shows the admin link only to an ADMIN', async () => {
+      const user = userEvent.setup()
+      vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, role: 'ADMIN' })
+      renderHeader()
+      await screen.findByText('太郎')
+      await user.click(screen.getByRole('button', { name: 'メニュー' }))
+
+      expect(screen.getByRole('link', { name: '管理' })).toHaveAttribute('href', '/admin')
+    })
+
+    test('does not show the admin link to a general user', async () => {
+      const user = userEvent.setup()
+      vi.mocked(getCurrentAccount).mockResolvedValue(member)
+      renderHeader()
+      await screen.findByText('太郎')
+      await user.click(screen.getByRole('button', { name: 'メニュー' }))
+
+      expect(screen.getByRole('navigation', { name: 'メインメニュー' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: '管理' })).not.toBeInTheDocument()
+    })
+
     test('logs out and returns to the login screen (which has its own login form)', async () => {
       const user = userEvent.setup()
       vi.mocked(getCurrentAccount).mockResolvedValue(member)
