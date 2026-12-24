@@ -15,6 +15,7 @@ import PlanSetsModal from '../components/record/PlanSetsModal'
 import SessionView from '../components/record/SessionView'
 import { REST_EXTEND_SECONDS } from '../components/record/RestTimer'
 import { useRestTimer } from '../components/record/useRestTimer'
+import { alertRestEnd } from '../components/record/restAlert'
 import NoteField from '../components/record/NoteField'
 import {
   DraftSet, Flow, MAX_SETS_PER_EXERCISE, fillSetNames, groupSets, loadPlaylistUrl, loadRestSeconds, playBeep, plannedKcalText,
@@ -65,7 +66,7 @@ export default function Record(): JSX.Element {
   const timerRef = useRef<number | null>(null)
   // セット間の休憩。「次のメニューへ」で次のセットへ進むと始まり、0で合図音を鳴らす
   const [restSeconds, setRestSeconds] = useState<number>(loadRestSeconds)
-  const rest = useRestTimer(() => { playBeep(); setDuckSignal((n) => n + 1) })
+  const rest = useRestTimer(() => { playBeep(); alertRestEnd(); setDuckSignal((n) => n + 1) })
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

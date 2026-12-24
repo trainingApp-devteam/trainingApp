@@ -1,5 +1,6 @@
 import React from 'react'
 import { ui } from '../../styles/ui'
+import RestAlertSettings from './RestAlertSettings'
 import { REST_SECONDS_OPTIONS, formatRestTime, restOptionLabel } from './recordUtils'
 
 type Props = {
@@ -45,6 +46,7 @@ export default function RestTimer(props: Props): JSX.Element {
           {REST_SECONDS_OPTIONS.map((s) => <option key={s} value={s}>{restOptionLabel(s)}</option>)}
         </select>
       </label>
+      {props.restSeconds > 0 && <RestAlertSettings />}
     </div>
   )
 }
