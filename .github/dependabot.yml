@@ -1,0 +1,68 @@
+# 依存関係の自動更新（Dependabot）。毎週月曜の朝に、更新のプルリクエストを作る。
+# 更新PRは自動マージしない（workflows/auto-merge.yml で除外）。内容とCIを確認して、手動でマージする。
+# 手順: docs/operations/auto-merge.md
+#
+# cooldown: 公開されて7日たっていない版は提案しない（公開直後の不具合や改ざんされた版を避ける）。
+# minor・patch は1つのPRにまとめ、major は1件ずつ作る。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      # React本体と型定義は版をそろえる必要があるため、majorも含めて1つのPRにする
+      react:
+        patterns: [ 'react', 'react-dom', '@types/react', '@types/react-dom' ]
+      npm-minor-patch:
+        patterns: [ '*' ]
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: gradle
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      gradle-minor-patch:
+        patterns: [ '*' ]
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        patterns: [ '*' ]
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: docker
+    directories: [ /backend, /frontend ]
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    ignore:
+      # NodeとJavaのmajorは、.nvmrc・package.json・build.gradle.kts・CIと一緒に手動で上げる
+      - dependency-name: node
+        update-types: [ 'version-update:semver-major' ]
+      - dependency-name: eclipse-temurin
+        update-types: [ 'version-update:semver-major' ]

@@ -3,6 +3,7 @@ name: Auto merge
 # main 宛てのプルリクエスト（ドラフト以外）に自動マージを設定する。
 # 実際のマージは、ブランチ保護で必須にしたCIがすべて成功した時点でGitHubが行う（手順: docs/operations/auto-merge.md）。
 # 自動マージを止めたいPRは、ドラフトにするか、PR画面の「Disable auto-merge」を押す。
+# Dependabot の更新PRには設定しない（内容を確認して手動でマージする）。
 on:
   pull_request:
     branches: [ main ]
@@ -14,7 +15,8 @@ permissions:
 jobs:
   enable-auto-merge:
     name: Enable auto-merge
-    if: github.event.pull_request.draft == false
+    # 人が再オープンや「Ready for review」をした場合も除けるよう、実行者ではなくPRの作成者で判定する
+    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Enable auto-merge
