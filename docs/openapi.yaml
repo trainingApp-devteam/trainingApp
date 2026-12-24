@@ -376,6 +376,11 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/SessionInput' }
       responses:
+        '200':
+          description: 同じ clientRequestId の記録が既にある
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingSession' }
         '201':
           description: Created
           content:
@@ -783,6 +788,11 @@ components:
       properties:
         trainingDate: { type: string, format: date }
         note: { type: string, maxLength: 1000, nullable: true }
+        clientRequestId:
+          type: string
+          maxLength: 64
+          writeOnly: true
+          description: 端末が作る識別子（作成時のみ）。同じ値で送り直すと、最初の記録を200で返す
         exercises:
           type: array
           minItems: 1

@@ -14,6 +14,7 @@ import Admin from "./pages/Admin";
 import Calendar from "./pages/Calendar";
 import Header from "./components/Header";
 import ServerWakeupBanner from "./components/ServerWakeupBanner";
+import OfflineStatus from "./components/OfflineStatus";
 import RequireAuth from "./components/RequireAuth";
 import { AuthProvider } from "./auth/AuthContext";
 
@@ -24,6 +25,7 @@ export default function App(): JSX.Element {
         <AuthProvider>
           <Header />
           <ServerWakeupBanner />
+          <OfflineStatus />
           <main className="pt-6">
             <Routes>
               <Route path="/" element={<Home />} />

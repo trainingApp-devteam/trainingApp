@@ -1,4 +1,5 @@
 import { apiRequest } from './client'
+import { cached } from '../offline/cached'
 
 export type RoutineExercise = { exerciseId: string; exerciseName?: string; type: 'reps' | 'time'; reps?: number; timeSeconds?: number; weight?: number }
 export type Routine = { id: string; name: string; exercises: RoutineExercise[] }
@@ -20,7 +21,7 @@ function mapRoutine(routine: BackendRoutine): Routine {
 }
 
 export async function listRoutines(): Promise<Routine[]> {
-  return (await apiRequest<BackendRoutine[]>('/routines')).map(mapRoutine)
+  return (await cached('routines', () => apiRequest<BackendRoutine[]>('/routines'))).map(mapRoutine)
 }
 
 export async function saveRoutine(routine: Omit<Routine, 'id'>, id?: string): Promise<Routine> {

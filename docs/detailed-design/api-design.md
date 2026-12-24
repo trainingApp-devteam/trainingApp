@@ -277,3 +277,7 @@ MCPエンドポイント `POST /mcp/{鍵}`（`/api/v1`の外。`docs/openapi.yam
 ## セットの種別
 
 記録のセットは`setType`（`NORMAL`/`WARMUP`/`DROP`）を持つ。送らなければ`NORMAL`で、応答には必ず含む。それ以外の値は`400`。CSVは末尾に「種別」の列を持つ。
+
+## 記録の二重送信の防止（冪等キー）
+
+`POST /training-sessions`は任意の`clientRequestId`（端末が作る識別子、64文字以内）を受け取る。同じ利用者の同じキーの記録が既にあれば、新しく作らず、その記録を`200`で返す（新規作成は`201`）。キーは利用者ごとに一意（`training_sessions.client_request_id`、V19）。同時に届いた重複は`409`になり、送り直すと既存の記録が返る。

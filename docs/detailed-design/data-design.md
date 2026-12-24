@@ -250,3 +250,7 @@ Claudeコネクタの秘密のURLの鍵。1利用者につき1つ。
 ## セットの種別（V18）
 
 `set_records.set_type`（`VARCHAR(10) NOT NULL DEFAULT 'NORMAL'`、`NORMAL`/`WARMUP`/`DROP`）。列の追加だけで、既存の行は`NORMAL`になる。データの削除はない。
+
+## 端末の識別子（V19）
+
+`training_sessions.client_request_id`（`VARCHAR(64) NULL`）と、`(user_id, client_request_id)`の一意制約。列の追加だけで、データの削除はない。

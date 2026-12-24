@@ -27,6 +27,7 @@ import java.util.UUID;
 import org.yaml.snakeyaml.Yaml;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -968,6 +969,29 @@ class ApiIntegrationTest {
         mockMvc.perform(get("/api/v1/statistics/exercises/{id}", bench).session(otherSession))
                 .andExpect(jsonPath("$.points.length()").value(1))
                 .andExpect(jsonPath("$.points[0].maxWeightKg").value(100));
+    }
+
+    @Test
+    void savesARecordOnlyOnceForTheSameClientRequestId() throws Exception {
+        MockHttpSession ownerSession = login(owner);
+        MockHttpSession otherSession = login(other);
+        long bench = jdbc.queryForObject("SELECT id FROM exercises WHERE exercise_code = 'bench_press'", Long.class);
+        String body = "{\"clientRequestId\":\"device-1\",\"trainingDate\":\"2026-10-01\",\"exercises\":[{\"exerciseId\":%d,\"sets\":[{\"reps\":5}]}]}"
+                .formatted(bench);
+
+        mockMvc.perform(post("/api/v1/training-sessions").session(ownerSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/v1/training-sessions").session(ownerSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        // 利用者が違えば、同じ識別子でも別の記録になる
+        mockMvc.perform(post("/api/v1/training-sessions").session(otherSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/training-sessions").session(ownerSession))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 
     @Test
