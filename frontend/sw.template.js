@@ -28,8 +28,3 @@ self.addEventListener('fetch', (event) => {
   const key = request.mode === 'navigate' ? url('index.html') : request
   event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(key, { ignoreVary: true })) || fetch(request)))
 })
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close()
-  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((windows) => windows[0]?.focus() ?? self.clients.openWindow(self.registration.scope)))
-})

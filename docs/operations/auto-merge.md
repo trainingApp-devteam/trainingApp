@@ -15,6 +15,16 @@ CIが通ることと、本番で動くことは別である。CIはRender上の�
 - 最初からドラフトで作る（ドラフトには設定されない）。
 - すでに設定されたPRは、PR画面の「Disable auto-merge」を押す。
 
+## Dependabot の更新PR
+
+[.github/dependabot.yml](../../.github/dependabot.yml) により、毎週月曜の朝に依存関係（npm・Gradle・GitHub Actions・Dockerイメージ）の更新PRが作られる。
+
+- 更新PRは**自動マージしない**。`auto-merge.yml` が、作成者が `dependabot[bot]` のPRを除外している。ドラフトではないが、人がマージするまで `main` に入らない。
+- マージする前に、CIが成功していることと、変更内容（特に major の更新）を確認する。マージすると本番にデプロイされる。
+- 不要な更新は、PRを閉じる（同じ版は再提案されない）。
+- 版（`frontend/package.json`）は上げない。コミットメッセージも Dependabot の既定のままでよい。
+- 既知の脆弱性に対する修正PR（Dependabot security updates）は、このファイルとは別で、Settings > Code security で有効にする。
+
 ## 設定状況
 
 2026-12-23 に、次の設定を済ませた。
