@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Account, getCurrentAccount } from '../api/auth'
 import { onAuthChanged } from '../api/authEvents'
+import { isAuthError } from '../api/errors'
+import { forgetAccount, loadAccount, rememberAccount, wipeDevice } from '../offline/session'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
 
@@ -24,6 +26,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }): JSX.E
 
   useEffect(() => {
     let active = true
+    // サーバーの答えが出たら、端末の控えでは上書きしない
+    let settled = false
     function apply(current: Account | null) {
       if (!active) return
       if (current) {
@@ -35,12 +39,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }): JSX.E
       }
     }
     function refresh() {
-      getCurrentAccount().then(apply).catch(() => apply(null))
+      getCurrentAccount().then((current) => {
+        settled = true
+        apply(current)
+        if (current) void rememberAccount(current)
+      }).catch(async (error) => {
+        if (isAuthError(error)) {
+          settled = true
+          await forgetAccount()
+          apply(null)
+        } else {
+          // 通信できないだけなら、控えがあればログインしたまま使う
+          const saved = await loadAccount()
+          settled = true
+          apply(saved ?? null)
+        }
+      })
     }
+    // 起動待ちや圏外でもすぐ使えるよう、控えがあれば先に出す
+    loadAccount().then((saved) => { if (saved && !settled) apply(saved) })
     refresh()
     const unsubscribe = onAuthChanged((changed) => {
-      if (changed === undefined) refresh()
-      else apply(changed)
+      if (changed === undefined) return refresh()
+      settled = true
+      apply(changed)
+      // null はログアウトと利用者の削除。端末のデータをすべて消す
+      if (changed) void rememberAccount(changed)
+      else void wipeDevice()
     })
     return () => {
       active = false

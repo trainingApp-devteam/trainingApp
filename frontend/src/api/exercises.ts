@@ -1,4 +1,6 @@
 import { apiRequest } from './client'
+import { isAuthError } from './errors'
+import { getValue, setValue } from '../offline/store'
 
 export type CalorieBasis = 'REP' | 'MINUTE'
 type BackendExercise = { id: number; name: string; category?: string | null; calorieEnabled?: boolean; calorieBases?: CalorieBasis[]; recordType?: CalorieBasis }
@@ -28,8 +30,16 @@ export async function searchExercises(q = '', category?: string): Promise<Exerci
   const url = new URL('/api/v1/exercises', location.origin)
   if (q) url.searchParams.set('q', q)
   if (category) url.searchParams.set('category', category)
-  const data = await apiRequest<BackendExercise[]>(`${url.pathname.replace('/api/v1', '')}${url.search}`)
-  return data.map(mapExercise)
+  try {
+    const data = await apiRequest<BackendExercise[]>(`${url.pathname.replace('/api/v1', '')}${url.search}`)
+    if (!q && !category) await setValue('exercises', data).catch(() => {})
+    return data.map(mapExercise)
+  } catch (error) {
+    // 通信できないときは、控えた全種目から絞り込む
+    const saved = isAuthError(error) ? undefined : await getValue<BackendExercise[]>('exercises').catch(() => undefined)
+    if (!saved) throw error
+    return saved.filter((e) => (!category || e.category === category) && (!q || e.name.includes(q))).map(mapExercise)
+  }
 }
 
 export async function listExerciseGroups(): Promise<Array<{ id: string; name: string }>> {

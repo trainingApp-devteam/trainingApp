@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
+import { getOutboxState } from '../offline/outbox'
 import { APP_COMMIT, APP_VERSION } from '../utils/buildInfo'
 
 export const navItems = [
@@ -48,6 +49,8 @@ export default function Header(): JSX.Element {
   }, [open])
 
   async function signOut() {
+    const pending = getOutboxState().items.length
+    if (pending > 0 && !window.confirm(`送信待ちの記録が${pending}件あります。ログアウトすると消えます。ログアウトしますか？`)) return
     setLoggingOut(true)
     try {
       await logout()
