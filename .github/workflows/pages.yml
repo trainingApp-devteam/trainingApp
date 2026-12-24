@@ -46,7 +46,7 @@ jobs:
           # GitHub Pages はSPAの直リンク（/record など）を404にするため、同じ index.html を 404.html として置く
           cp dist/index.html dist/404.html
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist
 
