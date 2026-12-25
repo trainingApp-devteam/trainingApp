@@ -5,6 +5,7 @@ import PeriodSelect, { Period, periodStart } from '../components/PeriodSelect'
 import { updateAccount } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime, localDateTimeInputValue } from '../utils/date'
+import { movingAverage } from '../utils/movingAverage'
 import { ui } from '../styles/ui'
 
 // weightId / bodyFatId は同じ測定日時の体重・体脂肪率の測定ID（修正で上書きする対象）
@@ -114,6 +115,10 @@ function groupMeasurements(values: BodyMeasurement[]): Measurement[] {
   return [...groups.values()].sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt))
 }
 
+// 体重の移動平均の日数と、1日のミリ秒
+const AVERAGE_DAYS = 7
+const DAY_MS = 24 * 60 * 60 * 1000
+
 // 体重・体脂肪率の推移。単位が違うため1つのグラフに重ねず、同じ期間で2つのグラフに分ける
 function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
   const [period, setPeriod] = useState<Period>('3m')
@@ -125,8 +130,10 @@ function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
   useEffect(() => {
     let cancelled = false
     const from = periodStart(period)
+    // 期間の最初の点でも7日分の平均を出せるよう、体重は期間の開始より6日前から取得し、表示は期間内だけにする
+    const weightFrom = from ? new Date(from.getTime() - (AVERAGE_DAYS - 1) * DAY_MS) : null
     setLoading(true)
-    Promise.all([listMeasurementHistory('weight_kg', from), listMeasurementHistory('body_fat_pct', from)])
+    Promise.all([listMeasurementHistory('weight_kg', weightFrom), listMeasurementHistory('body_fat_pct', from)])
       .then(([weight, bodyFat]) => {
         if (cancelled) return
         setWeights(weight)
@@ -139,6 +146,11 @@ function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
   }, [period, refreshKey])
 
   const toPoints = (values: BodyMeasurement[]) => values.map((item) => ({ x: item.measuredAt, y: Number(item.value) }))
+  const from = periodStart(period)
+  const inPeriod = (point: { x: string }) => from === null || Date.parse(point.x) >= from.getTime()
+  const weightPoints = toPoints(weights)
+  // 体重は日々ぶれるため、7日移動平均の線を重ねて傾向を見えるようにする（体脂肪率は重ねない）
+  const averagePoints = movingAverage(weightPoints, AVERAGE_DAYS).filter(inPeriod)
 
   return (
     <section className={ui.card} aria-labelledby="body-trend-heading">
@@ -149,7 +161,15 @@ function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
       {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
       {loading ? <div className="text-gray-300">読み込み中...</div> : (
         <div className="space-y-6">
-          <LineChart title="体重" unit="kg" points={toPoints(weights)} formatX={formatDateTime} />
+          <LineChart
+            title="体重"
+            unit="kg"
+            points={weightPoints.filter(inPeriod)}
+            formatX={formatDateTime}
+            seriesLabel="体重"
+            secondary={averagePoints.length >= 2 ? { label: `${AVERAGE_DAYS}日移動平均`, points: averagePoints } : undefined}
+            note={averagePoints.length >= 2 ? `${AVERAGE_DAYS}日移動平均は、各測定の前の${AVERAGE_DAYS}日間（その測定を含む）の平均です。` : undefined}
+          />
           <LineChart title="体脂肪率" unit="%" points={toPoints(bodyFats)} formatX={formatDateTime} />
         </div>
       )}

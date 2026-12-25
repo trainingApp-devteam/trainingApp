@@ -189,6 +189,33 @@ describe('Body page', () => {
     expect(last[1]).toBeNull()
   })
 
+  test('overlays the 7-day moving average of the weight and loads 6 extra days before the period', async () => {
+    vi.mocked(listMeasurementHistory).mockImplementation(async (type) => type === 'weight_kg'
+      ? [row('1', 'weight_kg', 70, at(1, 8)), row('2', 'weight_kg', 72, at(2, 8))]
+      : [])
+    render(<Body />)
+
+    const trend = await screen.findByRole('region', { name: '推移' })
+    expect(await within(trend).findByText('7日移動平均')).toBeInTheDocument()
+    expect(within(trend).getByText(/各測定の前の7日間/)).toBeInTheDocument()
+    // 期間の最初の点でも7日分の平均を出せるよう、体重だけ期間の開始より6日前から取得する
+    const calls = vi.mocked(listMeasurementHistory).mock.calls
+    const weightFrom = calls.find(([type]) => type === 'weight_kg')![1] as Date
+    const bodyFatFrom = calls.find(([type]) => type === 'body_fat_pct')![1] as Date
+    expect(bodyFatFrom.getTime() - weightFrom.getTime()).toBe(6 * 24 * 60 * 60 * 1000)
+  })
+
+  test('does not draw a moving average for a single weight measurement', async () => {
+    vi.mocked(listMeasurementHistory).mockImplementation(async (type) => type === 'weight_kg'
+      ? [row('1', 'weight_kg', 70, at(1, 8))]
+      : [])
+    render(<Body />)
+
+    const trend = await screen.findByRole('region', { name: '推移' })
+    expect(await within(trend).findByRole('img', { name: /体重の推移（1件）/ })).toBeInTheDocument()
+    expect(within(trend).queryByText('7日移動平均')).not.toBeInTheDocument()
+  })
+
   test('edits the time and the values of a row, then refreshes the list and the charts', async () => {
     const user = userEvent.setup()
     vi.mocked(listBodyMeasurements)
