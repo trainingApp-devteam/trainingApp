@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExerciseProgress, getExerciseProgress, listRecordedExercises, RecordedExercise } from '../api/statistics'
 import CategoryStats from '../components/CategoryStats'
+import PeriodSummary from '../components/PeriodSummary'
 import LineChart, { ChartPoint } from '../components/LineChart'
 import PeriodSelect, { Period, periodStart } from '../components/PeriodSelect'
 import { localDateString } from '../utils/date'
@@ -50,6 +51,10 @@ export default function Progress(): JSX.Element {
 
   return (
     <div className="container mx-auto px-4 py-10">
+      <div className="mb-6 max-w-3xl">
+        <PeriodSummary />
+      </div>
+
       <h2 className="mb-4 text-2xl font-semibold">種目別の推移</h2>
 
       {exercises === null && <div className="text-gray-300">読み込み中...</div>}

@@ -3,13 +3,16 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Progress from '../Progress'
-import { getCategoryStats, getExerciseProgress, listRecordedExercises } from '../../api/statistics'
+import { getCategoryStats, getExerciseProgress, getPeriodSummary, listRecordedExercises } from '../../api/statistics'
+import { listMeasurementHistory } from '../../api/bodyMeasurements'
 
 vi.mock('../../api/statistics', () => ({
   listRecordedExercises: vi.fn(),
   getExerciseProgress: vi.fn(),
   getCategoryStats: vi.fn(),
+  getPeriodSummary: vi.fn(),
 }))
+vi.mock('../../api/bodyMeasurements', () => ({ listMeasurementHistory: vi.fn() }))
 
 const point = (date: string, extra: Record<string, unknown>) => ({
   sessionId: 1, trainingDate: date, maxWeightKg: null, volumeKg: null, totalReps: 0, totalDurationSeconds: 0, setCount: 1, estimatedCaloriesKcal: null, ...extra,
@@ -32,6 +35,10 @@ describe('Progress page', () => {
         ] }
       : { exerciseId: 1, exerciseName: 'トレッドミル', points: [point('2026-10-01', { totalDurationSeconds: 1200 })] })
     vi.mocked(getCategoryStats).mockReset().mockResolvedValue([])
+    vi.mocked(getPeriodSummary).mockReset().mockImplementation(async (from, to) => ({
+      from, to, sessionCount: 0, trainingDays: 0, setCount: 0, volumeKg: 0, estimatedCaloriesKcal: null, hasUnestimatedSets: false,
+    }))
+    vi.mocked(listMeasurementHistory).mockReset().mockResolvedValue([])
   })
 
   test('shows max weight and volume for the most recently recorded exercise over 3 months', async () => {

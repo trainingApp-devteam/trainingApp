@@ -1,0 +1,99 @@
+import React from 'react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import PeriodSummary from '../PeriodSummary'
+import { getPeriodSummary } from '../../api/statistics'
+import { listMeasurementHistory } from '../../api/bodyMeasurements'
+import { summaryRanges } from '../../utils/summaryPeriods'
+
+vi.mock('../../api/statistics', () => ({ getPeriodSummary: vi.fn() }))
+vi.mock('../../api/bodyMeasurements', () => ({ listMeasurementHistory: vi.fn() }))
+
+const summary = (from: string, to: string, extra: Record<string, unknown> = {}) => ({
+  from, to, sessionCount: 0, trainingDays: 0, setCount: 0, volumeKg: 0, estimatedCaloriesKcal: null, hasUnestimatedSets: false, ...extra,
+})
+
+describe('PeriodSummary', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 23, 12, 0))
+    vi.mocked(getPeriodSummary).mockReset()
+    vi.mocked(listMeasurementHistory).mockReset().mockResolvedValue([])
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('shows this week with the difference from the previous week', async () => {
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => from === '2026-12-21'
+      ? summary(from, to, { sessionCount: 3, trainingDays: 3, setCount: 24, volumeKg: 8200.5, estimatedCaloriesKcal: 420.4 })
+      : summary(from, to, { sessionCount: 2, trainingDays: 2, setCount: 30, volumeKg: 8200.5, estimatedCaloriesKcal: 500 }))
+    render(<PeriodSummary />)
+
+    const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
+    await waitFor(() => expect(within(region).getByText('3回')).toBeInTheDocument())
+    expect(within(region).getByText('先週比 ▲ +1回')).toBeInTheDocument()
+    expect(within(region).getByText('24セット')).toBeInTheDocument()
+    expect(within(region).getByText('先週比 ▼ -6セット')).toBeInTheDocument()
+    // 同じ値は「同じ」と出し、符号を付けない
+    expect(within(region).getByText('8,200.5 kg')).toBeInTheDocument()
+    expect(within(region).getByText('先週と同じ')).toBeInTheDocument()
+    expect(within(region).getByText('420 kcal')).toBeInTheDocument()
+    expect(getPeriodSummary).toHaveBeenCalledWith('2026-12-21', '2026-12-27')
+    expect(getPeriodSummary).toHaveBeenCalledWith('2026-12-14', '2026-12-20')
+  })
+
+  test('switching to this month asks for the calendar month and the previous one', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from, to, { sessionCount: from === '2026-12-01' ? 9 : 12 }))
+    render(<PeriodSummary />)
+    const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
+
+    await user.selectOptions(within(region).getByLabelText('まとめる期間'), '今月')
+
+    await waitFor(() => expect(within(region).getByText('9回')).toBeInTheDocument())
+    expect(within(region).getByText('先月比 ▼ -3回')).toBeInTheDocument()
+    const { current, previous } = summaryRanges('thisMonth', new Date(2026, 11, 23))
+    expect(getPeriodSummary).toHaveBeenCalledWith(current.from, current.to)
+    expect(getPeriodSummary).toHaveBeenCalledWith(previous.from, previous.to)
+  })
+
+  test('shows the weight change from the first and the last weight of the period', async () => {
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from, to, { sessionCount: 1 }))
+    vi.mocked(listMeasurementHistory).mockResolvedValue([
+      { id: '1', type: 'weight_kg', value: 71, measuredAt: new Date(2026, 11, 16, 7).toISOString(), date: '2026-12-16' },
+      { id: '2', type: 'weight_kg', value: 70.4, measuredAt: new Date(2026, 11, 22, 7).toISOString(), date: '2026-12-22' },
+      { id: '3', type: 'weight_kg', value: 69.8, measuredAt: new Date(2026, 11, 23, 7).toISOString(), date: '2026-12-23' },
+    ])
+    render(<PeriodSummary />)
+
+    const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
+    expect(await within(region).findByText('-0.6 kg')).toBeInTheDocument()
+    expect(within(region).getByText('70.4 kg → 69.8 kg')).toBeInTheDocument()
+  })
+
+  test('explains the missing weight change, the empty period and the uncalculated calories', async () => {
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from, to))
+    render(<PeriodSummary />)
+
+    const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
+    expect(await within(region).findByText('この期間の記録はありません。')).toBeInTheDocument()
+    expect(within(region).getByText('期間内に体重を2回以上測ると表示します')).toBeInTheDocument()
+    expect(within(region).getByText('未計算')).toBeInTheDocument()
+  })
+
+  test('shows the error and keeps the screen usable', async () => {
+    vi.mocked(getPeriodSummary).mockRejectedValue(new Error('APIエラー (500)'))
+    render(<PeriodSummary />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('APIエラー (500)')
+  })
+
+  test('notes that the calories only count the sets that could be estimated', async () => {
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from, to, { sessionCount: 1, estimatedCaloriesKcal: 100, hasUnestimatedSets: true }))
+    render(<PeriodSummary />)
+
+    expect(await screen.findByText('消費カロリーは、推定できたセットだけの合計です。')).toBeInTheDocument()
+  })
+})
