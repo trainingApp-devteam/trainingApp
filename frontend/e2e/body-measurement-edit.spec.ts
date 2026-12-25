@@ -8,7 +8,7 @@ test('体重の登録値を「編集」で直して保存すると一覧とグ�
   await loginThroughForm(page, user)
 
   await page.goto('/body')
-  const addForm = page.getByRole('form', { name: '体重・体脂肪率を登録' })
+  const addForm = page.getByRole('form', { name: '身体測定を登録' })
   await addForm.getByLabel('体重(kg)').fill('70.2')
   await addForm.getByRole('button', { name: '保存' }).click()
   await expect(addForm.getByRole('status')).toHaveText('保存しました')
