@@ -818,7 +818,7 @@ components:
       type: object
       required: [measurementTypeCode, measuredAt, value]
       properties:
-        measurementTypeCode: { type: string, maxLength: 40, description: "weight_kg or body_fat_pct. height_cm is no longer accepted (height is registered on the account via PATCH /auth/me)." }
+        measurementTypeCode: { type: string, maxLength: 40, description: "weight_kg, body_fat_pct, waist_cm or arm_cm (measurement_types with enabled=true; the value must be inside the min/max of the type). height_cm is no longer accepted (height is registered on the account via PATCH /auth/me)." }
         measuredAt: { type: string, format: date-time }
         value: { type: number, minimum: 0 }
     BodyMeasurement:

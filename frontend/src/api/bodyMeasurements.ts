@@ -2,7 +2,7 @@ import { apiRequest } from './client'
 import { cached } from '../offline/cached'
 import { localDateString } from '../utils/date'
 
-export type MeasurementType = 'height_cm' | 'weight_kg' | 'body_fat_pct'
+export type MeasurementType = 'height_cm' | 'weight_kg' | 'body_fat_pct' | 'waist_cm' | 'arm_cm'
 export type BodyMeasurement = { id: string; measuredAt: string; date: string; type: MeasurementType; value: number }
 type MeasurementPage = { content: Array<{ id: number; measurementTypeCode: MeasurementType; measuredAt: string; value: number }> }
 
