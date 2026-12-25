@@ -185,7 +185,7 @@ CHECK制約とAPI検証で、`reps`と`duration_seconds`の片方だけがNOT NU
 | `min_value` | DECIMAL(10,3) NULL |  | 項目固有の最小値 |
 | `max_value` | DECIMAL(10,3) NULL |  | 項目固有の最大値 |
 
-seedは身長(cm)・体重(kg)・体脂肪率(%)（V3）。V9で身長`height_cm`を`enabled=false`とし、既存の身長測定は利用者ごとの最新値を`users.height_cm`へ移して削除した。将来の単純な数値項目は項目マスタ追加とし、DB列追加を不要にする。
+seedは身長(cm)・体重(kg)・体脂肪率(%)（V3）。V20でウエスト`waist_cm`（cm、30〜250、表示順4）と腕まわり`arm_cm`（cm、10〜100、表示順5）を追加した（既存の測定値は変わらない）。V9で身長`height_cm`を`enabled=false`とし、既存の身長測定は利用者ごとの最新値を`users.height_cm`へ移して削除した。将来の単純な数値項目は項目マスタ追加とし、DB列追加を不要にする。
 
 ### 4.10 `body_measurements`
 

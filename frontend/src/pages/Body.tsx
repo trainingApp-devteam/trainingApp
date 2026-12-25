@@ -6,10 +6,11 @@ import { updateAccount } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime, localDateTimeInputValue } from '../utils/date'
 import { movingAverage } from '../utils/movingAverage'
+import { formatMeasurementValue, MEASUREMENT_FIELDS } from '../utils/measurementFields'
 import { ui } from '../styles/ui'
 
-// weightId / bodyFatId は同じ測定日時の体重・体脂肪率の測定ID（修正で上書きする対象）
-type Measurement = { id: string; ids: string[]; measuredAt: string; weight?: number; weightId?: string; bodyFat?: number; bodyFatId?: string }
+// values は同じ測定日時の測定値（項目ごとに、値と測定ID。修正ではこのIDを上書きする）
+type Measurement = { id: string; ids: string[]; measuredAt: string; values: Partial<Record<MeasurementType, { value: number; id: string }>> }
 
 // 身長は基本的に変わらないため、測定履歴ではなくアカウントに一度だけ登録する（入力誤りは修正できる）
 function HeightCard(): JSX.Element {
@@ -102,14 +103,15 @@ function GoalCard({ latestWeight, loading }: { latestWeight: number | null; load
   )
 }
 
-// 同じ測定日時で保存した体重・体脂肪を1行にまとめる
+// 同じ測定日時で保存した測定値（体重・体脂肪率・ウエスト・腕まわり）を1行にまとめる
 function groupMeasurements(values: BodyMeasurement[]): Measurement[] {
   const groups = new Map<string, Measurement>()
   values.forEach((item) => {
-    const group = groups.get(item.measuredAt) || { id: item.measuredAt, ids: [], measuredAt: item.measuredAt }
+    const group = groups.get(item.measuredAt) || { id: item.measuredAt, ids: [], measuredAt: item.measuredAt, values: {} }
     group.ids.push(item.id)
-    if (item.type === 'weight_kg' && group.weight === undefined) { group.weight = item.value; group.weightId = item.id }
-    if (item.type === 'body_fat_pct' && group.bodyFat === undefined) { group.bodyFat = item.value; group.bodyFatId = item.id }
+    if (MEASUREMENT_FIELDS.some((field) => field.type === item.type) && group.values[item.type] === undefined) {
+      group.values[item.type] = { value: item.value, id: item.id }
+    }
     groups.set(item.measuredAt, group)
   })
   return [...groups.values()].sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt))
@@ -119,11 +121,10 @@ function groupMeasurements(values: BodyMeasurement[]): Measurement[] {
 const AVERAGE_DAYS = 7
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// 体重・体脂肪率の推移。単位が違うため1つのグラフに重ねず、同じ期間で2つのグラフに分ける
+// 測定項目の推移。単位が違うため1つのグラフに重ねず、項目ごとに同じ期間のグラフに分ける（ウエスト・腕まわりは、値があるときだけ出す）
 function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
   const [period, setPeriod] = useState<Period>('3m')
-  const [weights, setWeights] = useState<BodyMeasurement[]>([])
-  const [bodyFats, setBodyFats] = useState<BodyMeasurement[]>([])
+  const [series, setSeries] = useState<Partial<Record<MeasurementType, BodyMeasurement[]>>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -133,11 +134,12 @@ function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
     // 期間の最初の点でも7日分の平均を出せるよう、体重は期間の開始より6日前から取得し、表示は期間内だけにする
     const weightFrom = from ? new Date(from.getTime() - (AVERAGE_DAYS - 1) * DAY_MS) : null
     setLoading(true)
-    Promise.all([listMeasurementHistory('weight_kg', weightFrom), listMeasurementHistory('body_fat_pct', from)])
-      .then(([weight, bodyFat]) => {
+    Promise.all(MEASUREMENT_FIELDS.map((field) => listMeasurementHistory(field.type, field.type === 'weight_kg' ? weightFrom : from)))
+      .then((results) => {
         if (cancelled) return
-        setWeights(weight)
-        setBodyFats(bodyFat)
+        const next: Partial<Record<MeasurementType, BodyMeasurement[]>> = {}
+        MEASUREMENT_FIELDS.forEach((field, index) => { next[field.type] = results[index] })
+        setSeries(next)
         setError(null)
       })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : '推移を取得できませんでした') })
@@ -145,11 +147,11 @@ function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
     return () => { cancelled = true }
   }, [period, refreshKey])
 
-  const toPoints = (values: BodyMeasurement[]) => values.map((item) => ({ x: item.measuredAt, y: Number(item.value) }))
+  const toPoints = (values: BodyMeasurement[] = []) => values.map((item) => ({ x: item.measuredAt, y: Number(item.value) }))
   const from = periodStart(period)
   const inPeriod = (point: { x: string }) => from === null || Date.parse(point.x) >= from.getTime()
-  const weightPoints = toPoints(weights)
-  // 体重は日々ぶれるため、7日移動平均の線を重ねて傾向を見えるようにする（体脂肪率は重ねない）
+  const weightPoints = toPoints(series.weight_kg)
+  // 体重は日々ぶれるため、7日移動平均の線を重ねて傾向を見えるようにする（ほかの項目は重ねない）
   const averagePoints = movingAverage(weightPoints, AVERAGE_DAYS).filter(inPeriod)
 
   return (
@@ -161,38 +163,60 @@ function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
       {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
       {loading ? <div className="text-gray-300">読み込み中...</div> : (
         <div className="space-y-6">
-          <LineChart
-            title="体重"
-            unit="kg"
-            points={weightPoints.filter(inPeriod)}
-            formatX={formatDateTime}
-            seriesLabel="体重"
-            secondary={averagePoints.length >= 2 ? { label: `${AVERAGE_DAYS}日移動平均`, points: averagePoints } : undefined}
-            note={averagePoints.length >= 2 ? `${AVERAGE_DAYS}日移動平均は、各測定の前の${AVERAGE_DAYS}日間（その測定を含む）の平均です。` : undefined}
-          />
-          <LineChart title="体脂肪率" unit="%" points={toPoints(bodyFats)} formatX={formatDateTime} />
+          {MEASUREMENT_FIELDS.filter((field) => field.alwaysShow || (series[field.type] ?? []).length > 0).map((field) => field.type === 'weight_kg' ? (
+            <LineChart
+              key={field.type}
+              title={field.label}
+              unit={field.unit}
+              points={weightPoints.filter(inPeriod)}
+              formatX={formatDateTime}
+              seriesLabel={field.label}
+              secondary={averagePoints.length >= 2 ? { label: `${AVERAGE_DAYS}日移動平均`, points: averagePoints } : undefined}
+              note={averagePoints.length >= 2 ? `${AVERAGE_DAYS}日移動平均は、各測定の前の${AVERAGE_DAYS}日間（その測定を含む）の平均です。` : undefined}
+            />
+          ) : (
+            <LineChart key={field.type} title={field.label} unit={field.unit} points={toPoints(series[field.type])} formatX={formatDateTime} />
+          ))}
         </div>
       )}
     </section>
   )
 }
 
+// 項目ごとの入力欄の値。空は未入力
+type FieldInputs = Partial<Record<MeasurementType, number | ''>>
+
+// 入力値の範囲を検証する。外れた項目があれば、その項目の名前と範囲のメッセージを返す
+function validateRanges(inputs: FieldInputs): string | null {
+  for (const field of MEASUREMENT_FIELDS) {
+    const value = inputs[field.type]
+    if (value !== undefined && value !== '' && (value < field.min || value > field.max)) {
+      return `${field.label}は${field.min}〜${field.max}の範囲で入力してください`
+    }
+  }
+  return null
+}
+
 // 測定日時と測定値を修正する。登録済みの値は同じIDを更新し、未登録の項目に値を入れたときは新しく登録する
 function EditMeasurementForm({ item, onSaved, onCancel }: { item: Measurement; onSaved: () => void; onCancel: () => void }): JSX.Element {
   const [measuredAt, setMeasuredAt] = useState(() => localDateTimeInputValue(new Date(item.measuredAt)))
-  const [weight, setWeight] = useState<number | ''>(item.weight ?? '')
-  const [bodyFat, setBodyFat] = useState<number | ''>(item.bodyFat ?? '')
+  const [inputs, setInputs] = useState<FieldInputs>(() => {
+    const initial: FieldInputs = {}
+    MEASUREMENT_FIELDS.forEach((field) => { initial[field.type] = item.values[field.type]?.value ?? '' })
+    return initial
+  })
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   function validate(): string | null {
     if (!measuredAt || Number.isNaN(new Date(measuredAt).getTime())) return '測定日時を入力してください'
-    if (weight === '' && bodyFat === '') return '測定値を1つ以上入力してください'
-    if (item.weight !== undefined && weight === '') return '登録済みの体重は空にできません（削除は一覧の「削除」から行ってください）'
-    if (item.bodyFat !== undefined && bodyFat === '') return '登録済みの体脂肪率は空にできません（削除は一覧の「削除」から行ってください）'
-    if (weight !== '' && (weight < 20 || weight > 300)) return '体重は20〜300の範囲で入力してください'
-    if (bodyFat !== '' && (bodyFat < 0 || bodyFat > 100)) return '体脂肪率は0〜100の範囲で入力してください'
-    return null
+    if (MEASUREMENT_FIELDS.every((field) => inputs[field.type] === '')) return '測定値を1つ以上入力してください'
+    for (const field of MEASUREMENT_FIELDS) {
+      if (item.values[field.type] !== undefined && inputs[field.type] === '') {
+        return `登録済みの${field.label}は空にできません（削除は一覧の「削除」から行ってください）`
+      }
+    }
+    return validateRanges(inputs)
   }
 
   async function save(event: React.FormEvent) {
@@ -203,13 +227,12 @@ function EditMeasurementForm({ item, onSaved, onCancel }: { item: Measurement; o
     setSaving(true)
     try {
       const instant = new Date(measuredAt).toISOString()
-      if (weight !== '') {
-        if (item.weightId) await updateBodyMeasurement(item.weightId, instant, 'weight_kg', Number(weight))
-        else await createBodyMeasurement(instant, 'weight_kg', Number(weight))
-      }
-      if (bodyFat !== '') {
-        if (item.bodyFatId) await updateBodyMeasurement(item.bodyFatId, instant, 'body_fat_pct', Number(bodyFat))
-        else await createBodyMeasurement(instant, 'body_fat_pct', Number(bodyFat))
+      for (const field of MEASUREMENT_FIELDS) {
+        const value = inputs[field.type]
+        if (value === undefined || value === '') continue
+        const registered = item.values[field.type]
+        if (registered) await updateBodyMeasurement(registered.id, instant, field.type, Number(value))
+        else await createBodyMeasurement(instant, field.type, Number(value))
       }
       onSaved()
     } catch (e) {
@@ -223,14 +246,13 @@ function EditMeasurementForm({ item, onSaved, onCancel }: { item: Measurement; o
         <label htmlFor="body-edit-measured-at" className={ui.label}>測定日時</label>
         <input id="body-edit-measured-at" type="datetime-local" value={measuredAt} onChange={e => setMeasuredAt(e.target.value)} className={ui.input} />
       </div>
-      <div>
-        <label htmlFor="body-edit-weight" className={ui.label}>体重(kg)</label>
-        <input id="body-edit-weight" type="number" step="0.1" value={weight as any} onChange={e => setWeight(e.target.value ? Number(e.target.value) : '')} className={ui.input} />
-      </div>
-      <div>
-        <label htmlFor="body-edit-body-fat" className={ui.label}>体脂肪率(%)</label>
-        <input id="body-edit-body-fat" type="number" step="0.1" value={bodyFat as any} onChange={e => setBodyFat(e.target.value ? Number(e.target.value) : '')} className={ui.input} />
-      </div>
+      {MEASUREMENT_FIELDS.map((field) => (
+        <div key={field.type}>
+          <label htmlFor={`body-edit-${field.type}`} className={ui.label}>{`${field.label}(${field.unit})`}</label>
+          <input id={`body-edit-${field.type}`} type="number" step="0.1" value={(inputs[field.type] ?? '') as any}
+            onChange={e => setInputs((current) => ({ ...current, [field.type]: e.target.value ? Number(e.target.value) : '' }))} className={ui.input} />
+        </div>
+      ))}
       <div className="flex gap-2">
         <button type="submit" disabled={saving} className={ui.btnSuccess}>{saving ? '保存中...' : '保存'}</button>
         <button type="button" onClick={onCancel} className={ui.btnSecondary}>キャンセル</button>
@@ -240,10 +262,20 @@ function EditMeasurementForm({ item, onSaved, onCancel }: { item: Measurement; o
   )
 }
 
+// 履歴の1行の測定値。体重・体脂肪率は未登録でも「-」で出し、ウエスト・腕まわりは登録されているときだけ出す
+function summarize(item: Measurement): string {
+  return MEASUREMENT_FIELDS
+    .filter((field) => field.alwaysShow || item.values[field.type] !== undefined)
+    .map((field) => {
+      const registered = item.values[field.type]
+      return `${field.label} ${registered ? formatMeasurementValue(field, registered.value) : '-'}`
+    })
+    .join(' / ')
+}
+
 export default function Body(): JSX.Element {
   const [measuredAt, setMeasuredAt] = useState(() => localDateTimeInputValue())
-  const [weight, setWeight] = useState<number|''>('')
-  const [bodyFat, setBodyFat] = useState<number|''>('')
+  const [inputs, setInputs] = useState<FieldInputs>({})
   const [items, setItems] = useState<Measurement[]>([])
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -261,13 +293,11 @@ export default function Body(): JSX.Element {
   useEffect(() => { refresh() }, [])
 
   // 一覧は測定日時の新しい順なので、最初に体重がある行が最新の体重
-  const latestWeight = items.find((item) => item.weight !== undefined)?.weight ?? null
+  const latestWeight = items.find((item) => item.values.weight_kg !== undefined)?.values.weight_kg?.value ?? null
 
   function validate(): string|null {
     if (!measuredAt || Number.isNaN(new Date(measuredAt).getTime())) return '測定日時を入力してください'
-    if (weight !== '' && (weight < 20 || weight > 300)) return '体重は20〜300の範囲で入力してください'
-    if (bodyFat !== '' && (bodyFat < 0 || bodyFat > 100)) return '体脂肪率は0〜100の範囲で入力してください'
-    return null
+    return validateRanges(inputs)
   }
 
   async function add(event: React.FormEvent) {
@@ -276,14 +306,16 @@ export default function Body(): JSX.Element {
     const err = validate()
     if (err) return setError(err)
     const values: Array<[MeasurementType, number]> = []
-    if (weight !== '') values.push(['weight_kg', Number(weight)])
-    if (bodyFat !== '') values.push(['body_fat_pct', Number(bodyFat)])
+    for (const field of MEASUREMENT_FIELDS) {
+      const value = inputs[field.type]
+      if (value !== undefined && value !== '') values.push([field.type, Number(value)])
+    }
     if (!values.length) return setError('測定値を1つ以上入力してください')
     setError(null)
     try {
       const instant = new Date(measuredAt).toISOString()
       for (const [type, value] of values) await createBodyMeasurement(instant, type, value)
-      setWeight(''); setBodyFat('')
+      setInputs({})
       await refresh()
       setMessage('保存しました')
     } catch (e) {
@@ -311,20 +343,19 @@ export default function Body(): JSX.Element {
         <GoalCard latestWeight={latestWeight} loading={loading} />
 
         <form onSubmit={add} className={ui.card} aria-labelledby="body-form-heading">
-          <h3 id="body-form-heading" className={ui.cardTitle}>体重・体脂肪率を登録</h3>
+          <h3 id="body-form-heading" className={ui.cardTitle}>身体測定を登録</h3>
           <div className="mb-3">
             <label htmlFor="body-measured-at" className={ui.label}>測定日時</label>
             <input id="body-measured-at" type="datetime-local" value={measuredAt} onChange={e => setMeasuredAt(e.target.value)} className={ui.input} />
           </div>
-          <div className="mb-3">
-            <label htmlFor="body-weight" className={ui.label}>体重(kg)</label>
-            <input id="body-weight" type="number" step="0.1" value={weight as any} onChange={e => setWeight(e.target.value ? Number(e.target.value) : '')} className={ui.input} />
-          </div>
-          <div className="mb-4">
-            <label htmlFor="body-fat" className={ui.label}>体脂肪率(%)</label>
-            <input id="body-fat" type="number" step="0.1" value={bodyFat as any} onChange={e => setBodyFat(e.target.value ? Number(e.target.value) : '')} className={ui.input} />
-          </div>
-          <p className={`mb-4 ${ui.muted}`}>カロリー推定には、最新の体重を使用します。</p>
+          {MEASUREMENT_FIELDS.map((field) => (
+            <div key={field.type} className="mb-3">
+              <label htmlFor={`body-${field.type}`} className={ui.label}>{`${field.label}(${field.unit})`}</label>
+              <input id={`body-${field.type}`} type="number" step="0.1" value={(inputs[field.type] ?? '') as any}
+                onChange={e => setInputs((current) => ({ ...current, [field.type]: e.target.value ? Number(e.target.value) : '' }))} className={ui.input} />
+            </div>
+          ))}
+          <p className={`mb-4 ${ui.muted}`}>カロリー推定には、最新の体重を使用します。ウエスト・腕まわりは、測るときだけ入力してください。</p>
           <button type="submit" className={ui.btnSuccess}>保存</button>
           {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
           {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
@@ -333,7 +364,7 @@ export default function Body(): JSX.Element {
       </div>
       <div className="mt-4 max-w-3xl">
         {/* 修正では測定IDが変わらないため、日時と測定値も含めてグラフの再取得の判定に使う */}
-        <BodyTrends refreshKey={items.map((item) => [item.ids.join('.'), item.measuredAt, item.weight, item.bodyFat].join('|')).join(',')} />
+        <BodyTrends refreshKey={items.map((item) => [item.ids.join('.'), item.measuredAt, ...MEASUREMENT_FIELDS.map((field) => item.values[field.type]?.value)].join('|')).join(',')} />
       </div>
       <div className="mt-4 max-w-md">
         <section className={ui.card} aria-labelledby="body-history-heading">
@@ -358,7 +389,7 @@ export default function Body(): JSX.Element {
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-gray-100">{formatDateTime(i.measuredAt)}</div>
-                      <div className="text-sm text-gray-300">体重 {i.weight !== undefined ? `${i.weight} kg` : '-'} / 体脂肪率 {i.bodyFat !== undefined ? `${i.bodyFat}%` : '-'}</div>
+                      <div className="text-sm text-gray-300">{summarize(i)}</div>
                     </div>
                     <div className="flex gap-2">
                       <button type="button" onClick={() => { setEditMessage(null); setEditingId(i.id) }} className={`${ui.btnSecondary} ${ui.btnSmall}`}>編集</button>
