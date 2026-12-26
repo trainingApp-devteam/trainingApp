@@ -21,7 +21,12 @@
 3. 「認証情報」のOAuthクライアント（種類: ウェブアプリケーション）の「承認済みのリダイレクトURI」に、次を**そのまま**追加する（Renderの`TRAININGAPP_PUBLIC_BASE_URL`に`/api/v1/health/google/callback`を付けたもの）。
    - `https://trainingapp-fhmw.onrender.com/api/v1/health/google/callback`
    - 1文字でも違う（末尾の`/`、`http`と`https`など）と、Googleの画面で`redirect_uri_mismatch`になる。
-4. 公開ステータスの扱い:
+4. 「Google Auth Platform」の「ブランディング」で、外部向けの本番環境にするために必要な項目を入力する（これが無いと、公開できない）。
+   - アプリ名、ユーザー サポートメール、デベロッパーの連絡先メール
+   - **アプリケーションのホームページ**: `https://trainingapp-devteam.github.io/trainingApp/`
+   - **アプリケーション プライバシー ポリシー**: `https://trainingapp-devteam.github.io/trainingApp/privacy.html`（アプリの`frontend/public/privacy.html`。先にアプリをデプロイして、ブラウザーで開けることを確認してから入力する）
+   - 「承認済みドメイン」に、`github.io` が必要と言われたら、そのとおり追加する（`github.io` は共有のドメインのため拒否される場合がある。その場合は、「テスト」のまま使う運用にする）。
+5. 公開ステータスの扱い:
    - 「テスト」のまま使うと、リフレッシュトークンが**7日ほどで失効**する。失効すると、取り込みができなくなり、連携をやり直す必要がある。
    - 長く使うには、公開ステータスを「本番環境」にする。審査（確認）を受けていないアプリは、同意画面に「未確認のアプリ」の警告が出て、利用者数に上限がある。自分と数人で使う範囲なら、警告を承知のうえで進める（「詳細」→「（アプリ名）に移動」）。
 

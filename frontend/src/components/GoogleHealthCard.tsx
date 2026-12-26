@@ -109,6 +109,9 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
       {returned && <div role={returned.ok ? 'status' : 'alert'} className={`mb-3 ${returned.ok ? ui.success : ui.error}`}>{returned.text}</div>}
       {syncMessage && <div role="status" className={`mb-3 ${ui.success}`}>{syncMessage}</div>}
       {error && <div role="alert" className={`mb-3 ${ui.error}`}><ErrorText message={error} /></div>}
+      <p className={`mb-3 ${ui.muted}`}>
+        取り扱いの詳細は、<a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer" className={ui.link}>プライバシーポリシー</a>をご覧ください。
+      </p>
       {status === null && !error && <div className="text-gray-300">読み込み中...</div>}
       {status !== null && !status.configured && <p className={ui.muted}>この機能は、まだサーバーに設定されていません（管理者の設定が必要です）。</p>}
       {status !== null && status.configured && !status.connected && (
