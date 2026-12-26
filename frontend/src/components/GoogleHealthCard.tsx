@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { disconnectGoogleHealth, getGoogleHealthStatus, GoogleHealthStatus, startGoogleHealthConnect } from '../api/health'
+import { getCurrentAccount } from '../api/auth'
+import { notifyAuthChanged } from '../api/authEvents'
+import { disconnectGoogleHealth, getGoogleHealthStatus, GoogleHealthStatus, GoogleHealthSyncResult, startGoogleHealthConnect, syncGoogleHealth } from '../api/health'
 import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
 
@@ -13,21 +15,66 @@ const RETURN_MESSAGES: Record<string, { text: string; ok: boolean }> = {
   error: { text: '連携を完了できませんでした。しばらくしてから、もう一度お試しください。', ok: false },
 }
 
+const SIGNUP_URL = 'https://fitbit.google.com/auth/signup'
+
+// 取り込みの結果を、1行で知らせる
+export function describeSync(result: GoogleHealthSyncResult): string {
+  const parts = [`体重 ${result.weightsImported}件`, `歩数 ${result.stepDays}日分`]
+  if (result.heightApplied && result.heightCm !== null) parts.push(`身長 ${result.heightCm}cm を登録`)
+  return `取り込みました（${parts.join('、')}）。`
+}
+
+// エラーの文に、Google Healthの登録ページのURLが含まれていたら、押せるリンクにする
+function ErrorText({ message }: { message: string }): JSX.Element {
+  const index = message.indexOf(SIGNUP_URL)
+  if (index < 0) return <>{message}</>
+  return <>{message.slice(0, index)}<a href={SIGNUP_URL} target="_blank" rel="noreferrer" className={ui.link}>{SIGNUP_URL}</a>{message.slice(index + SIGNUP_URL.length)}</>
+}
+
 // Google Health（旧Fitbit）に記録された体重・身長・歩数を取り込むための連携。読み取りだけを許可し、いつでも解除できる
 export default function GoogleHealthCard({ navigateTo = (url: string) => window.location.assign(url) }: { navigateTo?: (url: string) => void }): JSX.Element {
   const [searchParams] = useSearchParams()
   const [status, setStatus] = useState<GoogleHealthStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [syncMessage, setSyncMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const returned = RETURN_MESSAGES[searchParams.get('health') ?? '']
+  const returnedKey = searchParams.get('health') ?? ''
+  const returned = RETURN_MESSAGES[returnedKey]
+  const autoSynced = useRef(false)
+
+  const loadStatus = useCallback(() => getGoogleHealthStatus().then(setStatus), [])
+
+  // 取り込む。結果を知らせ、状態（最後の取り込み）を読み直し、身長が反映されたらアカウントの表示も更新する
+  const runSync = useCallback(async () => {
+    setBusy(true)
+    setError(null)
+    setSyncMessage(null)
+    try {
+      const result = await syncGoogleHealth()
+      setSyncMessage(describeSync(result))
+      if (result.heightApplied) getCurrentAccount().then(notifyAuthChanged).catch(() => undefined)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '取り込めませんでした')
+    } finally {
+      // 連携が切れた（トークンの失効）場合も、状態を読み直して画面に反映する
+      await loadStatus().catch(() => undefined)
+      setBusy(false)
+    }
+  }, [loadStatus])
 
   useEffect(() => {
     let cancelled = false
-    getGoogleHealthStatus()
-      .then((result) => { if (!cancelled) setStatus(result) })
-      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : '連携の状態を取得できませんでした') })
+    loadStatus().catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : '連携の状態を取得できませんでした') })
     return () => { cancelled = true }
-  }, [searchParams])
+  }, [loadStatus, searchParams])
+
+  // 連携した直後は、自動で最初の取り込みを行う（1回だけ）
+  useEffect(() => {
+    if (returnedKey === 'connected' && status?.connected && !autoSynced.current) {
+      autoSynced.current = true
+      void runSync()
+    }
+  }, [returnedKey, status?.connected, runSync])
 
   async function connect() {
     setBusy(true)
@@ -44,6 +91,7 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
     if (!window.confirm('Google Healthとの連携を解除しますか？（取り込み済みのデータは残ります）')) return
     setBusy(true)
     setError(null)
+    setSyncMessage(null)
     try {
       await disconnectGoogleHealth()
       setStatus((current) => current && { ...current, connected: false, connectedAt: null, lastSyncedAt: null })
@@ -59,7 +107,8 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
         Google Health（旧Fitbit）に記録した体重・身長・歩数を取り込みます。読み取りだけを許可し、取り込むのはこの3つだけです。いつでも解除できます。
       </p>
       {returned && <div role={returned.ok ? 'status' : 'alert'} className={`mb-3 ${returned.ok ? ui.success : ui.error}`}>{returned.text}</div>}
-      {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
+      {syncMessage && <div role="status" className={`mb-3 ${ui.success}`}>{syncMessage}</div>}
+      {error && <div role="alert" className={`mb-3 ${ui.error}`}><ErrorText message={error} /></div>}
       {status === null && !error && <div className="text-gray-300">読み込み中...</div>}
       {status !== null && !status.configured && <p className={ui.muted}>この機能は、まだサーバーに設定されていません（管理者の設定が必要です）。</p>}
       {status !== null && status.configured && !status.connected && (
@@ -71,7 +120,10 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
             連携中です（{status.connectedAt ? formatDateTime(status.connectedAt) : '-'}から）。
             <div className={`mt-1 ${ui.muted}`}>最後の取り込み: {status.lastSyncedAt ? formatDateTime(status.lastSyncedAt) : 'まだありません'}</div>
           </div>
-          <button type="button" disabled={busy} onClick={disconnect} className={ui.btnSecondary}>連携を解除</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => void runSync()} className={ui.btnPrimary}>{busy ? '取り込み中...' : '今すぐ取り込む'}</button>
+            <button type="button" disabled={busy} onClick={disconnect} className={ui.btnSecondary}>連携を解除</button>
+          </div>
         </div>
       )}
     </section>

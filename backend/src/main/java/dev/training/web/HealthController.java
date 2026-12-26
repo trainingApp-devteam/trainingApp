@@ -1,6 +1,7 @@
 package dev.training.web;
 
 import dev.training.health.HealthConnectionService;
+import dev.training.health.HealthSyncService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -22,10 +23,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/health/google")
 public class HealthController {
     private final HealthConnectionService service;
+    private final HealthSyncService sync;
     private final JdbcTemplate jdbc;
 
-    public HealthController(HealthConnectionService service, JdbcTemplate jdbc) {
+    public HealthController(HealthConnectionService service, HealthSyncService sync, JdbcTemplate jdbc) {
         this.service = service;
+        this.sync = sync;
         this.jdbc = jdbc;
     }
 
@@ -59,6 +62,13 @@ public class HealthController {
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header(HttpHeaders.LOCATION, URI.create(service.accountPageUrl(result)).toString())
                 .build();
+    }
+
+    // 体重・身長・歩数を取り込む（手動、または連携の直後・画面を開いたときに画面が呼ぶ）。取り込んだ件数を返す
+    @PostMapping("/sync")
+    Map<String, Object> syncNow(Authentication authentication) {
+        requireConfigured();
+        return sync.sync(userId(authentication.getName()));
     }
 
     @DeleteMapping

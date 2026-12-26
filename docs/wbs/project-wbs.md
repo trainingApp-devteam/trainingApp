@@ -220,6 +220,7 @@
 | 15.29 | 測定項目の追加（ウエスト・腕まわり） | 〇 | 2026/12/26 | V20で測定項目マスタに`waist_cm`（30〜250）・`arm_cm`（10〜100）を追加。身体測定画面の登録・修正・履歴・推移を、項目の定義（`utils/measurementFields.ts`）から作る形に変更。ウエスト・腕まわりは値があるときだけ履歴・グラフに出す。`BodyMeasurementTypesTest`とVitestを追加。task.mdの9 |
 | 15.30 | 週次・月次のまとめ | 〇 | 2026/12/26 | `GET /statistics/summary`（期間の記録数・トレーニング日数・セット数・総ボリューム（ウォームアップ除く）・推定kcal）と、推移画面の最上部の「週次・月次のまとめ」（今週・先週・今月・先月、直前の期間との差、体重の変化は画面が身体測定から求める）。`PeriodSummaryTest`・Vitestを追加。task.mdの10 |
 | 15.31 | Google Health連携（1/3 接続と解除） | 〇 | 2026/12/27 | Google FitのAPIは新規登録不可のため、後継のGoogle Health APIを使う（task.mdの11）。OAuth（state照合、体重・身長・歩数の読み取りだけ）、リフレッシュトークンをAES-256-GCMで暗号化して`health_connections`（V22）に保存、解除（Googleで失効）、アカウント削除で連携も削除。アカウント画面に連携の区画、設定手順は`operations/google-health.md`。`GoogleHealthConnectTest`・`HealthTokenCipherTest`・Vitest。取り込み（2/3）と歩数の表示（3/3）は続く |
+| 15.32 | Google Health連携（2/3 取り込み） | 〇 | 2026/12/27 | `POST /health/google/sync`: 体重（測定時刻を取り込み元のIDにして二重に取り込まない、範囲外は飛ばす）・身長（未登録のときだけ反映）・歩数（日ごとに上書き。`daily_steps`、V23）を取り込む。体重の`body_measurements`に`source`・`external_id`を追加。Google Health未登録（`ACCOUNT_NOT_LINKED`）は登録ページを案内、トークン失効は連携を消して再連携を案内。アカウント画面に「今すぐ取り込む」と、連携直後の自動取り込み。`GoogleHealthSyncTest`・`RestGoogleHealthDataClientTest`・Vitest。歩数の表示（3/3）は続く |
 
 16. 利用者要望対応（2026/12/22）
 
