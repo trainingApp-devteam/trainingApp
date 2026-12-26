@@ -367,6 +367,53 @@ paths:
               schema: { $ref: '#/components/schemas/PeriodSummary' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+  /health/google:
+    get:
+      tags: [Health]
+      summary: Status of the Google Health connection of the current user
+      description: configured is false until the server has the OAuth client, the token encryption key and the public base URL.
+      responses:
+        '200':
+          description: Connection status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoogleHealthStatus' }
+        '401': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Health]
+      summary: Disconnect Google Health (revokes the token at Google and deletes the stored token)
+      description: Succeeds even when there is no connection.
+      responses:
+        '204': { description: Disconnected }
+        '401': { $ref: '#/components/responses/Error' }
+  /health/google/authorize:
+    post:
+      tags: [Health]
+      summary: Start the connection and return the Google consent screen URL
+      description: The URL asks only for read access to weight, height and steps. A one-time state is kept in the session and checked when Google redirects back.
+      responses:
+        '200':
+          description: The consent screen URL (the client navigates to it)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authorizationUrl: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /health/google/callback:
+    get:
+      tags: [Health]
+      summary: Redirect target of the Google consent screen (a browser navigation, not called by the client code)
+      description: Checks the state, exchanges the code for tokens, stores the refresh token encrypted, then redirects (302) to the account page of the app with ?health=connected, denied, invalid, error or partial (only some of the requested permissions were granted).
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        '302': { description: Redirect to the account page of the app }
+        '401': { $ref: '#/components/responses/Error' }
   /training-sessions:
     get:
       tags: [Training sessions]
@@ -752,6 +799,13 @@ components:
         volumeKg: { type: number, description: Sum of weightKg * reps over non-warm-up sets that have both. 0 when there is none. }
         estimatedCaloriesKcal: { type: number, nullable: true, description: Sum of the estimated calories of all sets. null when no set has an estimate. }
         hasUnestimatedSets: { type: boolean, description: True when some set has no calorie estimate. }
+    GoogleHealthStatus:
+      type: object
+      properties:
+        configured: { type: boolean }
+        connected: { type: boolean }
+        connectedAt: { type: string, format: date-time, nullable: true }
+        lastSyncedAt: { type: string, format: date-time, nullable: true }
     CalorieRate:
       type: object
       properties:

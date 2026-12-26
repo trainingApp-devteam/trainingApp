@@ -15,6 +15,11 @@ vi.mock('../../api/auth', () => ({
   deleteAccount: vi.fn(),
 }))
 vi.mock('../../api/exports', () => ({ downloadExport: vi.fn() }))
+vi.mock('../../api/health', () => ({
+  getGoogleHealthStatus: vi.fn(() => Promise.resolve({ configured: false, connected: false, connectedAt: null, lastSyncedAt: null })),
+  startGoogleHealthConnect: vi.fn(),
+  disconnectGoogleHealth: vi.fn(),
+}))
 vi.mock('../../api/connector', () => ({
   getConnectorStatus: vi.fn(() => Promise.resolve({ issued: false, createdAt: null, lastUsedAt: null })),
   issueConnectorUrl: vi.fn(),

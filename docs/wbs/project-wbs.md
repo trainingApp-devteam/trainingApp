@@ -219,6 +219,7 @@
 | 15.28 | 体重の7日移動平均 | 〇 | 2026/12/26 | 身体測定の推移の体重グラフに、7日移動平均の破線を重ねる（`utils/movingAverage.ts`、画面のみの変更）。期間の6日前から取得して最初の点でも平均を出し、2点未満は線を出さない。task.mdの8 |
 | 15.29 | 測定項目の追加（ウエスト・腕まわり） | 〇 | 2026/12/26 | V20で測定項目マスタに`waist_cm`（30〜250）・`arm_cm`（10〜100）を追加。身体測定画面の登録・修正・履歴・推移を、項目の定義（`utils/measurementFields.ts`）から作る形に変更。ウエスト・腕まわりは値があるときだけ履歴・グラフに出す。`BodyMeasurementTypesTest`とVitestを追加。task.mdの9 |
 | 15.30 | 週次・月次のまとめ | 〇 | 2026/12/26 | `GET /statistics/summary`（期間の記録数・トレーニング日数・セット数・総ボリューム（ウォームアップ除く）・推定kcal）と、推移画面の最上部の「週次・月次のまとめ」（今週・先週・今月・先月、直前の期間との差、体重の変化は画面が身体測定から求める）。`PeriodSummaryTest`・Vitestを追加。task.mdの10 |
+| 15.31 | Google Health連携（1/3 接続と解除） | 〇 | 2026/12/27 | Google FitのAPIは新規登録不可のため、後継のGoogle Health APIを使う（task.mdの11）。OAuth（state照合、体重・身長・歩数の読み取りだけ）、リフレッシュトークンをAES-256-GCMで暗号化して`health_connections`（V22）に保存、解除（Googleで失効）、アカウント削除で連携も削除。アカウント画面に連携の区画、設定手順は`operations/google-health.md`。`GoogleHealthConnectTest`・`HealthTokenCipherTest`・Vitest。取り込み（2/3）と歩数の表示（3/3）は続く |
 
 16. 利用者要望対応（2026/12/22）
 

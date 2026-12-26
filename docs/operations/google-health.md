@@ -1,0 +1,54 @@
+# Google Health 連携の設定
+
+アカウント画面の「Google Healthと連携」を使えるようにするための、管理者の設定。設計は [機能設計書 7.5](../detailed-design/functional-design.md)、[セキュリティ設計書 8.2](../detailed-design/security-design.md)。
+
+連携は、次の4つ（`TRAININGAPP_FRONTEND_URL`は戻り先の指定で、無くても連携は動く）がそろったときだけ使える。1つでも欠けていると、画面に「まだサーバーに設定されていません」と出て、連携を始められない（既定で無効）。
+
+| 環境変数（Render） | 値 |
+| --- | --- |
+| `GOOGLE_HEALTH_CLIENT_ID` | Google CloudのOAuthクライアントID |
+| `GOOGLE_HEALTH_CLIENT_SECRET` | 同、クライアントシークレット（**チャットやリポジトリに書かない**） |
+| `HEALTH_TOKEN_KEY` | トークンを暗号化する鍵。32バイトの乱数をBase64にした文字列（下記の手順で作る） |
+| `TRAININGAPP_PUBLIC_BASE_URL` | APIの公開URL（例: `https://trainingapp-fhmw.onrender.com`）。Googleに登録するリダイレクトURIの元になる |
+| `TRAININGAPP_FRONTEND_URL`（任意） | 連携のあとに戻る画面のURL（例: `https://trainingapp-devteam.github.io/trainingApp/`）。末尾の`/`は付けても付けなくてもよい |
+
+## 1. Google Cloud の設定
+
+1. [Google Cloud コンソール](https://console.cloud.google.com/)のプロジェクトで「Google Health API」を有効にする。
+2. 「Google Auth Platform」で、ユーザーの種類を「外部」にし、データアクセスに次の2つのスコープを追加する。
+   - `https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly`
+   - `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly`
+3. 「認証情報」のOAuthクライアント（種類: ウェブアプリケーション）の「承認済みのリダイレクトURI」に、次を**そのまま**追加する（Renderの`TRAININGAPP_PUBLIC_BASE_URL`に`/api/v1/health/google/callback`を付けたもの）。
+   - `https://trainingapp-fhmw.onrender.com/api/v1/health/google/callback`
+   - 1文字でも違う（末尾の`/`、`http`と`https`など）と、Googleの画面で`redirect_uri_mismatch`になる。
+4. 公開ステータスの扱い:
+   - 「テスト」のまま使うと、リフレッシュトークンが**7日ほどで失効**する。失効すると、取り込みができなくなり、連携をやり直す必要がある。
+   - 長く使うには、公開ステータスを「本番環境」にする。審査（確認）を受けていないアプリは、同意画面に「未確認のアプリ」の警告が出て、利用者数に上限がある。自分と数人で使う範囲なら、警告を承知のうえで進める（「詳細」→「（アプリ名）に移動」）。
+
+## 2. 暗号化の鍵を作る
+
+次のコマンドで、32バイトの乱数をBase64にした文字列を作る。結果は、Renderの`HEALTH_TOKEN_KEY`にだけ設定し、**他の場所に書かない**。
+
+```bash
+openssl rand -base64 32
+```
+
+- 鍵を変える（または失う）と、保存済みのトークンを復号できなくなる。その場合は、利用者が連携をやり直す（解除は、復号できなくても行える）。
+- 鍵は、Neonのバックアップには含まれない（バックアップには、暗号化されたトークンだけが入る）。
+
+## 3. 動作の確認
+
+1. Renderに、上の環境変数を設定して再デプロイする。
+2. アカウント画面の「Google Healthと連携」で「Google Healthと連携する」を押し、Googleの画面で、2つの権限（体重・身長、歩数）すべてにチェックを入れて許可する。
+3. アカウント画面に戻り、「Google Healthと連携しました。」と、連携中の表示が出ることを確認する。
+
+## うまくいかないとき
+
+| 症状 | 原因と対処 |
+| --- | --- |
+| 「まだサーバーに設定されていません」 | 上の4つの環境変数がそろっていない。Renderを確認する |
+| Googleの画面で`redirect_uri_mismatch` | リダイレクトURIが、Google Cloudの登録と一致していない（1.の3） |
+| Googleの画面で「アクセスをブロック」 | テストユーザーに、自分のGoogleアカウントを追加していない（「Google Auth Platform」の「対象」） |
+| 戻ったあと「両方の読み取りを許可する必要があります」 | 同意画面で、一部のチェックを外した。もう一度連携して、すべてにチェックを入れる |
+| 戻ったあと「確認の情報が一致しません」 | 連携を始めたブラウザーと、戻ったブラウザーが違う、またはセッションが切れた。もう一度やり直す |
+| 後日、取り込めなくなった（PR2以降） | 「テスト」状態でトークンが失効した（1.の4）。連携を解除してやり直す |
