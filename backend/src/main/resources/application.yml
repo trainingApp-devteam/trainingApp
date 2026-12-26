@@ -64,6 +64,15 @@ trainingapp:
     allowed-origins: ${TRAININGAPP_CORS_ALLOWED_ORIGINS:}
   # Claudeコネクタの秘密のURLの先頭（APIの公開URL）。空なら前段のプロキシの X-Forwarded-* から組み立てる
   public-base-url: ${TRAININGAPP_PUBLIC_BASE_URL:}
+  health:
+    # 外部のヘルスケアサービス（Google Health）との連携。次がそろっているときだけ使える:
+    # GOOGLE_HEALTH_CLIENT_ID・GOOGLE_HEALTH_CLIENT_SECRET（Google CloudのOAuthクライアント）、HEALTH_TOKEN_KEY（トークンの暗号化の鍵、32バイトのBase64）、TRAININGAPP_PUBLIC_BASE_URL（APIの公開URL。Googleに登録するリダイレクトURIの元）
+    token-key: ${HEALTH_TOKEN_KEY:}
+    # 連携のあとに戻る画面のURL（GitHub Pagesの `https://<owner>.github.io/<repo>/`）。空なら相対パスで戻す
+    frontend-url: ${TRAININGAPP_FRONTEND_URL:}
+    google:
+      client-id: ${GOOGLE_HEALTH_CLIENT_ID:}
+      client-secret: ${GOOGLE_HEALTH_CLIENT_SECRET:}
   connector:
     # 日付を省略した記録の「今日」を決めるタイムゾーン
     time-zone: ${TRAININGAPP_CONNECTOR_TIME_ZONE:Asia/Tokyo}

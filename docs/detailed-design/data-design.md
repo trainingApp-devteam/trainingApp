@@ -212,6 +212,20 @@ Claudeコネクタの秘密のURLの鍵。1利用者につき1つ。
 | `created_at` | TIMESTAMP(6) NOT NULL |  | 発行日時 |
 | `last_used_at` | TIMESTAMP(6) NULL |  | Claudeから最後に呼ばれた日時 |
 
+### 4.12 `health_connections`（Google Healthとの連携、V22）
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| `id` | BIGINT | PK | |
+| `user_id` | BIGINT NOT NULL | FK → `users.id` | 利用者 |
+| `provider` | VARCHAR(20) NOT NULL | CHECK `GOOGLE` | 連携先。利用者と連携先で1行（UNIQUE） |
+| `refresh_token_encrypted` | VARCHAR(2000) NOT NULL | | リフレッシュトークンを、サーバーの鍵でAES-256-GCM暗号化したもの（Base64）。平文では保存しない |
+| `scopes` | VARCHAR(500) NOT NULL | | 許可された権限（スペース区切り） |
+| `connected_at` | TIMESTAMP(6) NOT NULL | | 連携した日時 |
+| `last_synced_at` | TIMESTAMP(6) | | 最後に取り込んだ日時 |
+
+アカウント削除では、この行を消す（Googleでトークンを失効させてから）。
+
 ## 5. 外部キー・削除方針
 
 - 利用者データの検索・更新・削除は、利用者IDでスコープしたクエリを使用する。

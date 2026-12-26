@@ -1,5 +1,6 @@
 package dev.training.web;
 
+import dev.training.health.HealthConnectionService;
 import dev.training.security.LoginRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -36,13 +37,15 @@ public class AuthController {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
     private final LoginRateLimiter loginRateLimiter;
+    private final HealthConnectionService healthConnections;
 
     public AuthController(AuthenticationManager authenticationManager, JdbcTemplate jdbc, PasswordEncoder passwordEncoder,
-            LoginRateLimiter loginRateLimiter) {
+            LoginRateLimiter loginRateLimiter, HealthConnectionService healthConnections) {
         this.authenticationManager = authenticationManager;
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.loginRateLimiter = loginRateLimiter;
+        this.healthConnections = healthConnections;
     }
 
     @GetMapping("/csrf")
@@ -203,6 +206,8 @@ public class AuthController {
         if ("ADMIN".equals(user.get("role"))) {
             throw new ApiException(HttpStatus.CONFLICT, "ADMIN_ACCOUNT", "管理者アカウントは削除できません。", null);
         }
+        // 外部サービスとの連携は、Googleでトークンを失効させてから、保存分を消す（失効に失敗しても続ける）
+        healthConnections.disconnect((long) user.get("id"));
         deleteAccountData((long) user.get("id"));
         SecurityContextHolder.clearContext();
         HttpSession session = request.getSession(false);

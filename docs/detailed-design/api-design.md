@@ -68,6 +68,10 @@
 | `GET` | `/exercises/{id}/calorie-rates` | ログイン | 種目・記録形式・RPE帯別のMET係数 |
 | `POST` | `/calorie-estimates` | ログイン | 標準種目の消費カロリーを推定し、入力・係数・結果を保存 |
 | `POST` | `/calorie-estimates/preview` | ログイン | 同じ入力・式で消費カロリーを見積もる（保存しない。`estimateId`なし）。メニュー作成時の表示用 |
+| `GET` | `/health/google` | ログイン、本人データ | Google Healthとの連携の状態（`configured`・`connected`・`connectedAt`・`lastSyncedAt`） |
+| `POST` | `/health/google/authorize` | ログイン、CSRF | 連携を始める。Googleの同意画面のURL（`authorizationUrl`）を返す。サーバーの設定がなければ`503` |
+| `GET` | `/health/google/callback` | ログイン | Googleの同意画面から戻る先。`state`を照合し、トークンを暗号化して保存し、アカウント画面へ`302`（`?health=connected`・`denied`・`partial`・`invalid`・`error`） |
+| `DELETE` | `/health/google` | ログイン、CSRF | 連携を解除する（Googleでトークンを失効し、保存したトークンを消す。連携が無くても`204`） |
 | `GET` | `/exports/training-sessions.csv` | ログイン、本人データ | 本人のトレーニング記録をCSV（1セット1行）で取得（9章） |
 | `GET` | `/exports/body-measurements.csv` | ログイン、本人データ | 本人の身体測定をCSVで取得（9章） |
 

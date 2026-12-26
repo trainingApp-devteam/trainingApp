@@ -4,6 +4,7 @@ import { acceptInvitation, Account as AccountInfo, changePassword, deleteAccount
 import { onAuthChanged } from '../api/authEvents'
 import { ConnectorStatus, getConnectorStatus, issueConnectorUrl, revokeConnectorUrl } from '../api/connector'
 import { downloadExport, ExportKind } from '../api/exports'
+import GoogleHealthCard from '../components/GoogleHealthCard'
 import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
 
@@ -106,6 +107,7 @@ export default function Account(): JSX.Element {
           <TargetWeightForm current={current} onChanged={setCurrent} />
           <PasswordForm />
           <ClaudeConnectorForm />
+          <GoogleHealthCard />
           <DataExportForm />
           <DeleteAccountForm />
         </div>
