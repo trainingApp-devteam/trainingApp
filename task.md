@@ -72,6 +72,28 @@
 - 内容: 今週・先週・今月・先月の、トレーニング回数、セット数、総ボリューム（ウォームアップを除く）、推定消費kcal、体重の変化（期間の最初と最後）を表示し、直前の同じ長さの期間との差を併記する。集計はAPI（`GET /api/v1/statistics/summary`）。
 - 受け入れ条件: 本人の記録だけを集計する。記録が無い期間は空状態の文言。期間は月曜始まりのローカル日付。
 
+### 11. Googleのヘルスデータ連携（身長・体重・歩数）
+- [ ] 検証（Google Health APIで、あなたのデータが読めるか）
+- [ ] 本実装（検証で読めた場合のみ）
+- 目的: 手入力をなくす。Android端末のGoogle Fitに記録されている身長・体重・歩数を取り込む。
+- 調べた結果（2026-12-27、公式の資料）:
+  - **Google Fit の REST API は、2024年5月1日から新規の登録ができない。** 2027年にかけてGoogle Healthアプリへ統合する方針で、後継はGoogle Health APIかHealth Connect。
+  - **Health Connect は Android アプリ（ネイティブ）からしか読めず、Web の API が無い。** このアプリ（Web）からは読めない。
+  - **Google Health API**（Fitbit Web API の後継、`https://health.googleapis.com`、OAuth 2.0）は、体重（読み書き）・身長（読み書き）・歩数（読み取りのみ、1分単位）に対応。スコープは `https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly`（体重・身長）と `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly`（歩数）。
+  - **未確認:** Android端末のGoogle Fitアプリ（Health Connect）だけにあるデータを、Google Health APIで読めるか。データの出どころは「Fitbit、Pixel Watch、他社の機器・アプリ」とだけ書かれている。本番利用に必要な審査（センシティブなスコープ）の条件も不明。
+- 検証の手順（あなたのGoogleアカウントで1回だけ）: 下の「検証の手順」を参照。結果によって、本実装・別の方式（Androidアプリ、ファイル取り込み）・見送りを決める。
+- 本実装の内容（読めた場合）: 身長はアカウントの身長に、体重は身体測定に（取り込み元を記録して二重に取り込まない）、歩数は新しい項目（1日の歩数）として保存し、ホーム・推移に表示する。連携のトークンはサーバーで暗号化して保存し、取り込む項目を3つに絞り、いつでも連携を解除してトークンを消せるようにする（設計書の「健康関連情報の最小化」に沿う）。
+
+#### 検証の手順（Google Health API）
+1. https://console.cloud.google.com/ で新しいプロジェクト（例: `trainingapp-health`）を作る。
+2. 「APIとサービス > ライブラリ」で「Google Health API」を検索して有効にする。
+3. 「Google Auth Platform」（OAuth同意画面）で、ユーザーの種類を「外部」、公開ステータスを「テスト」にし、**テストユーザーに自分のGoogleアカウントを追加**する。データアクセスに上の2つのスコープを追加する。
+4. 「認証情報 > OAuthクライアントIDを作成」で、種類「ウェブアプリケーション」、承認済みのリダイレクトURIに `https://developers.google.com/oauthplayground` を入れて作り、クライアントIDとシークレットを控える（**チャットには貼らない**）。
+5. https://developers.google.com/oauthplayground を開き、右上の歯車で「Use your own OAuth credentials」にして、4のIDとシークレットを入れる。Step 1 の入力欄に2つのスコープを貼って認可し、Step 2 でトークンに交換する。
+6. Step 3 で、`GET https://health.googleapis.com/v4/users/me/dataTypes/weight/dataPoints`、`.../dataTypes/height/dataPoints`、`.../dataTypes/steps/dataPoints` を呼び、HTTPステータスと、データが返るかを確認する（`users/me` の書き方が違う場合は、エラーの案内に従う）。
+7. 結果（ステータス、データの有無と件数）だけを伝える。トークン・シークレット・データの中身は伝えない。
+- 補足: 「テスト」の状態では、リフレッシュトークンが短い期間（7日）で切れることがある。本番で長く使うには、Googleの審査（公開）が必要になる可能性がある。
+
 ## 保留・今後の候補
 
 | 項目 | 状況 | メモ |
