@@ -226,6 +226,11 @@ Claudeコネクタの秘密のURLの鍵。1利用者につき1つ。
 
 アカウント削除では、この行を消す（Googleでトークンを失効させてから）。
 
+### 4.13 Google Healthから取り込んだデータ（V23）
+
+- `body_measurements`に`source`（VARCHAR(20)、取り込み元。手入力はNULL、取り込みは`GOOGLE`）と`external_id`（VARCHAR(100)、取り込み元のID。体重は測定時刻のISO文字列）を追加し、`(user_id, source, external_id)`に一意索引を付けた（同じ測定を2回取り込まない。NULLどうしは重複とみなさないため、手入力は何件でも入る）。
+- `daily_steps`（歩数。取り込み専用）: `user_id`（FK → `users.id`）、`step_date`（DATE、利用者のタイムゾーンの日付）、`steps`（INT、0以上）、`source`、`updated_at`。主キーは`(user_id, step_date)`。取り込むたびに、その日の値で上書きする。アカウント削除で消す。
+
 ## 5. 外部キー・削除方針
 
 - 利用者データの検索・更新・削除は、利用者IDでスコープしたクエリを使用する。

@@ -8,6 +8,18 @@ export type GoogleHealthStatus = {
   lastSyncedAt: string | null
 }
 
+// 取り込みの結果
+export type GoogleHealthSyncResult = {
+  // 追加した体重の測定の数（取り込み済みのものは数えない）
+  weightsImported: number
+  heightCm: number | null
+  // アカウントに身長が未登録で、Google Healthの身長を反映したか（登録済みなら上書きしない）
+  heightApplied: boolean
+  // 歩数を保存・更新した日数
+  stepDays: number
+  syncedAt: string
+}
+
 export function getGoogleHealthStatus(): Promise<GoogleHealthStatus> {
   return apiRequest<GoogleHealthStatus>('/health/google')
 }
@@ -16,6 +28,11 @@ export function getGoogleHealthStatus(): Promise<GoogleHealthStatus> {
 export async function startGoogleHealthConnect(): Promise<string> {
   const result = await apiRequest<{ authorizationUrl: string }>('/health/google/authorize', { method: 'POST' })
   return result.authorizationUrl
+}
+
+// 体重・身長・歩数を取り込む（サーバーが、Google Healthから読む）
+export function syncGoogleHealth(): Promise<GoogleHealthSyncResult> {
+  return apiRequest<GoogleHealthSyncResult>('/health/google/sync', { method: 'POST' })
 }
 
 // 連携を解除する（サーバーがGoogleでトークンを失効させ、保存したトークンを消す）

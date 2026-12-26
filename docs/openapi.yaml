@@ -402,6 +402,25 @@ paths:
                   authorizationUrl: { type: string }
         '401': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /health/google/sync:
+    post:
+      tags: [Health]
+      summary: Import weight, height and daily steps from Google Health
+      description: Weight is imported once per measurement time (never twice). Height is applied only when the account has no height yet. Daily steps are overwritten with the latest values of each day. The first import goes back 365 days for weight and 90 days for steps; later imports start a few days before the last import.
+      responses:
+        '200':
+          description: What was imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoogleHealthSyncResult' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Not connected (HEALTH_NOT_CONNECTED), the connection expired and was removed (HEALTH_RECONNECT_REQUIRED), or the Google account is not registered to Google Health (HEALTH_ACCOUNT_NOT_LINKED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '502': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /health/google/callback:
     get:
       tags: [Health]
@@ -799,6 +818,14 @@ components:
         volumeKg: { type: number, description: Sum of weightKg * reps over non-warm-up sets that have both. 0 when there is none. }
         estimatedCaloriesKcal: { type: number, nullable: true, description: Sum of the estimated calories of all sets. null when no set has an estimate. }
         hasUnestimatedSets: { type: boolean, description: True when some set has no calorie estimate. }
+    GoogleHealthSyncResult:
+      type: object
+      properties:
+        weightsImported: { type: integer, description: Number of weight measurements added (already imported ones and out-of-range values are skipped). }
+        heightCm: { type: number, nullable: true, description: The latest height in Google Health. }
+        heightApplied: { type: boolean, description: True when the account had no height and it was set from Google Health. }
+        stepDays: { type: integer, description: Number of days whose steps were saved or updated. }
+        syncedAt: { type: string, format: date-time }
     GoogleHealthStatus:
       type: object
       properties:

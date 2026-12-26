@@ -2,14 +2,19 @@ import React from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import GoogleHealthCard from '../GoogleHealthCard'
-import { disconnectGoogleHealth, getGoogleHealthStatus, startGoogleHealthConnect } from '../../api/health'
+import GoogleHealthCard, { describeSync } from '../GoogleHealthCard'
+import { disconnectGoogleHealth, getGoogleHealthStatus, startGoogleHealthConnect, syncGoogleHealth } from '../../api/health'
+import { getCurrentAccount } from '../../api/auth'
+import { notifyAuthChanged } from '../../api/authEvents'
 
 vi.mock('../../api/health', () => ({
   getGoogleHealthStatus: vi.fn(),
   startGoogleHealthConnect: vi.fn(),
   disconnectGoogleHealth: vi.fn(),
+  syncGoogleHealth: vi.fn(),
 }))
+vi.mock('../../api/auth', () => ({ getCurrentAccount: vi.fn() }))
+vi.mock('../../api/authEvents', () => ({ notifyAuthChanged: vi.fn() }))
 
 function renderCard(path = '/account', navigateTo: (url: string) => void = vi.fn()) {
   return render(<MemoryRouter initialEntries={[path]}><GoogleHealthCard navigateTo={navigateTo} /></MemoryRouter>)
@@ -17,11 +22,18 @@ function renderCard(path = '/account', navigateTo: (url: string) => void = vi.fn
 
 const status = (extra: Record<string, unknown> = {}) => ({ configured: true, connected: false, connectedAt: null, lastSyncedAt: null, ...extra })
 
+const syncResult = (extra: Record<string, unknown> = {}) => ({
+  weightsImported: 3, heightCm: null, heightApplied: false, stepDays: 14, syncedAt: '2026-12-27T01:00:00Z', ...extra,
+})
+
 describe('GoogleHealthCard', () => {
   beforeEach(() => {
     vi.mocked(getGoogleHealthStatus).mockReset().mockResolvedValue(status())
     vi.mocked(startGoogleHealthConnect).mockReset().mockResolvedValue('https://accounts.google.com/o/oauth2/v2/auth?state=abc')
     vi.mocked(disconnectGoogleHealth).mockReset().mockResolvedValue(undefined)
+    vi.mocked(syncGoogleHealth).mockReset().mockResolvedValue(syncResult())
+    vi.mocked(getCurrentAccount).mockReset().mockResolvedValue({ id: 1, username: 'taro', displayName: '', role: 'USER', heightCm: 171.5 } as never)
+    vi.mocked(notifyAuthChanged).mockReset()
   })
 
   test('explains what is read and starts the connection by moving to the consent screen', async () => {
@@ -80,6 +92,81 @@ describe('GoogleHealthCard', () => {
 
     expect(disconnectGoogleHealth).not.toHaveBeenCalled()
     vi.restoreAllMocks()
+  })
+
+  test('imports on demand, reports what was imported and reloads the last sync time', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getGoogleHealthStatus)
+      .mockResolvedValueOnce(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z' }))
+      .mockResolvedValue(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z', lastSyncedAt: '2026-12-27T02:00:00Z' }))
+    renderCard()
+
+    await user.click(await screen.findByRole('button', { name: '今すぐ取り込む' }))
+
+    expect(await screen.findByText('取り込みました（体重 3件、歩数 14日分）。')).toBeInTheDocument()
+    expect(syncGoogleHealth).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByText(/最後の取り込み: まだありません/)).not.toBeInTheDocument())
+  })
+
+  test('imports once automatically right after connecting', async () => {
+    vi.mocked(getGoogleHealthStatus).mockResolvedValue(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z' }))
+    renderCard('/account?health=connected')
+
+    expect(await screen.findByText('取り込みました（体重 3件、歩数 14日分）。')).toBeInTheDocument()
+    expect(syncGoogleHealth).toHaveBeenCalledTimes(1)
+  })
+
+  test('does not import automatically on a normal visit', async () => {
+    vi.mocked(getGoogleHealthStatus).mockResolvedValue(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z' }))
+    renderCard()
+
+    await screen.findByRole('button', { name: '今すぐ取り込む' })
+    expect(syncGoogleHealth).not.toHaveBeenCalled()
+  })
+
+  test('refreshes the account when the height was set from Google Health', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getGoogleHealthStatus).mockResolvedValue(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z' }))
+    vi.mocked(syncGoogleHealth).mockResolvedValue(syncResult({ heightApplied: true, heightCm: 171.5 }))
+    renderCard()
+
+    await user.click(await screen.findByRole('button', { name: '今すぐ取り込む' }))
+
+    expect(await screen.findByText(/身長 171.5cm を登録/)).toBeInTheDocument()
+    await waitFor(() => expect(notifyAuthChanged).toHaveBeenCalledTimes(1))
+  })
+
+  test('guides to the Google Health sign-up page when the account is not registered', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getGoogleHealthStatus).mockResolvedValue(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z' }))
+    vi.mocked(syncGoogleHealth).mockRejectedValue(new Error('このGoogleアカウントは、Google Healthに登録されていません。https://fitbit.google.com/auth/signup で登録してから、もう一度お試しください。'))
+    renderCard()
+
+    await user.click(await screen.findByRole('button', { name: '今すぐ取り込む' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('登録されていません')
+    expect(screen.getByRole('link', { name: 'https://fitbit.google.com/auth/signup' })).toHaveAttribute('href', 'https://fitbit.google.com/auth/signup')
+  })
+
+  test('asks to connect again when the server says the connection expired', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getGoogleHealthStatus)
+      .mockResolvedValueOnce(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z' }))
+      .mockResolvedValue(status({ connected: false }))
+    vi.mocked(syncGoogleHealth).mockRejectedValue(new Error('Google Healthとの連携が切れました。アカウント画面で、もう一度連携してください。'))
+    renderCard()
+
+    await user.click(await screen.findByRole('button', { name: '今すぐ取り込む' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('連携が切れました')
+    expect(await screen.findByRole('button', { name: 'Google Healthと連携する' })).toBeInTheDocument()
+  })
+
+  test('describes the result of an import', () => {
+    expect(describeSync(syncResult())).toBe('取り込みました（体重 3件、歩数 14日分）。')
+    expect(describeSync(syncResult({ weightsImported: 0, stepDays: 0 }))).toBe('取り込みました（体重 0件、歩数 0日分）。')
+    expect(describeSync(syncResult({ heightApplied: true, heightCm: 171.5 }))).toContain('身長 171.5cm を登録')
   })
 
   test('shows the result that the server puts in the query when it returns to the account page', async () => {
