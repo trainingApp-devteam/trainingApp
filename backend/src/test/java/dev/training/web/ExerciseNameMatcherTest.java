@@ -18,7 +18,8 @@ class ExerciseNameMatcherTest {
             exercise(7, "トレッドミル", "treadmill"),
             exercise(8, "背筋台", "hyperextension_bench"),
             exercise(9, "ヒップアブダクション・アダクション", "hip_abduction_adduction"),
-            exercise(10, "ストレッチ", "stretching"));
+            exercise(10, "ストレッチ", "stretching"),
+            exercise(11, "トランクローテーション", "trunk_rotation"));
 
     @Test
     void matchesNamesWrittenInChat() {
@@ -35,6 +36,9 @@ class ExerciseNameMatcherTest {
         assertEquals("トレッドミル", name("ランニングマシン"));
         assertEquals("ストレッチ", name("ストレッチ"));
         assertEquals("背筋台", name("背筋"));
+        assertEquals("トランクローテーション", name("トランクローテーション"));
+        assertEquals("トランクローテーション", name("ロータリートーソ"));
+        assertEquals("トランクローテーション", name("Torso Rotation"));
     }
 
     @Test
