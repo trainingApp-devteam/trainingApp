@@ -47,6 +47,14 @@ describe('GoogleHealthCard', () => {
     await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?state=abc'))
   })
 
+  test('links to the privacy policy page', async () => {
+    renderCard()
+
+    const link = await screen.findByRole('link', { name: 'プライバシーポリシー' })
+    expect(link).toHaveAttribute('href', '/privacy.html')
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
   test('shows the server error and stays on the page when the connection cannot be started', async () => {
     const user = userEvent.setup()
     const navigateTo = vi.fn()

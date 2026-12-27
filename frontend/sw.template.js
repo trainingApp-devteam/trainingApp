@@ -25,6 +25,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   const target = new URL(request.url)
   if (request.method !== 'GET' || target.origin !== self.location.origin || target.pathname.includes('/api/')) return
+  // プライバシーポリシーは、アプリではない静的なページ。ページ移動でも、アプリ本体（index.html）を返さず、そのまま配信させる
+  if (target.pathname.endsWith('/privacy.html')) return
   const key = request.mode === 'navigate' ? url('index.html') : request
   event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(key, { ignoreVary: true })) || fetch(request)))
 })
