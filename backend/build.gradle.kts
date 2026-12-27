@@ -23,7 +23,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:2.8.9")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0")
     implementation("org.flywaydb:flyway-core")
     implementation("org.springframework.session:spring-session-jdbc")
     implementation("org.flywaydb:flyway-database-postgresql")
