@@ -17,6 +17,7 @@ import BottomTabBar from "./components/BottomTabBar";
 import ServerWakeupBanner from "./components/ServerWakeupBanner";
 import OfflineStatus from "./components/OfflineStatus";
 import RequireAuth from "./components/RequireAuth";
+import HealthAutoSync from "./components/HealthAutoSync";
 import { AuthProvider } from "./auth/AuthContext";
 
 export default function App(): JSX.Element {
@@ -24,6 +25,7 @@ export default function App(): JSX.Element {
     <div className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white">
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <AuthProvider>
+          <HealthAutoSync />
           <Header />
           <ServerWakeupBanner />
           <OfflineStatus />

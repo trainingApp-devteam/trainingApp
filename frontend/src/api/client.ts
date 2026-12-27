@@ -1,6 +1,7 @@
 import { ApiError } from './errors'
 
-type RequestOptions = RequestInit & { csrf?: boolean }
+// background は、画面の裏で行う通信。時間がかかっても、起動待ちの帯を出さない
+type RequestOptions = RequestInit & { csrf?: boolean; background?: boolean }
 
 // APIのURL。画面とAPIを別ドメインで配信する場合（GitHub Pages + Render など）は、
 // ビルド時に VITE_API_BASE_URL=https://<api>.onrender.com を指定する。未指定なら同じドメインの /api/v1
@@ -71,6 +72,7 @@ function csrfCookie(): string | null {
 }
 
 export function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (options.background) return sendApiRequest<T>(path, options)
   return tracked(() => sendApiRequest<T>(path, options))
 }
 
@@ -84,7 +86,7 @@ async function request(url: string, init: RequestInit): Promise<Response> {
 }
 
 async function sendApiRequest<T>(path: string, options: RequestOptions): Promise<T> {
-  const { csrf, headers: suppliedHeaders, ...init } = options
+  const { csrf, background: _background, headers: suppliedHeaders, ...init } = options
   const method = (init.method || 'GET').toUpperCase()
   const needsCsrf = csrf ?? !['GET', 'HEAD', 'OPTIONS'].includes(method)
   const headerToken = needsCsrf ? await fetchCsrfToken() : null
