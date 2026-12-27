@@ -13,6 +13,7 @@ import Progress from "./pages/Progress";
 import Admin from "./pages/Admin";
 import Calendar from "./pages/Calendar";
 import Header from "./components/Header";
+import BottomTabBar from "./components/BottomTabBar";
 import ServerWakeupBanner from "./components/ServerWakeupBanner";
 import OfflineStatus from "./components/OfflineStatus";
 import RequireAuth from "./components/RequireAuth";
@@ -42,6 +43,7 @@ export default function App(): JSX.Element {
               <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
             </Routes>
           </main>
+          <BottomTabBar />
         </AuthProvider>
       </BrowserRouter>
     </div>

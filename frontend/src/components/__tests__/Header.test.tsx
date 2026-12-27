@@ -66,11 +66,9 @@ describe('Header hamburger menu', () => {
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['記録', '/record'],
       ['履歴', '/history'],
-      ['カレンダー', '/calendar'],
       ['メニュー', '/menu'],
       ['推移', '/progress'],
       ['身体測定', '/body'],
-      ['アカウント', '/account'],
     ])
   })
 
@@ -142,6 +140,20 @@ describe('Header hamburger menu', () => {
       expect(await screen.findByText('太郎')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'ログアウト' })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'ログイン' })).not.toBeInTheDocument()
+    })
+
+    test('opens the account screen from the account name instead of the menu', async () => {
+      const user = userEvent.setup()
+      vi.mocked(getCurrentAccount).mockResolvedValue(member)
+      renderHeader('/history')
+      const link = await screen.findByRole('link', { name: 'アカウント: 太郎' })
+
+      expect(link).toHaveAttribute('href', '/account')
+      await user.click(screen.getByRole('button', { name: 'メニュー' }))
+      expect(within(screen.getByRole('navigation', { name: 'メインメニュー' })).queryByRole('link', { name: /アカウント/ })).not.toBeInTheDocument()
+
+      await user.click(link)
+      expect(screen.getByText('account page')).toBeInTheDocument()
     })
 
     test('falls back to the username when there is no display name', async () => {

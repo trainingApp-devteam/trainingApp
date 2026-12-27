@@ -1,17 +1,21 @@
 import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import Home from '../Home'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../auth/AuthContext'
 import { getCurrentAccount } from '../../api/auth'
-import { listRecords } from '../../api/records'
+import { listRecordPage, listRecords } from '../../api/records'
 import { listBodyMeasurements } from '../../api/bodyMeasurements'
 import { getStepStatistics } from '../../api/statistics'
 import { formatDateTime } from '../../utils/date'
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('../../api/auth', () => ({ getCurrentAccount: vi.fn() }))
-vi.mock('../../api/records', () => ({ listRecords: vi.fn(async () => []) }))
+vi.mock('../../api/records', () => ({
+  listRecords: vi.fn(async () => []),
+  listRecordPage: vi.fn(async () => ({ items: [], page: 0, totalPages: 1, totalElements: 0 })),
+}))
 vi.mock('../../api/bodyMeasurements', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/bodyMeasurements')>()),
   listBodyMeasurements: vi.fn(async () => []),
@@ -125,12 +129,9 @@ describe('Home page body data', () => {
     expect(within(screen.getByTestId('body-height_cm')).getByRole('link', { name: '身体測定で登録する' })).toHaveAttribute('href', '/body')
   })
 })
-describe('Home page weekly summary', () => {
-  const session = (id: string, date: string, kcal: Array<number | undefined>) => ({
-    id,
-    date,
-    exerciseId: '1',
-    sets: kcal.map((value) => ({ exerciseId: '1', exerciseName: 'スクワット', type: 'reps' as const, reps: 10, estimatedCaloriesKcal: value })),
+describe('Home page calendar', () => {
+  const record = (id: string, date: string) => ({
+    id, date, exerciseId: '1', sets: [{ exerciseId: '1', exerciseGroup: '胸', type: 'reps' as const, reps: 10 }],
   })
 
   beforeEach(() => {
@@ -139,57 +140,47 @@ describe('Home page weekly summary', () => {
     vi.setSystemTime(new Date(2026, 11, 23, 8, 0))
     vi.mocked(getCurrentAccount).mockReset().mockResolvedValue(member)
     vi.mocked(listBodyMeasurements).mockReset().mockResolvedValue([])
-    vi.mocked(listRecords).mockReset()
+    vi.mocked(listRecords).mockReset().mockResolvedValue([])
+    vi.mocked(listRecordPage).mockReset().mockResolvedValue({ items: [record('4', '2026-12-23')], page: 0, totalPages: 1, totalElements: 1 })
   })
 
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  test('shows the number of sessions and the estimated calories from Monday to Sunday of this week', async () => {
-    vi.mocked(listRecords).mockResolvedValue([
-      session('3', '2026-12-23', [120.4, 30]),
-      session('2', '2026-12-21', [1000.2]),
-      session('1', '2026-12-20', [999]),
-    ])
+  test('shows this week with the trained days, as one link to the calendar page, instead of the weekly summary', async () => {
     renderHome()
 
-    expect(await screen.findByTestId('weekly-sessions')).toHaveTextContent('2回')
-    expect(screen.getByTestId('weekly-kcal')).toHaveTextContent('1,151kcal')
-    expect(screen.getByTestId('weekly-range')).toHaveTextContent('12/21（月）〜12/27（日）')
-    expect(screen.queryByText('推定できないセットは含みません')).not.toBeInTheDocument()
-  })
-
-  test('shows zero when nothing was recorded this week', async () => {
-    vi.mocked(listRecords).mockResolvedValue([session('1', '2026-12-20', [50])])
-    renderHome()
-
-    expect(await screen.findByTestId('weekly-sessions')).toHaveTextContent('0回')
-    expect(screen.getByTestId('weekly-kcal')).toHaveTextContent('0kcal')
-  })
-
-  test('says when the calories leave out sets that could not be estimated', async () => {
-    vi.mocked(listRecords).mockResolvedValue([session('1', '2026-12-22', [40, undefined])])
-    renderHome()
-
-    expect(await screen.findByTestId('weekly-kcal')).toHaveTextContent('40kcal')
-    expect(screen.getByText('推定できないセットは含みません')).toBeInTheDocument()
-  })
-
-  test('shows no estimate when no set of this week has one', async () => {
-    vi.mocked(listRecords).mockResolvedValue([session('1', '2026-12-22', [undefined])])
-    renderHome()
-
-    expect(await screen.findByTestId('weekly-kcal')).toHaveTextContent('推定なし')
-    expect(screen.getByTestId('weekly-sessions')).toHaveTextContent('1回')
-  })
-
-  test('does not show a misleading zero when the records could not be loaded', async () => {
-    vi.mocked(listRecords).mockRejectedValue(new Error('network'))
-    renderHome()
-
-    expect(await screen.findByText(/まだ記録がありません/)).toBeInTheDocument()
+    const link = await screen.findByRole('link', { name: /カレンダーを開く/ })
+    expect(link).toHaveAttribute('href', '/calendar')
+    expect(screen.getByRole('heading', { name: '2026年12/21〜12/27' })).toBeInTheDocument()
+    await waitFor(() => expect(link.querySelector('[data-date="2026-12-23"]')).toHaveAttribute('data-trained', 'true'))
+    expect(link.querySelector('[data-date="2026-12-22"]')).not.toHaveAttribute('data-trained')
+    // the days are not links of their own: the whole calendar goes to the calendar page
+    expect(within(link).queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /前の/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('今週のトレーニング')).not.toBeInTheDocument()
     expect(screen.queryByTestId('weekly-sessions')).not.toBeInTheDocument()
+    // the day counts belong to the calendar page, not the home
+    expect(screen.queryByTestId('calendar-month-days')).not.toBeInTheDocument()
+  })
+
+  test('is not shown to a user who is not logged in', async () => {
+    vi.mocked(getCurrentAccount).mockRejectedValue(new Error('unauthenticated'))
+    renderHome()
+
+    await screen.findByText('ログインしてください')
+    expect(screen.queryByRole('link', { name: /カレンダーを開く/ })).not.toBeInTheDocument()
+    expect(listRecordPage).not.toHaveBeenCalled()
+  })
+
+  test('switches between the week and the month', async () => {
+    renderHome()
+    await userEvent.click(await screen.findByRole('button', { name: '月' }))
+
+    expect(screen.getByRole('heading', { name: '2026年12月' })).toBeInTheDocument()
+    expect(vi.mocked(listRecordPage)).toHaveBeenLastCalledWith({ from: '2026-12-01', to: '2026-12-31' }, 0, 100)
+    expect(screen.getByRole('link', { name: /カレンダーを開く/ }).querySelectorAll('tbody tr')).toHaveLength(5)
   })
 })
 
