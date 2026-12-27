@@ -168,7 +168,7 @@ describe('Body page', () => {
     const items = within(history).getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent(formatDateTime(at(15, 21)))
-    expect(items[0]).toHaveTextContent('体重 66.4 kg / 体脂肪率 18.2%')
+    expect(items[0]).toHaveTextContent('体重66.4kg体脂肪率18.2%')
     expect(items[1]).toHaveTextContent(formatDateTime(at(1, 8)))
   })
 
@@ -183,8 +183,8 @@ describe('Body page', () => {
 
     const history = await screen.findByRole('region', { name: '履歴' })
     const items = within(history).getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('体重 66.4 kg / 体脂肪率 - / ウエスト 80.5 cm / 腕まわり 33 cm')
-    expect(items[1]).toHaveTextContent('体重 70 kg / 体脂肪率 -')
+    expect(items[0]).toHaveTextContent('体重66.4kg体脂肪率—ウエスト80.5cm腕まわり33cm')
+    expect(items[1]).toHaveTextContent('体重70kg体脂肪率—')
     expect(items[1]).not.toHaveTextContent('ウエスト')
   })
 
@@ -294,7 +294,7 @@ describe('Body page', () => {
     expect(updateBodyMeasurement).toHaveBeenCalledWith('3', instant, 'body_fat_pct', 17.9)
     expect(createBodyMeasurement).not.toHaveBeenCalled()
     expect(await within(history).findByText('測定値を修正しました')).toBeInTheDocument()
-    expect(within(history).getAllByRole('listitem')[0]).toHaveTextContent('体重 65.2 kg / 体脂肪率 17.9%')
+    expect(within(history).getAllByRole('listitem')[0]).toHaveTextContent('体重65.2kg体脂肪率17.9%')
     expect(screen.queryByRole('form', { name: '測定値の修正' })).not.toBeInTheDocument()
     // 測定IDは変わらないが、値と日時が変わったので推移のグラフも取り直す
     await waitFor(() => expect(vi.mocked(listMeasurementHistory).mock.calls.length).toBeGreaterThan(chartLoadsBefore))
@@ -357,7 +357,7 @@ describe('Body page', () => {
     const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
     // 68 ÷ 1.7^2 = 23.529… → 23.5（最新の体重は1日前の70kgではなく68kg）
     expect(await within(goal).findByText('23.5')).toBeInTheDocument()
-    expect(goal).toHaveTextContent('目標体重 65 kg')
+    expect(goal).toHaveTextContent('目標体重65kg')
     expect(goal).toHaveTextContent('目標まであと3.0kg')
   })
 

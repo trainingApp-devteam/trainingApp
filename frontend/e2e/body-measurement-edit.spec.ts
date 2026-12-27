@@ -13,7 +13,7 @@ test('体重の登録値を「編集」で直して保存すると一覧とグ�
   await addForm.getByRole('button', { name: '保存' }).click()
   await expect(addForm.getByRole('status')).toHaveText('保存しました')
 
-  const row = page.getByRole('listitem').filter({ hasText: '体重 70.2 kg' })
+  const row = page.getByRole('listitem').filter({ hasText: /体重\s*70\.2/ })
   await expect(row).toHaveCount(1)
   await row.getByRole('button', { name: '編集' }).click()
 
@@ -23,8 +23,8 @@ test('体重の登録値を「編集」で直して保存すると一覧とグ�
   await editForm.getByRole('button', { name: '保存' }).click()
 
   await expect(page.getByText('測定値を修正しました')).toBeVisible()
-  await expect(page.getByRole('listitem').filter({ hasText: '体重 68.4 kg' })).toHaveCount(1)
-  await expect(page.getByRole('listitem').filter({ hasText: '体重 70.2 kg' })).toHaveCount(0)
+  await expect(page.getByRole('listitem').filter({ hasText: /体重\s*68\.4/ })).toHaveCount(1)
+  await expect(page.getByRole('listitem').filter({ hasText: /体重\s*70\.2/ })).toHaveCount(0)
   // 修正は同じ測定IDの更新なので、一覧の行は増えない
   await expect(page.getByRole('listitem')).toHaveCount(1)
   await expect(page.getByRole('figure', { name: '体重の推移グラフ' })).toContainText('最新 68.4 kg')

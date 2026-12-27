@@ -47,7 +47,7 @@ export default function CategoryStats(): JSX.Element {
   const maxSets = Math.max(1, ...(stats ?? []).map((stat) => stat.setCount))
 
   return (
-    <section className={ui.card} aria-label="部位別">
+    <section className={`${ui.card} !p-4`} aria-label="部位別">
       <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <h3 className="text-lg font-semibold text-gray-100">部位別</h3>
         <div>
@@ -72,7 +72,7 @@ export default function CategoryStats(): JSX.Element {
         <div className="rounded-lg bg-black/20 p-4 text-sm text-gray-300">この期間に部位別の記録はありません。期間を変えてください。</div>
       )}
       {!loading && stats && stats.length > 0 && (
-        <ul className="space-y-5">
+        <ul className="space-y-2">
           {stats.map((stat) => <CategoryRow key={stat.category} stat={stat} maxSets={maxSets} />)}
         </ul>
       )}
@@ -88,8 +88,8 @@ function CategoryRow({ stat, maxSets }: { stat: CategoryStat; maxSets: number })
     : [['セット数', formatNumber(stat.setCount)], ['トレーニング量(kg)', formatNumber(stat.volumeKg)], ['回数', formatNumber(stat.totalReps)]]
 
   return (
-    <li>
-      <div className="mb-1 text-sm font-medium text-gray-100">{stat.category}</div>
+    <li className={`${ui.panel} !p-3`}>
+      <div className="mb-1 font-semibold text-gray-100">{stat.category}</div>
       <div className="h-3 w-full rounded-full bg-black/30" aria-hidden="true">
         <div className="h-3 rounded-full bg-indigo-400" style={{ width: `${(stat.setCount / maxSets) * 100}%` }} />
       </div>
