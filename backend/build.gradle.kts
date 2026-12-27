@@ -34,7 +34,7 @@ dependencies {
     // Gradle 9 は JUnit Platform ランチャーを自動で読み込まないため、明示する
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // 統合テストを実際のPostgreSQLで実行する（Docker不要。H2のPostgreSQL互換モードでは検出できない非互換を防ぐ）
-    testImplementation("io.zonky.test:embedded-postgres:2.1.0")
+    testImplementation("io.zonky.test:embedded-postgres:2.2.3")
 }
 
 tasks.withType<Test> {
