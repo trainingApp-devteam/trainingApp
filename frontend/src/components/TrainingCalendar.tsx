@@ -63,7 +63,7 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
 }
 
 // 週・月のカレンダー。compact のとき（ホーム用）は日数の集計と前後の移動を出さず、マスを小さくする。
-// 日を押すとその日の記録を下に出し、/calendar へのリンクを添える
+// 記録のある日は押せる（1件なら記録の詳細へ、複数件ならその日の一覧を下に出す）。/calendar へのリンクを添える
 export default function TrainingCalendar({ compact = false, initialView = 'month' }: { compact?: boolean; initialView?: View }): JSX.Element {
   const [today] = useState(() => new Date())
   const todayString = localDateString(today)
@@ -138,24 +138,11 @@ export default function TrainingCalendar({ compact = false, initialView = 'month
               const day = Number(date.slice(8))
               const items = byDate.get(date)
               const current = date === todayString
-              const ring = selected === date ? ' ring-2 ring-white' : current ? ' ring-2 ring-amber-300' : ''
+              const ring = current ? ' ring-2 ring-amber-300' : ''
               const label = `${formatShortDate(date)}${current ? ' 今日' : ''}`
               return (
                 <td key={column} className="p-0">
-                  {compact ? (
-                    // ホームでは、どの日もボタンにして、押した日の記録をカレンダーの下に出す
-                    <button
-                      type="button"
-                      data-date={date}
-                      data-trained={items ? 'true' : undefined}
-                      onClick={() => setSelected(selected === date ? null : date)}
-                      aria-pressed={selected === date}
-                      aria-label={`${label} の記録を表示`}
-                      className={`${cell} ${items ? trainedLink : 'text-gray-300 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-300'}${ring}`}
-                    >
-                      {day}
-                    </button>
-                  ) : !items ? (
+                  {!items ? (
                     <div data-date={date} className={`${cell} text-gray-300${ring}`}>{day}</div>
                   ) : items.length === 1 ? (
                     <Link to={`/history/${items[0].id}`} aria-label={`${label} の記録を見る`} className={`${cell} ${trainedLink}${ring}`}>{day}</Link>
@@ -205,25 +192,21 @@ export default function TrainingCalendar({ compact = false, initialView = 'month
         {!records && !error && <div role="status" className="mb-2 text-sm text-gray-300">読み込み中...</div>}
         {table}
 
-        {selected && (records || selectedRecords.length > 0) && (
+        {selected && selectedRecords.length > 0 && (
           <section className="mt-4" aria-label={`${formatShortDate(selected)}の記録`}>
             <h4 className="mb-2 font-semibold text-gray-100">{formatShortDate(selected)}の記録</h4>
-            {selectedRecords.length === 0 ? (
-              <p className="rounded-lg bg-black/20 p-3 text-gray-300">この日の記録はありません。</p>
-            ) : (
-              <ul className="space-y-2">
-                {selectedRecords.map((record) => {
-                  const summary = summarizeRecord(record)
-                  return (
-                    <li key={record.id}>
-                      <Link to={`/history/${record.id}`} className="block rounded-lg bg-black/20 p-3 text-gray-100 hover:bg-white/10">
-                        {summary.groups.join('・')}　{summary.exerciseCount}種目・{summary.setCount}セット
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            <ul className="space-y-2">
+              {selectedRecords.map((record) => {
+                const summary = summarizeRecord(record)
+                return (
+                  <li key={record.id}>
+                    <Link to={`/history/${record.id}`} className="block rounded-lg bg-black/20 p-3 text-gray-100 hover:bg-white/10">
+                      {summary.groups.join('・')}　{summary.exerciseCount}種目・{summary.setCount}セット
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
           </section>
         )}
 

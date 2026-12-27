@@ -155,9 +155,10 @@ describe('Home page calendar', () => {
     expect(link).toHaveAttribute('href', '/calendar')
     expect(screen.getByRole('heading', { name: '2026年12/21〜12/27' })).toBeInTheDocument()
     const table = screen.getByRole('table', { name: /カレンダー/ })
-    await waitFor(() => expect(table.querySelector('[data-date="2026-12-23"]')).toHaveAttribute('data-trained', 'true'))
-    expect(table.querySelector('[data-date="2026-12-22"]')).not.toHaveAttribute('data-trained')
-    expect(within(table).queryByRole('link')).not.toBeInTheDocument()
+    // a day with one record goes straight to the record; a day without one is not clickable
+    expect(await within(table).findByRole('link', { name: '12/23(水) 今日 の記録を見る' })).toHaveAttribute('href', '/history/4')
+    expect(table.querySelector('[data-date="2026-12-22"]')).toBeInTheDocument()
+    expect(within(table).getAllByRole('link')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /前の/ })).not.toBeInTheDocument()
     expect(screen.queryByText('今週のトレーニング')).not.toBeInTheDocument()
     expect(screen.queryByTestId('weekly-sessions')).not.toBeInTheDocument()
@@ -165,16 +166,15 @@ describe('Home page calendar', () => {
     expect(screen.queryByTestId('calendar-month-days')).not.toBeInTheDocument()
   })
 
-  test('shows the records of the day that is clicked', async () => {
+  test('lists the records of a day that has more than one, each linking to its detail', async () => {
+    vi.mocked(listRecordPage).mockResolvedValue({
+      items: [record('4', '2026-12-23'), record('3', '2026-12-22'), record('2', '2026-12-22')], page: 0, totalPages: 1, totalElements: 3,
+    })
     renderHome()
 
-    await userEvent.click(await screen.findByRole('button', { name: '12/23(水) 今日 の記録を表示' }))
-    const section = await screen.findByRole('region', { name: '12/23(水)の記録' })
-    expect(within(section).getByRole('link', { name: /1種目・1セット/ })).toHaveAttribute('href', '/history/4')
-
-    await userEvent.click(screen.getByRole('button', { name: '12/22(火) の記録を表示' }))
-    expect(screen.getByRole('region', { name: '12/22(火)の記録' })).toHaveTextContent('この日の記録はありません')
-    expect(screen.queryByRole('region', { name: '12/23(水)の記録' })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: '12/22(火) の記録2件を表示' }))
+    const section = await screen.findByRole('region', { name: '12/22(火)の記録' })
+    expect(within(section).getAllByRole('link', { name: /1種目・1セット/ }).map((link) => link.getAttribute('href'))).toEqual(['/history/3', '/history/2'])
   })
 
   test('is not shown to a user who is not logged in', async () => {
