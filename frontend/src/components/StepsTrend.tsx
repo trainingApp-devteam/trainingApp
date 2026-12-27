@@ -3,6 +3,7 @@ import { getStepStatistics, StepStatistics } from '../api/statistics'
 import LineChart from './LineChart'
 import PeriodSelect, { Period, periodStart } from './PeriodSelect'
 import { localDateString } from '../utils/date'
+import { useHealthSyncCount } from '../utils/healthSync'
 import { ui } from '../styles/ui'
 
 // 取り込める最大の期間（APIの上限は366日）
@@ -20,6 +21,7 @@ export default function StepsTrend(): JSX.Element | null {
   const [everHadSteps, setEverHadSteps] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const synced = useHealthSyncCount()
 
   useEffect(() => {
     let cancelled = false
@@ -35,7 +37,7 @@ export default function StepsTrend(): JSX.Element | null {
       .catch((e) => { if (!cancelled) { setData(null); setError(e instanceof Error ? e.message : '歩数を取得できませんでした') } })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [period])
+  }, [period, synced])
 
   // 一度も歩数が見つからず、エラーもないときは、何も出さない（連携していない人の画面を散らかさない）
   if (!everHadSteps && !error && (loading || (data !== null && data.days.length === 0))) return null

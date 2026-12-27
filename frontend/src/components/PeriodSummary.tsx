@@ -3,6 +3,7 @@ import { getPeriodSummary, PeriodSummary as Summary } from '../api/statistics'
 import { listMeasurementHistory } from '../api/bodyMeasurements'
 import { SUMMARY_PERIODS, SummaryPeriod, summaryRanges, weightChangeInRange, WeightChange } from '../utils/summaryPeriods'
 import { ui } from '../styles/ui'
+import { useHealthSyncCount } from '../utils/healthSync'
 
 type Loaded = { current: Summary; previous: Summary; weight: WeightChange | null }
 
@@ -31,6 +32,7 @@ export default function PeriodSummary(): JSX.Element {
   const [data, setData] = useState<Loaded | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const synced = useHealthSyncCount()
 
   useEffect(() => {
     let cancelled = false
@@ -52,7 +54,7 @@ export default function PeriodSummary(): JSX.Element {
       .catch((e) => { if (!cancelled) { setData(null); setError(e instanceof Error ? e.message : 'まとめを取得できませんでした') } })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [period])
+  }, [period, synced])
 
   const selected = SUMMARY_PERIODS.find((item) => item.value === period)!
   const previousLabel = selected.previousLabel

@@ -8,6 +8,7 @@ import { formatDateTime, localDateTimeInputValue } from '../utils/date'
 import { movingAverage } from '../utils/movingAverage'
 import { formatMeasurementValue, MEASUREMENT_FIELDS } from '../utils/measurementFields'
 import { ui } from '../styles/ui'
+import { useHealthSyncCount } from '../utils/healthSync'
 
 // values は同じ測定日時の測定値（項目ごとに、値と測定ID。修正ではこのIDを上書きする）
 type Measurement = { id: string; ids: string[]; measuredAt: string; values: Partial<Record<MeasurementType, { value: number; id: string }>> }
@@ -282,6 +283,7 @@ export default function Body(): JSX.Element {
   const [loading, setLoading] = useState(true)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editMessage, setEditMessage] = useState<string | null>(null)
+  const synced = useHealthSyncCount()
 
   async function refresh() {
     setLoading(true)
@@ -290,7 +292,8 @@ export default function Body(): JSX.Element {
     finally { setLoading(false) }
   }
 
-  useEffect(() => { refresh() }, [])
+  // 自動の取り込みが済んだら、体重を読み直す
+  useEffect(() => { refresh() }, [synced])
 
   // 一覧は測定日時の新しい順なので、最初に体重がある行が最新の体重
   const latestWeight = items.find((item) => item.values.weight_kg !== undefined)?.values.weight_kg?.value ?? null

@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import { getStepStatistics, StepDay } from '../api/statistics'
 import { localDateString } from '../utils/date'
+import { useHealthSyncCount } from '../utils/healthSync'
 import { formatMonthDayWithWeekday } from '../utils/weeklySummary'
 
 // 取り込んだ歩数のうち、直近7日で最新の1日分と消費カロリーの目安（ホーム用）。歩数がない・取得できないときは何も出さない
 export default function RecentSteps(): JSX.Element | null {
   const [day, setDay] = useState<StepDay | null>(null)
+  const synced = useHealthSyncCount()
 
   useEffect(() => {
     let cancelled = false
@@ -15,7 +17,7 @@ export default function RecentSteps(): JSX.Element | null {
       .then((result) => { if (!cancelled) setDay(result.days.length > 0 ? result.days[result.days.length - 1] : null) })
       .catch(() => { if (!cancelled) setDay(null) })
     return () => { cancelled = true }
-  }, [])
+  }, [synced])
 
   if (day === null) return null
 
