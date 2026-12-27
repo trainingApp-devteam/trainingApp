@@ -103,7 +103,7 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
   }
 
   return (
-    <section className={ui.card} aria-labelledby="google-health-heading">
+    <section className={`${ui.card} !p-4`} aria-labelledby="google-health-heading">
       <h3 id="google-health-heading" className={ui.cardTitle}>Google Healthと連携</h3>
       <p className={`mb-3 ${ui.muted}`}>
         Google Health（旧Fitbit）に記録した体重・身長・歩数を取り込みます。読み取りだけを許可し、取り込むのはこの3つだけです。いつでも解除できます。

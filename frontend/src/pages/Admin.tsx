@@ -4,6 +4,7 @@ import { approveUser, issueInvitation, listPendingUsers, PendingUser, rejectUser
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
+import { PageContainer, PageHeader } from '../components/Layout'
 
 const DEFAULT_EXPIRES_IN_DAYS = 7
 const MAX_EXPIRES_IN_DAYS = 30
@@ -17,24 +18,24 @@ export default function Admin(): JSX.Element {
 
   if (account?.role !== 'ADMIN') {
     return (
-      <div className="container mx-auto px-4 py-10">
-        <h2 className="text-2xl font-semibold mb-4">管理</h2>
-        <div className={`max-w-md ${ui.card}`}>
+      <PageContainer>
+        <PageHeader title="管理" />
+        <div className={`${ui.card} !p-4`}>
           <p className={ui.muted}>この画面は管理者（Admin）だけが利用できます。</p>
           <Link to="/" className={`mt-4 inline-block ${ui.link}`}>ホームへ戻る</Link>
         </div>
-      </div>
+      </PageContainer>
     )
   }
 
   return (
-    <div className="container mx-auto px-4 py-10">
-      <h2 className="text-2xl font-semibold mb-4">管理</h2>
-      <div className="max-w-2xl space-y-4">
-        <InvitationForm />
+    <PageContainer>
+      <PageHeader title="管理" />
+      <div className="space-y-4">
         <PendingUsersPanel />
+        <InvitationForm />
       </div>
-    </div>
+    </PageContainer>
   )
 }
 
@@ -88,7 +89,7 @@ function InvitationForm(): JSX.Element {
   }
 
   return (
-    <section className={ui.card} aria-labelledby="admin-invitation-heading">
+    <section className={`${ui.card} !p-4`} aria-labelledby="admin-invitation-heading">
       <h3 id="admin-invitation-heading" className={ui.cardTitle}>招待の発行</h3>
       {/* 範囲の検査は画面の案内文で出す（ブラウザ標準の吹き出しにしない） */}
       <form onSubmit={issue} noValidate className="flex flex-wrap items-end gap-3">
@@ -172,23 +173,23 @@ function PendingUsersPanel(): JSX.Element {
   }
 
   return (
-    <section className={ui.card} aria-labelledby="admin-pending-heading">
+    <section className={`${ui.card} !p-4`} aria-labelledby="admin-pending-heading">
       <h3 id="admin-pending-heading" className={ui.cardTitle}>承認待ちの申請</h3>
       {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
       {message && <div role="status" className={`mb-3 ${ui.success}`}>{message}</div>}
       {users === null && !error && <p className={ui.muted}>読み込み中...</p>}
       {users !== null && users.length === 0 && <p className={ui.muted}>承認待ちの申請はありません。</p>}
       {users !== null && users.length > 0 && (
-        <ul className="divide-y divide-white/10">
+        <ul className="space-y-2">
           {users.map((user) => {
             const name = user.displayName || user.username
             const busy = busyId === user.id
             return (
-              <li key={user.id} className="py-3">
-                <p className="font-medium text-gray-100">{name}</p>
+              <li key={user.id} className={`${ui.panel} !p-3`}>
+                <p className="font-semibold text-gray-100">{name}</p>
                 <p className={`mb-2 ${ui.muted}`}>ユーザー名: {user.username} ／ 申請日時: {formatDateTime(user.createdAt)}</p>
                 {confirming?.id === user.id ? (
-                  <div className={ui.panel}>
+                  <div className="border-t border-white/10 pt-2">
                     <p className="mb-2 text-gray-100">
                       {confirming.action === 'approve'
                         ? `「${name}」を承認します。承認すると本人がログインできるようになります。`
@@ -199,17 +200,17 @@ function PendingUsersPanel(): JSX.Element {
                         type="button"
                         disabled={busy}
                         onClick={() => decide(user, confirming.action)}
-                        className={confirming.action === 'approve' ? ui.btnSuccess : ui.btnDanger}
+                        className={`${confirming.action === 'approve' ? ui.btnSuccess : ui.btnDanger} ${ui.btnSmall}`}
                       >
                         {confirming.action === 'approve' ? '承認する' : '却下する'}
                       </button>
-                      <button type="button" disabled={busy} onClick={() => setConfirming(null)} className={ui.btnSecondary}>やめる</button>
+                      <button type="button" disabled={busy} onClick={() => setConfirming(null)} className={`${ui.btnSecondary} ${ui.btnSmall}`}>やめる</button>
                     </div>
                   </div>
                 ) : (
                   <div className="flex gap-2">
-                    <button type="button" disabled={busy} onClick={() => setConfirming({ id: user.id, action: 'approve' })} className={ui.btnSuccess}>承認</button>
-                    <button type="button" disabled={busy} onClick={() => setConfirming({ id: user.id, action: 'reject' })} className={ui.btnDanger}>却下</button>
+                    <button type="button" disabled={busy} onClick={() => setConfirming({ id: user.id, action: 'approve' })} className={`${ui.btnSuccess} ${ui.btnSmall}`}>承認</button>
+                    <button type="button" disabled={busy} onClick={() => setConfirming({ id: user.id, action: 'reject' })} className={`${ui.btnDanger} ${ui.btnSmall}`}>却下</button>
                   </div>
                 )}
               </li>
