@@ -16,7 +16,7 @@ vi.mock('../../api/exercises', () => ({
 }))
 
 const records = [
-  { id: '2', date: '2026-10-13', exerciseId: '5', sets: [{ exerciseId: '5', exerciseName: 'チェストプレス', type: 'reps', reps: 10, weight: 40, estimatedCaloriesKcal: 3.15 }, { exerciseId: '5', type: 'reps', reps: 8, estimatedCaloriesKcal: 1.5 }] },
+  { id: '2', date: '2026-10-13', exerciseId: '5', sets: [{ exerciseId: '5', exerciseName: 'チェストプレス', exerciseGroup: '胸', type: 'reps', reps: 10, weight: 40, estimatedCaloriesKcal: 3.15 }, { exerciseId: '5', type: 'reps', reps: 8, estimatedCaloriesKcal: 1.5 }] },
   { id: '1', date: '2026-10-12', exerciseId: '5', sets: [{ exerciseId: '5', type: 'time', timeSeconds: 600 }] },
 ]
 const third = { id: '0', date: '2026-10-01', exerciseId: '7', sets: [{ exerciseId: '7', type: 'reps', reps: 12, weight: 60 }] }
@@ -30,13 +30,19 @@ describe('History page', () => {
   })
   afterEach(() => { vi.restoreAllMocks() })
 
-  test('lists records with calorie totals only where estimates exist', async () => {
+  test('shows each record with the same date, tags and summary as the detail page', async () => {
     render(<MemoryRouter><History /></MemoryRouter>)
 
-    expect(await screen.findByText(/2026-10-13 — チェストプレス/)).toBeInTheDocument()
-    expect(screen.getByText(/推定消費カロリー: 4.65 kcal/)).toBeInTheDocument()
-    expect(screen.getAllByText(/推定消費カロリー/)).toHaveLength(1)
-    expect(screen.getByText(/600秒/)).toBeInTheDocument()
+    const first = (await screen.findByText('2026年10月13日（火）')).closest('li') as HTMLElement
+    expect(within(first).getByRole('heading', { name: 'チェストプレス' })).toBeInTheDocument()
+    expect(within(first).getByText('胸')).toBeInTheDocument()
+    expect(within(first).getByText('40kg × 10回')).toBeInTheDocument()
+    expect(within(first).getByText('400')).toBeInTheDocument()
+    expect(within(first).getByText('5')).toBeInTheDocument()
+    const second = screen.getByText('2026年10月12日（月）').closest('li') as HTMLElement
+    expect(within(second).getByText('600秒')).toBeInTheDocument()
+    expect(within(second).getByText('種目数')).toBeInTheDocument()
+    expect(within(second).getByText('—')).toBeInTheDocument()
   })
 
   test('deletes a record after confirmation and reloads from the first page', async () => {
@@ -45,11 +51,11 @@ describe('History page', () => {
     vi.mocked(listRecordPage).mockResolvedValueOnce(page(records)).mockResolvedValueOnce(page([records[1]]))
     render(<MemoryRouter><History /></MemoryRouter>)
 
-    const row = (await screen.findByText(/2026-10-13 — チェストプレス/)).closest('li') as HTMLElement
+    const row = (await screen.findByText('2026年10月13日（火）')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: '削除' }))
 
     expect(deleteRecord).toHaveBeenCalledWith('2')
-    await waitFor(() => expect(screen.queryByText(/2026-10-13 — チェストプレス/)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('2026年10月13日（火）')).not.toBeInTheDocument())
     expect(listRecordPage).toHaveBeenLastCalledWith({ from: '', to: '', exerciseId: '' }, 0, 20)
   })
 
@@ -58,7 +64,7 @@ describe('History page', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<MemoryRouter><History /></MemoryRouter>)
 
-    const row = (await screen.findByText(/2026-10-13 — チェストプレス/)).closest('li') as HTMLElement
+    const row = (await screen.findByText('2026年10月13日（火）')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: '削除' }))
 
     expect(deleteRecord).not.toHaveBeenCalled()
@@ -67,7 +73,7 @@ describe('History page', () => {
   test('sends the chosen period and exercise to the API as the filter', async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><History /></MemoryRouter>)
-    await screen.findByText(/2026-10-13 — チェストプレス/)
+    await screen.findByText('2026年10月13日（火）')
     expect(listRecordPage).toHaveBeenLastCalledWith({ from: '', to: '', exerciseId: '' }, 0, 20)
 
     fireEvent.change(screen.getByLabelText('開始日'), { target: { value: '2026-10-01' } })
@@ -80,7 +86,7 @@ describe('History page', () => {
 
   test('does not query when the start date is after the end date', async () => {
     render(<MemoryRouter><History /></MemoryRouter>)
-    await screen.findByText(/2026-10-13 — チェストプレス/)
+    await screen.findByText('2026年10月13日（火）')
     const callsBefore = vi.mocked(listRecordPage).mock.calls.length
 
     fireEvent.change(screen.getByLabelText('開始日'), { target: { value: '2026-10-31' } })
@@ -98,12 +104,12 @@ describe('History page', () => {
       .mockResolvedValueOnce({ items: [third], page: 1, totalPages: 2, totalElements: 3 } as any)
     render(<MemoryRouter><History /></MemoryRouter>)
 
-    await screen.findByText(/2026-10-13 — チェストプレス/)
+    await screen.findByText('2026年10月13日（火）')
     expect(screen.getByText('合計 3 件（2 件表示中）')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'さらに表示' }))
 
-    expect(await screen.findByText(/2026-10-01 — レッグプレス/)).toBeInTheDocument()
-    expect(screen.getByText(/2026-10-13 — チェストプレス/)).toBeInTheDocument()
+    expect(await screen.findByText('2026年10月1日（木）')).toBeInTheDocument()
+    expect(screen.getByText('2026年10月13日（火）')).toBeInTheDocument()
     expect(listRecordPage).toHaveBeenLastCalledWith({ from: '', to: '', exerciseId: '' }, 1, 20)
     expect(screen.queryByRole('button', { name: 'さらに表示' })).not.toBeInTheDocument()
   })
@@ -114,11 +120,11 @@ describe('History page', () => {
       pageNo === 0 ? page(records, 3, 5) : { items: [third], page: 1, totalPages: 3, totalElements: 5 } as any
     ))
     render(<MemoryRouter><History /></MemoryRouter>)
-    await screen.findByText(/2026-10-13 — チェストプレス/)
+    await screen.findByText('2026年10月13日（火）')
 
     fireEvent.change(screen.getByLabelText('終了日'), { target: { value: '2026-10-31' } })
     await waitFor(() => expect(listRecordPage).toHaveBeenLastCalledWith({ from: '', to: '2026-10-31', exerciseId: '' }, 0, 20))
-    await screen.findByText(/2026-10-13 — チェストプレス/)
+    await screen.findByText('2026年10月13日（火）')
 
     await user.click(screen.getByRole('button', { name: 'さらに表示' }))
     await waitFor(() => expect(listRecordPage).toHaveBeenLastCalledWith({ from: '', to: '2026-10-31', exerciseId: '' }, 1, 20))

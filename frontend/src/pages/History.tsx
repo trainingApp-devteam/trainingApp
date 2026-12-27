@@ -4,8 +4,56 @@ import type { PersonalBest } from '../utils/personalBest'
 import { listRecordPage, deleteRecord, RecordFilter, RecordItem, SetItem } from '../api/records'
 import { searchExercises, Exercise } from '../api/exercises'
 import { ui } from '../styles/ui'
+import { SET_KIND_LABELS } from '../components/record/recordUtils'
+import { formatRecordDate, groupByExercise, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
+import { bestsOfSets } from '../utils/personalBest'
+import { summarizeRecord } from '../utils/recordSummary'
 
 const pageSize = 20
+
+function setLabel(set: SetItem): string {
+  const amount = set.type === 'reps' ? `${set.reps}回` : `${set.timeSeconds}秒`
+  return set.weight ? `${set.weight}kg × ${amount}` : amount
+}
+
+// 1件分の記録。記録詳細と同じ部品（部位のタグ、3つのまとめ）を使い、セットは種目ごとに短くまとめる
+function RecordCard({ record, onDelete }: { record: RecordItem; onDelete: () => void }): JSX.Element {
+  const summary = summarizeRecord(record)
+  const date = formatRecordDate(record.date)
+  return (
+    <article className={`${ui.card} !p-4 space-y-3`} aria-label={`${date}の記録`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="whitespace-nowrap text-base font-semibold text-gray-100 sm:text-lg">
+          <Link className="hover:underline" to={`/history/${record.id}`}><time dateTime={record.date}>{date}</time></Link>
+        </h3>
+        <div className="ml-auto flex shrink-0 gap-1.5">
+          <Link to={`/history/${record.id}`} className={`${ui.btnPrimary} ${ui.btnSmall}`}>詳細</Link>
+          <button type="button" onClick={onDelete} className={`${ui.btnDanger} ${ui.btnSmall}`}>削除</button>
+        </div>
+      </div>
+      <GroupTags groups={summary.groups} />
+      <SummaryTiles summary={summary} volumeKg={bestsOfSets(record.sets).volumeKg} />
+      <div className="divide-y divide-white/10 border-t border-white/10">
+        {groupByExercise(record.sets).map((block) => (
+          <div key={`${block.key}-${block.sets[0].index}`} className="pt-2 [&:not(:last-child)]:pb-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <h4 className="font-semibold text-gray-100">{block.name}</h4>
+              <span className="shrink-0 text-sm text-gray-300">{block.sets.length}セット</span>
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {block.sets.map(({ set, index }) => (
+                <span key={index} className="rounded-md bg-black/20 px-2 py-0.5 text-sm tabular-nums text-gray-100 ring-1 ring-white/10">
+                  {set.kind && <span className="mr-1 text-xs text-amber-200">{SET_KIND_LABELS[set.kind]}</span>}
+                  {setLabel(set)}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </article>
+  )
+}
 
 export default function History(): JSX.Element {
   // 記録を保存した直後だけ、記録画面から自己ベストが渡される
@@ -21,7 +69,6 @@ export default function History(): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   // 条件を変えたあとに届いた古い応答を捨てるための番号
   const generation = useRef(0)
-  const exMap = Object.fromEntries(exercises.map((e) => [e.id, e.name]))
 
   useEffect(() => {
     searchExercises().then(setExercises).catch((err) => setError(err.message || '失敗'))
@@ -96,14 +143,9 @@ export default function History(): JSX.Element {
     }
   }
 
-  function renderSet(s: SetItem) {
-    if (s.type === 'reps') return `${s.reps}回${s.weight ? ` × ${s.weight}kg` : ''}`
-    return `${s.timeSeconds}秒${s.weight ? ` × ${s.weight}kg` : ''}`
-  }
-
   return (
-    <div className="container mx-auto px-4 py-10">
-      <h2 className="text-2xl font-semibold mb-4">履歴</h2>
+    <div className="container mx-auto max-w-2xl px-4 pb-6">
+      <h2 className="mb-3 text-2xl font-semibold">履歴</h2>
       {personalBests.length > 0 && (
         <div role="status" className="mb-4 rounded-2xl bg-amber-400/15 p-4 ring-1 ring-amber-300/50">
           <p className="font-semibold text-amber-200">自己ベストを更新しました</p>
@@ -112,8 +154,8 @@ export default function History(): JSX.Element {
           </ul>
         </div>
       )}
-      <div className="p-6 bg-white/5 rounded-lg">
-        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="space-y-4">
+        <div className={`${ui.card} !p-4 grid gap-3 sm:grid-cols-3`}>
           <div>
             <label htmlFor="history-from" className={ui.label}>開始日</label>
             <input id="history-from" type="date" value={filter.from} onChange={(e) => setFilter({ ...filter, from: e.target.value })} className={ui.input} />
@@ -131,29 +173,19 @@ export default function History(): JSX.Element {
           </div>
         </div>
         {loading && <div>読み込み中...</div>}
-        {error && <div role="alert" className="mb-3 text-red-400">{error}</div>}
-        {!loading && items.length === 0 && !error && <div>記録がありません。</div>}
+        {error && <div role="alert" className={ui.error}>{error}</div>}
+        {!loading && items.length === 0 && !error && <div className={`${ui.panel} text-gray-200`}>記録がありません。</div>}
 
         {!loading && items.length > 0 && (
           <>
-            <ul className="space-y-3">
+            <ul className="space-y-4" aria-label="記録一覧">
               {items.map((it) => (
-                <li key={it.id} className="flex items-center justify-between bg-gray-800/40 p-3 rounded">
-                  <div>
-                    <div className="font-medium"><Link className="underline" to={`/history/${it.id}`}>{it.date} — {exMap[it.exerciseId] || it.exerciseId}</Link></div>
-                    <div className="text-sm text-gray-300">{it.sets.map((s) => renderSet(s)).join(' | ')}</div>
-                    {it.sets.some((s) => s.estimatedCaloriesKcal !== undefined) && <div className="text-sm text-gray-400">推定消費カロリー: {Math.round(it.sets.reduce((sum, s) => sum + (s.estimatedCaloriesKcal ?? 0), 0) * 100) / 100} kcal（推定値）</div>}
-                  </div>
-                  <div className="flex gap-2">
-                    <Link to={`/history/${it.id}`} className="px-3 py-1 rounded bg-blue-600">詳細</Link>
-                    <button onClick={() => handleDelete(it.id)} className="px-3 py-1 rounded bg-red-700">削除</button>
-                  </div>
-                </li>
+                <li key={it.id}><RecordCard record={it} onDelete={() => handleDelete(it.id)} /></li>
               ))}
             </ul>
 
-            <div className="mt-4 flex items-center justify-between">
-              <div className="text-sm text-gray-300">合計 {totalElements} 件（{items.length} 件表示中）</div>
+            <div className="flex items-center justify-between gap-3">
+              <div className={ui.muted}>合計 {totalElements} 件（{items.length} 件表示中）</div>
               {page + 1 < totalPages && (
                 <button type="button" disabled={loadingMore} onClick={loadMore} className={`${ui.btnSecondary} ${ui.btnSmall}`}>
                   {loadingMore ? '読み込み中...' : 'さらに表示'}
