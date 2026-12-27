@@ -3,9 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { getRecord, updateRecord, withCalorieEstimates, RecordItem, SetItem } from '../api/records'
 import { canEstimate, searchExercises } from '../api/exercises'
 import { getLatestBodyWeight } from '../api/bodyMeasurements'
-import { SET_KIND_LABELS } from '../components/record/recordUtils'
 import SetKindSelect from '../components/record/SetKindSelect'
-import { ExerciseBlock, formatRecordDate, groupByExercise, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
+import { ExerciseTable, formatRecordDate, groupByExercise, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
+import { ActionBar, PageContainer, SectionCard } from '../components/Layout'
 import { bestsOfSets } from '../utils/personalBest'
 import { summarizeRecord } from '../utils/recordSummary'
 import { ui } from '../styles/ui'
@@ -14,45 +14,6 @@ type Draft = { date: string; note: string; sets: SetItem[] }
 
 function setValue(set: SetItem): number | undefined {
   return set.type === 'reps' ? set.reps : set.timeSeconds
-}
-
-// 1種目分のセットの表。値がどのセットにもない列は出さない
-function ExerciseTable({ block }: { block: ExerciseBlock }): JSX.Element {
-  const sets = block.sets.map(({ set }) => set)
-  const hasWeight = sets.some((set) => set.weight)
-  const hasRpe = sets.some((set) => set.rpe !== undefined)
-  const hasKcal = sets.some((set) => set.estimatedCaloriesKcal !== undefined)
-  const amountHeading = sets.every((set) => set.type === 'reps') ? '回数' : sets.every((set) => set.type === 'time') ? '時間' : '回数・時間'
-  const cell = 'px-1 py-2 text-right tabular-nums'
-  const head = 'px-1 pb-1 text-right text-xs font-medium text-gray-300'
-
-  return (
-    <table className="w-full" aria-label={`${block.name}のセット`}>
-      <thead>
-        <tr>
-          <th scope="col" className={`${head} !text-left`}>セット</th>
-          {hasWeight && <th scope="col" className={head}>重量</th>}
-          <th scope="col" className={head}>{amountHeading}</th>
-          {hasRpe && <th scope="col" className={head}>RPE</th>}
-          {hasKcal && <th scope="col" className={head}>kcal</th>}
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-white/10 border-t border-white/10">
-        {sets.map((set, i) => (
-          <tr key={i}>
-            <th scope="row" className="px-1 py-2 text-left font-normal text-gray-300">
-              <span className="tabular-nums">{i + 1}</span>
-              {set.kind && <span className="ml-2 whitespace-nowrap rounded-full bg-amber-400/20 px-2 py-0.5 text-xs text-amber-200">{SET_KIND_LABELS[set.kind]}</span>}
-            </th>
-            {hasWeight && <td className={`${cell} text-lg font-semibold text-gray-100`}>{set.weight ? <>{set.weight}<span className="ml-0.5 text-xs font-normal text-gray-300">kg</span></> : '—'}</td>}
-            <td className={`${cell} text-lg font-semibold text-gray-100`}>{setValue(set)}<span className="ml-0.5 text-xs font-normal text-gray-300">{set.type === 'reps' ? '回' : '秒'}</span></td>
-            {hasRpe && <td className={`${cell} text-gray-200`}>{set.rpe ?? '—'}</td>}
-            {hasKcal && <td className={`${cell} text-gray-300`}>{set.estimatedCaloriesKcal ?? '—'}</td>}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
 }
 
 export default function HistoryDetail(): JSX.Element {
@@ -154,7 +115,7 @@ export default function HistoryDetail(): JSX.Element {
   const volumeKg = bestsOfSets(item.sets).volumeKg
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 pb-6">
+    <PageContainer>
       <div className="mb-3 flex items-center justify-between gap-3">
         <button type="button" onClick={() => nav(-1)} className={`${ui.btnSecondary} ${ui.btnSmall}`}>← 戻る</button>
         {!draft && <button type="button" onClick={startEdit} className={`${ui.btnPrimary} ${ui.btnSmall}`}>編集</button>}
@@ -208,14 +169,13 @@ export default function HistoryDetail(): JSX.Element {
 
           <p className="text-sm text-gray-300">回数・時間を変更したセットの消費カロリーは、保存時に元のRPE（不明な場合は6）と最新の体重で再計算します。</p>
 
-          {/* スマホは下部タブの上、PCは画面の下端に固定し、長い記録でもスクロールせずに保存できるようにする */}
-          <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 rounded-2xl bg-gray-800 p-3 shadow-lg ring-1 ring-white/10 sm:bottom-3">
+          <ActionBar>
             {formError && <div role="alert" className={`mb-2 ${ui.error}`}>{formError}</div>}
             <div className="grid grid-cols-2 gap-3">
               <button type="button" disabled={saving} onClick={() => setDraft(null)} className={ui.btnSecondary}>キャンセル</button>
               <button type="button" disabled={saving} onClick={save} className={ui.btnSuccess}>{saving ? '保存中...' : '保存'}</button>
             </div>
-          </div>
+          </ActionBar>
         </div>
       ) : (
         <div className="mt-2 space-y-4">
@@ -228,16 +188,12 @@ export default function HistoryDetail(): JSX.Element {
             </div>
           )}
           {groupByExercise(item.sets).map((block) => (
-            <section key={`${block.key}-${block.sets[0].index}`} className={`${ui.card} !p-4`}>
-              <div className="mb-2 flex items-baseline justify-between gap-3">
-                <h3 className="text-lg font-semibold text-gray-100">{block.name}</h3>
-                <span className="shrink-0 text-sm text-gray-300">{block.sets.length}セット</span>
-              </div>
+            <SectionCard key={`${block.key}-${block.sets[0].index}`} title={block.name} aside={`${block.sets.length}セット`}>
               <ExerciseTable block={block} />
-            </section>
+            </SectionCard>
           ))}
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

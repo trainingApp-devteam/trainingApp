@@ -164,7 +164,7 @@ export default function MusicPlayer({ duckSignal = 0, playlistId = PLAYLIST_ID, 
     + `&enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(window.location.origin)}`
 
   return (
-    <section aria-labelledby="music-heading" className={ui.card}>
+    <section aria-labelledby="music-heading" className={`${ui.card} !p-4`}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 id="music-heading" className="text-lg font-semibold text-gray-100">音楽</h3>
         {opened && (

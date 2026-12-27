@@ -12,7 +12,7 @@ type Props = {
 // 記録画面のメモ欄。保存する前（実行中、または1種目ずつ実行で完了した種目があるとき）に表示する
 export default function NoteField({ value, onChange }: Props): JSX.Element {
   return (
-    <label className="mt-4 block max-w-2xl">
+    <label className={`${ui.card} !p-4 mt-4 block`}>
       <span className={ui.label}>メモ（任意）</span>
       <textarea
         aria-label="メモ"

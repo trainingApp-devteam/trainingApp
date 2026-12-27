@@ -18,7 +18,7 @@ export const REST_EXTEND_SECONDS = 15
 export default function RestTimer(props: Props): JSX.Element {
   const { remaining } = props
   return (
-    <div className="mb-4">
+    <div>
       {remaining !== null && (
         <section aria-label="休憩" className={`mb-3 text-center ${ui.panel}`}>
           {remaining > 0 ? (

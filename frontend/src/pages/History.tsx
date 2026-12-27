@@ -7,6 +7,7 @@ import { ui } from '../styles/ui'
 import { SET_KIND_LABELS } from '../components/record/recordUtils'
 import { formatRecordDate, groupByExercise, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
 import { bestsOfSets } from '../utils/personalBest'
+import { PageContainer, PageHeader } from '../components/Layout'
 import { summarizeRecord } from '../utils/recordSummary'
 
 const pageSize = 20
@@ -144,8 +145,8 @@ export default function History(): JSX.Element {
   }
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 pb-6">
-      <h2 className="mb-3 text-2xl font-semibold">履歴</h2>
+    <PageContainer>
+      <PageHeader title="履歴" />
       {personalBests.length > 0 && (
         <div role="status" className="mb-4 rounded-2xl bg-amber-400/15 p-4 ring-1 ring-amber-300/50">
           <p className="font-semibold text-amber-200">自己ベストを更新しました</p>
@@ -195,6 +196,6 @@ export default function History(): JSX.Element {
           </>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }
