@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { AuthProvider, useAuth } from '../AuthContext'
 import { getCurrentAccount } from '../../api/auth'
 import { notifyAuthChanged } from '../../api/authEvents'
+import { ApiError } from '../../api/errors'
 
 vi.mock('../../api/auth', () => ({ getCurrentAccount: vi.fn() }))
 
@@ -69,5 +70,35 @@ describe('AuthProvider', () => {
     await act(async () => { notifyAuthChanged() })
 
     expect(await screen.findByText('authenticated:taro')).toBeInTheDocument()
+  })
+
+  describe('when the server cannot answer (restarting after an update)', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    test.each([
+      ['a network error', new TypeError('通信できません')],
+      ['a 503 response', new ApiError('APIエラー (503)', 503)],
+    ])('does not treat %s as logged out, and checks again', async (_, error) => {
+      vi.useFakeTimers()
+      vi.mocked(getCurrentAccount).mockRejectedValueOnce(error).mockResolvedValue(member)
+      renderProbe()
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(screen.getByText('unreachable:-')).toBeInTheDocument()
+
+      await act(() => vi.advanceTimersByTimeAsync(3000))
+
+      expect(screen.getByText('authenticated:taro')).toBeInTheDocument()
+    })
+
+    test('becomes anonymous once the server answers 401', async () => {
+      vi.useFakeTimers()
+      vi.mocked(getCurrentAccount)
+        .mockRejectedValueOnce(new TypeError('通信できません'))
+        .mockRejectedValue(new ApiError('ログインしてください。', 401))
+      renderProbe()
+      await act(() => vi.advanceTimersByTimeAsync(3000))
+
+      expect(screen.getByText('anonymous:-')).toBeInTheDocument()
+    })
   })
 })

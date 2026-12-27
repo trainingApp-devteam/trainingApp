@@ -13,8 +13,25 @@ function readCommit() {
   }
 }
 
+// Service Worker（sw.js）に、キャッシュするファイルの一覧と版を埋め込んで出力する
+function serviceWorker() {
+  return {
+    name: "service-worker",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const publicFiles = ["manifest.webmanifest", "otter.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+      const files = ["index.html", ...Object.keys(bundle).filter((name) => name !== "index.html"), ...publicFiles];
+      const template = readFileSync(new URL("./sw.template.js", import.meta.url), "utf8");
+      const source = template
+        .replace("__VERSION__", JSON.stringify(`${version}-${readCommit() || Date.now()}`))
+        .replace("__FILES__", JSON.stringify([...new Set(files)]));
+      this.emitFile({ type: "asset", fileName: "sw.js", source });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorker()],
   root: ".",
   // GitHub Pages（https://<owner>.github.io/<repo>/）で配信する場合は VITE_BASE_PATH=/<repo>/ でビルドする
   base: process.env.VITE_BASE_PATH || "/",

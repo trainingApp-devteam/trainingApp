@@ -8,6 +8,8 @@ import { createRecord, previewCalories, withCalorieEstimates } from '../api/reco
 import type { SetItem } from '../api/records'
 import { listRoutines } from '../api/routines'
 import { localDateString } from '../utils/date'
+import { saveThroughOutbox } from '../offline/outbox'
+import { loadAccount } from '../offline/session'
 import { findPersonalBests } from '../utils/personalBest'
 import MusicPlayer, { parsePlaylistId } from '../components/MusicPlayer'
 import PlanForm from '../components/record/PlanForm'
@@ -273,10 +275,19 @@ export default function Record(): JSX.Element {
     if (sets.length === 0) return setError('記録するセットがありません')
     setLoading(true)
     try {
-      const calculatedSets = await withCalorieEstimates(sets, bodyWeightKg)
-      // 自己ベストは保存前の記録と比べる
-      const personalBests = await findPersonalBests(calculatedSets)
-      await createRecord({ date, note: note.trim() || undefined, exerciseId: sets[0].exerciseId || exerciseId, sets: calculatedSets })
+      const record = { date, note: note.trim() || undefined, exerciseId: sets[0].exerciseId || exerciseId, sets }
+      const account = await loadAccount()
+      // 自己ベストは保存前の記録と比べる。起動待ちや圏外で保存が遅れないよう、長くは待たない
+      const personalBests = await Promise.race([
+        findPersonalBests(sets),
+        new Promise<[]>((resolve) => setTimeout(() => resolve([]), 3000)),
+      ])
+      if (account) {
+        // 消費カロリーは送るときに推定する
+        await saveThroughOutbox(account.id, record, bodyWeightKg)
+      } else {
+        await createRecord({ ...record, sets: await withCalorieEstimates(sets, bodyWeightKg) })
+      }
       navigate('/history', { state: { personalBests } })
     } catch (err: any) {
       setError(err.message || '保存に失敗しました')

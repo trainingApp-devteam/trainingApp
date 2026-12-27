@@ -23,19 +23,43 @@ export function saveAlert(kind: AlertKind, enabled: boolean) {
 export const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
 export const canNotify = () => typeof window !== 'undefined' && 'Notification' in window
 
+// 通知用のService Worker（public/notify-sw.js）を登録して、使える状態になるまで待つ。使えなければ null。
+// Android版Chromeなどは new Notification() が使えず、Service Worker経由でしか通知を出せない。
+// 開発用モックや将来のオフライン対応のService Workerと重ならないよう、専用のスコープにする
+export async function prepareNotification(): Promise<ServiceWorkerRegistration | null> {
+  if (!('serviceWorker' in navigator)) return null
+  try {
+    const base = import.meta.env.BASE_URL
+    const registration = await navigator.serviceWorker.register(`${base}notify-sw.js`, { scope: `${base}notify/` })
+    const worker = registration.active ? null : registration.installing || registration.waiting
+    if (!worker) return registration
+    return await new Promise((resolve) => {
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'activated') resolve(registration)
+        else if (worker.state === 'redundant') resolve(null)
+      })
+    })
+  } catch {
+    return null
+  }
+}
+
 // 利用者の操作の中で呼ぶ。許可されたら true
 export async function requestNotifyPermission(): Promise<boolean> {
   if (!canNotify()) return false
   try {
-    if (Notification.permission === 'granted') return true
-    return (await Notification.requestPermission()) === 'granted'
+    const granted = Notification.permission === 'granted' || (await Notification.requestPermission()) === 'granted'
+    // 休憩が終わる前に用意しておく（待たない）
+    if (granted) void prepareNotification()
+    return granted
   } catch {
     return false
   }
 }
 
 const title = '休憩終了'
-const options = { body: '次のセットを始めましょう', tag: 'rest-end' }
+// 同じtagで前の通知を置き換える。renotifyがないと2回目以降は音も振動もなく置き換わる（型定義に無いのでキャストする）
+const options = { body: '次のセットを始めましょう', tag: 'rest-end', renotify: true } as NotificationOptions
 
 export async function alertRestEnd() {
   if (loadAlert('vibrate') && canVibrate()) {
@@ -43,8 +67,7 @@ export async function alertRestEnd() {
   }
   if (!loadAlert('notify') || !canNotify() || Notification.permission !== 'granted') return
   try {
-    // Android の Chrome は Service Worker 経由でしか通知を出せない
-    const registration = await navigator.serviceWorker?.getRegistration()
+    const registration = await prepareNotification()
     if (registration) await registration.showNotification(title, options)
     else new Notification(title, options)
   } catch {

@@ -1,7 +1,8 @@
 import { apiRequest } from './client'
+import { cached } from '../offline/cached'
 import { localDateString } from '../utils/date'
 
-export type MeasurementType = 'height_cm' | 'weight_kg' | 'body_fat_pct'
+export type MeasurementType = 'height_cm' | 'weight_kg' | 'body_fat_pct' | 'waist_cm' | 'arm_cm'
 export type BodyMeasurement = { id: string; measuredAt: string; date: string; type: MeasurementType; value: number }
 type MeasurementPage = { content: Array<{ id: number; measurementTypeCode: MeasurementType; measuredAt: string; value: number }> }
 
@@ -50,8 +51,10 @@ export function latestMeasurements(values: BodyMeasurement[]): Partial<Record<Me
 
 // カロリー推定に使う体重。身体測定の最新の体重を使い、未登録ならnull
 export async function getLatestBodyWeight(): Promise<number | null> {
-  const weight = latestMeasurements(await listBodyMeasurements()).weight_kg
-  return weight ? weight.value : null
+  return cached('weight', async () => {
+    const weight = latestMeasurements(await listBodyMeasurements()).weight_kg
+    return weight ? weight.value : null
+  })
 }
 type HistoryPage = MeasurementPage & { totalPages: number }
 

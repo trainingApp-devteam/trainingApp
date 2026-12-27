@@ -1,5 +1,6 @@
 package dev.training.web;
 
+import dev.training.health.HealthConnectionService;
 import dev.training.security.LoginRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -36,13 +37,15 @@ public class AuthController {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
     private final LoginRateLimiter loginRateLimiter;
+    private final HealthConnectionService healthConnections;
 
     public AuthController(AuthenticationManager authenticationManager, JdbcTemplate jdbc, PasswordEncoder passwordEncoder,
-            LoginRateLimiter loginRateLimiter) {
+            LoginRateLimiter loginRateLimiter, HealthConnectionService healthConnections) {
         this.authenticationManager = authenticationManager;
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.loginRateLimiter = loginRateLimiter;
+        this.healthConnections = healthConnections;
     }
 
     @GetMapping("/csrf")
@@ -203,6 +206,8 @@ public class AuthController {
         if ("ADMIN".equals(user.get("role"))) {
             throw new ApiException(HttpStatus.CONFLICT, "ADMIN_ACCOUNT", "管理者アカウントは削除できません。", null);
         }
+        // 外部サービスとの連携は、Googleでトークンを失効させてから、保存分を消す（失効に失敗しても続ける）
+        healthConnections.disconnect((long) user.get("id"));
         deleteAccountData((long) user.get("id"));
         SecurityContextHolder.clearContext();
         HttpSession session = request.getSession(false);
@@ -221,6 +226,8 @@ public class AuthController {
         jdbc.update("DELETE FROM routine_exercises WHERE routine_id IN (SELECT id FROM routines WHERE user_id = ?)", userId);
         jdbc.update("DELETE FROM routines WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM body_measurements WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM daily_steps WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM health_oauth_states WHERE user_id = ?", userId);
         // 記録のセットは上で削除済みのため、この利用者の推定は参照されていない
         jdbc.update("DELETE FROM exercise_calorie_estimates WHERE user_id = ?", userId);
         // 招待は管理者が作成した記録として残し、利用者との紐づけだけを外す

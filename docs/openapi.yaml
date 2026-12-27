@@ -351,6 +351,103 @@ paths:
                 items: { $ref: '#/components/schemas/CategoryStatistic' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+  /statistics/summary:
+    get:
+      tags: [Statistics]
+      summary: Summary of the current user's records in a period (sessions, training days, sets, volume, estimated calories)
+      description: Sets and volume exclude warm-up sets. The period is at most 366 days. The weight change is not part of the response (the client derives it from the body measurements in its own time zone).
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Totals of the period (zeros for a period without records)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodSummary' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /statistics/steps:
+    get:
+      tags: [Statistics]
+      summary: Daily steps imported from Google Health with the estimated calories (MET formula, weight on each day)
+      description: The period is at most 366 days. Only days with steps are returned, oldest first. The calories are an estimate that includes resting energy; they are null when the user has no weight measurement. The coefficients come from the database, never from the client.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Steps and estimated calories of the period
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StepStatistics' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /health/google:
+    get:
+      tags: [Health]
+      summary: Status of the Google Health connection of the current user
+      description: configured is false until the server has the OAuth client, the token encryption key and the public base URL.
+      responses:
+        '200':
+          description: Connection status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoogleHealthStatus' }
+        '401': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Health]
+      summary: Disconnect Google Health (revokes the token at Google and deletes the stored token)
+      description: Succeeds even when there is no connection.
+      responses:
+        '204': { description: Disconnected }
+        '401': { $ref: '#/components/responses/Error' }
+  /health/google/authorize:
+    post:
+      tags: [Health]
+      summary: Start the connection and return the Google consent screen URL
+      description: The URL asks only for read access to weight, height and steps. A one-time state is kept in the session and checked when Google redirects back.
+      responses:
+        '200':
+          description: The consent screen URL (the client navigates to it)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authorizationUrl: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /health/google/sync:
+    post:
+      tags: [Health]
+      summary: Import weight, height and daily steps from Google Health
+      description: Weight is imported once per measurement time (never twice). Height is applied only when the account has no height yet. Daily steps are overwritten with the latest values of each day. The first import goes back 365 days for weight and 90 days for steps; later imports start a few days before the last import.
+      responses:
+        '200':
+          description: What was imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoogleHealthSyncResult' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Not connected (HEALTH_NOT_CONNECTED), the connection expired and was removed (HEALTH_RECONNECT_REQUIRED), or the Google account is not registered to Google Health (HEALTH_ACCOUNT_NOT_LINKED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '502': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /health/google/callback:
+    get:
+      tags: [Health]
+      summary: Redirect target of the Google consent screen (a browser navigation, not called by the client code; no login cookie needed)
+      description: Identifies the user only by the one-time state (valid for 10 minutes, stored as a hash), because some browsers do not send the login cookie when coming back from Google on another domain. Exchanges the code for tokens, stores the refresh token encrypted, then redirects (302) to the account page of the app with ?health=connected, denied, invalid (unknown, expired or reused state), error or partial (only some of the requested permissions were granted).
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        '302': { description: Redirect to the account page of the app }
   /training-sessions:
     get:
       tags: [Training sessions]
@@ -376,6 +473,11 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/SessionInput' }
       responses:
+        '200':
+          description: 同じ clientRequestId の記録が既にある
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingSession' }
         '201':
           description: Created
           content:
@@ -553,6 +655,17 @@ paths:
             text/csv:
               schema: { type: string }
         '401': { $ref: '#/components/responses/Error' }
+  /exports/daily-steps.csv:
+    get:
+      tags: [Exports]
+      summary: Download the current user's imported daily steps and estimated calories as CSV (UTF-8 with BOM)
+      responses:
+        '200':
+          description: CSV attachment. Only the current user's steps are included.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     sessionCookie:
@@ -720,6 +833,55 @@ components:
         totalReps: { type: integer }
         totalDurationSeconds: { type: integer }
         volumeKg: { type: number, description: Sum of weightKg * reps over sets that have both. 0 when there is none. }
+    PeriodSummary:
+      type: object
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        sessionCount: { type: integer, description: Number of sessions (two sessions on the same day count as two). }
+        trainingDays: { type: integer, description: Number of distinct training dates. }
+        setCount: { type: integer, description: Number of sets, excluding warm-up sets. }
+        volumeKg: { type: number, description: Sum of weightKg * reps over non-warm-up sets that have both. 0 when there is none. }
+        estimatedCaloriesKcal: { type: number, nullable: true, description: Sum of the estimated calories of all sets. null when no set has an estimate. }
+        hasUnestimatedSets: { type: boolean, description: True when some set has no calorie estimate. }
+        stepCount: { type: integer, format: int64, description: Total of the imported steps in the period (0 when none). }
+        stepDays: { type: integer, description: Number of days with imported steps. }
+        stepCaloriesKcal: { type: number, nullable: true, description: Estimated calories of the steps. null when there are no steps or no weight measurement. Counted separately from estimatedCaloriesKcal (they can overlap, for example a treadmill session). }
+    StepStatistics:
+      type: object
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              steps: { type: integer }
+              estimatedCaloriesKcal: { type: number, nullable: true }
+        totalSteps: { type: integer, format: int64 }
+        totalCaloriesKcal: { type: number, nullable: true }
+        rate:
+          type: object
+          properties:
+            metValue: { type: number }
+            stepsPerMinute: { type: integer }
+    GoogleHealthSyncResult:
+      type: object
+      properties:
+        weightsImported: { type: integer, description: Number of weight measurements added (already imported ones and out-of-range values are skipped). }
+        heightCm: { type: number, nullable: true, description: The latest height in Google Health. }
+        heightApplied: { type: boolean, description: True when the account had no height and it was set from Google Health. }
+        stepDays: { type: integer, description: Number of days whose steps were saved or updated. }
+        syncedAt: { type: string, format: date-time }
+    GoogleHealthStatus:
+      type: object
+      properties:
+        configured: { type: boolean }
+        connected: { type: boolean }
+        connectedAt: { type: string, format: date-time, nullable: true }
+        lastSyncedAt: { type: string, format: date-time, nullable: true }
     CalorieRate:
       type: object
       properties:
@@ -783,6 +945,11 @@ components:
       properties:
         trainingDate: { type: string, format: date }
         note: { type: string, maxLength: 1000, nullable: true }
+        clientRequestId:
+          type: string
+          maxLength: 64
+          writeOnly: true
+          description: 端末が作る識別子（作成時のみ）。同じ値で送り直すと、最初の記録を200で返す
         exercises:
           type: array
           minItems: 1
@@ -808,7 +975,7 @@ components:
       type: object
       required: [measurementTypeCode, measuredAt, value]
       properties:
-        measurementTypeCode: { type: string, maxLength: 40, description: "weight_kg or body_fat_pct. height_cm is no longer accepted (height is registered on the account via PATCH /auth/me)." }
+        measurementTypeCode: { type: string, maxLength: 40, description: "weight_kg, body_fat_pct, waist_cm or arm_cm (measurement_types with enabled=true; the value must be inside the min/max of the type). height_cm is no longer accepted (height is registered on the account via PATCH /auth/me)." }
         measuredAt: { type: string, format: date-time }
         value: { type: number, minimum: 0 }
     BodyMeasurement:

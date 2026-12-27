@@ -163,7 +163,7 @@ export async function getRecord(id: string): Promise<RecordItem> {
   return mapSession(await apiRequest<BackendSession>(`/training-sessions/${encodeURIComponent(id)}`))
 }
 
-function buildSessionBody(body: Omit<RecordItem, 'id'>) {
+function buildSessionBody(body: Omit<RecordItem, 'id'>, clientRequestId?: string) {
   const grouped = new Map<string, SetItem[]>()
   body.sets.forEach((set) => {
     const exerciseId = set.exerciseId || body.exerciseId
@@ -171,6 +171,7 @@ function buildSessionBody(body: Omit<RecordItem, 'id'>) {
     grouped.set(exerciseId, [...(grouped.get(exerciseId) || []), set])
   })
   return JSON.stringify({
+    clientRequestId,
     trainingDate: body.date,
     note: body.note,
     exercises: [...grouped.entries()].map(([exerciseId, sets], index) => ({
@@ -188,8 +189,9 @@ function buildSessionBody(body: Omit<RecordItem, 'id'>) {
   })
 }
 
-export async function createRecord(body: Omit<RecordItem, 'id'>): Promise<RecordItem> {
-  return mapSession(await apiRequest<BackendSession>('/training-sessions', { method: 'POST', body: buildSessionBody(body) }))
+// clientRequestId を付けると、同じ値で送り直しても二重に保存されない
+export async function createRecord(body: Omit<RecordItem, 'id'>, clientRequestId?: string): Promise<RecordItem> {
+  return mapSession(await apiRequest<BackendSession>('/training-sessions', { method: 'POST', body: buildSessionBody(body, clientRequestId) }))
 }
 
 export async function updateRecord(id: string, body: Omit<RecordItem, 'id'>): Promise<RecordItem> {

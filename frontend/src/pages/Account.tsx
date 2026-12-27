@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react"
 import { useLocation, useNavigate } from 'react-router-dom'
-import { acceptInvitation, Account as AccountInfo, changePassword, deleteAccount, getCurrentAccount, login, updateAccount } from '../api/auth'
+import { acceptInvitation, Account as AccountInfo, changePassword, deleteAccount, login, updateAccount } from '../api/auth'
 import { onAuthChanged } from '../api/authEvents'
+import { createSessionCheck } from '../auth/sessionCheck'
+import ConnectingNotice from '../components/ConnectingNotice'
 import { ConnectorStatus, getConnectorStatus, issueConnectorUrl, revokeConnectorUrl } from '../api/connector'
 import { downloadExport, ExportKind } from '../api/exports'
+import GoogleHealthCard from '../components/GoogleHealthCard'
 import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
 
@@ -17,14 +20,26 @@ export default function Account(): JSX.Element {
   const [displayName, setDisplayName] = useState('')
   const [invitationToken, setInvitationToken] = useState('')
   const [current, setCurrent] = useState<AccountInfo | null>(null)
+  // サーバーの答えが出るまでは、ログインのフォームを出さない
+  const [server, setServer] = useState<'checking' | 'unreachable' | 'answered'>('checking')
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    const refresh = () => getCurrentAccount().then(setCurrent).catch(() => setCurrent(null))
-    refresh()
-    return onAuthChanged(refresh)
+    const check = createSessionCheck({
+      onAccount(account) { setCurrent(account); setServer('answered') },
+      onRejected() { setCurrent(null); setServer('answered') },
+      onUnavailable() { setServer('unreachable'); return true },
+    })
+    check.run()
+    window.addEventListener('online', check.retryNow)
+    const unsubscribe = onAuthChanged(check.run)
+    return () => {
+      check.cancel()
+      window.removeEventListener('online', check.retryNow)
+      unsubscribe()
+    }
   }, [])
 
   async function submitLogin() {
@@ -57,10 +72,12 @@ export default function Account(): JSX.Element {
   return (
     <div className="container mx-auto px-4 py-10">
       <h2 className="text-2xl font-semibold mb-4">アカウント</h2>
-      <div className={`max-w-md ${ui.card}`}>
+      <div className={`${current ? 'max-w-5xl' : 'max-w-md'} ${ui.card}`}>
         {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
         {message && <div role="status" className={`mb-3 ${ui.success}`}>{message}</div>}
-        {!current && (
+        {!current && server === 'checking' && <p className="text-gray-300">読み込み中...</p>}
+        {!current && server === 'unreachable' && <ConnectingNotice />}
+        {!current && server === 'answered' && (
           <form
             onSubmit={(event) => {
               event.preventDefault()
@@ -101,13 +118,19 @@ export default function Account(): JSX.Element {
         )}
       </div>
       {current && (
-        <div className="mt-4 max-w-md space-y-4">
-          <DisplayNameForm current={current} onChanged={setCurrent} />
-          <TargetWeightForm current={current} onChanged={setCurrent} />
-          <PasswordForm />
-          <ClaudeConnectorForm />
-          <DataExportForm />
-          <DeleteAccountForm />
+        // PCでは2列（左: アカウントの設定、右: 連携とデータ）にして、縦に長くなりすぎないようにする。スマホでは1列
+        <div className="mt-4 grid max-w-5xl gap-4 md:grid-cols-2 md:items-start">
+          <div className="space-y-4">
+            <DisplayNameForm current={current} onChanged={setCurrent} />
+            <TargetWeightForm current={current} onChanged={setCurrent} />
+            <PasswordForm />
+            <DeleteAccountForm />
+          </div>
+          <div className="space-y-4">
+            <GoogleHealthCard />
+            <ClaudeConnectorForm />
+            <DataExportForm />
+          </div>
         </div>
       )}
     </div>
@@ -309,6 +332,9 @@ function DataExportForm(): JSX.Element {
         </button>
         <button type="button" disabled={busy !== null} onClick={() => download('body-measurements')} className={ui.btnSecondary}>
           {busy === 'body-measurements' ? '準備中...' : '身体測定CSV'}
+        </button>
+        <button type="button" disabled={busy !== null} onClick={() => download('daily-steps')} className={ui.btnSecondary}>
+          {busy === 'daily-steps' ? '準備中...' : '歩数CSV'}
         </button>
       </div>
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}

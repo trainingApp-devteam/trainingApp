@@ -226,6 +226,26 @@ class ClaudeConnectorTest {
     }
 
     @Test
+    void recordsTrunkRotationWithWeightAndReps() throws Exception {
+        MockHttpSession session = login(owner);
+        mockMvc.perform(get("/api/v1/exercises").param("q", "トランクローテーション").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].category").value("腹"))
+                .andExpect(jsonPath("$[0].recordType").value("REP"))
+                .andExpect(jsonPath("$[0].calorieBases[0]").value("REP"))
+                .andExpect(jsonPath("$[0].calorieBases[1]").value("MINUTE"));
+
+        JsonNode result = body(mcp(issue(session), call("record_workout", Map.of(
+                "date", "2026-11-08",
+                "exercises", List.of(Map.of("exercise", "トランクローテーション",
+                        "sets", List.of(Map.of("weightKg", 11.3, "reps", 40))))))));
+        assertFalse(result.at("/result/isError").asBoolean(), result.toString());
+        String text = result.at("/result/content/0/text").asText();
+        assertTrue(text.contains("トランクローテーション: 11.3kg×40回"), text);
+    }
+
+    @Test
     void deletingTheAccountRemovesTheKey() throws Exception {
         MockHttpSession session = login(owner);
         String url = issue(session);

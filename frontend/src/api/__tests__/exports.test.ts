@@ -37,6 +37,18 @@ describe('downloadExport', () => {
     click.mockRestore()
   })
 
+  test('uses the daily steps file name for the steps export', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe('daily-steps.csv')
+    })
+
+    await downloadExport('daily-steps')
+
+    expect(apiDownload).toHaveBeenCalledWith('/exports/daily-steps.csv')
+    expect(click).toHaveBeenCalledTimes(1)
+    click.mockRestore()
+  })
+
   test('does not start a download when the API rejects', async () => {
     vi.mocked(apiDownload).mockRejectedValue(new Error('APIエラー (401)'))
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
