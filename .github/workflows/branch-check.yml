@@ -1,0 +1,33 @@
+name: Merged branch check
+
+# マージ済みのPRのブランチに後から push すると、その変更はどのPRにも入らず main に届かない。
+# 気づけるように、そうなった push を失敗にする（直し方: 最新の main から新しいブランチを作り、コミットを移す）。
+on:
+  push:
+    branches-ignore: [ main, 'dependabot/**' ]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    name: Check merged branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if this branch was already merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          query() { gh api -X GET "repos/$REPO/pulls" -f head="$OWNER:$BRANCH" -f base=main -f per_page=100 -f state="$1" --jq "$2"; }
+          open=$(query open 'length')
+          merged=$(query closed '[.[] | select(.merged_at)] | length')
+          if [ "$open" != "0" ] || [ "$merged" = "0" ]; then exit 0; fi
+          ahead=$(gh api "repos/$REPO/compare/main...$SHA" --jq '.ahead_by')
+          if [ "$ahead" = "0" ]; then exit 0; fi
+          echo "::error::$BRANCH はマージ済みです。今回の push（main に無いコミット $ahead 件）は main に入りません。最新の main から新しいブランチを作って移してください。"
+          exit 1
