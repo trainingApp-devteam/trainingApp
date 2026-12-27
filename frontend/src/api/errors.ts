@@ -6,3 +6,6 @@ export class ApiError extends Error {
 }
 
 export const isAuthError = (error: unknown) => error instanceof ApiError && error.status === 401
+
+// サーバーが答えられない状態（通信できない・更新で再起動中・起動待ち）。ログインが切れたとは限らない
+export const isServerUnavailable = (error: unknown) => error instanceof TypeError || (error instanceof ApiError && error.status >= 500)

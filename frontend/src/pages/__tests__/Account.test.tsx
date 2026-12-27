@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Account from '../Account'
@@ -60,6 +60,31 @@ describe('Account screen when logged out', () => {
     expect(screen.queryByRole('button', { name: 'トレーニング記録CSV' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
+  })
+
+  test('does not show the login form before the server answers', () => {
+    vi.mocked(getCurrentAccount).mockReturnValue(new Promise(() => {}))
+    renderAccount()
+
+    expect(screen.getByText('読み込み中...')).toBeInTheDocument()
+    expect(screen.queryByLabelText('パスワード')).not.toBeInTheDocument()
+  })
+
+  test('waits, without the login form, while the server is restarting', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(getCurrentAccount).mockRejectedValueOnce(new TypeError('通信できません')).mockResolvedValue(member)
+      renderAccount()
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(screen.getByRole('status')).toHaveTextContent('サーバーに接続しています')
+      expect(screen.queryByLabelText('パスワード')).not.toBeInTheDocument()
+
+      await act(() => vi.advanceTimersByTimeAsync(3000))
+
+      expect(screen.getByText('ログイン中:', { exact: false })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('logs in with the form and goes to the home screen', async () => {

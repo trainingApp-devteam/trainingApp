@@ -1,10 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { Account, getCurrentAccount } from '../api/auth'
+import type { Account } from '../api/auth'
 import { onAuthChanged } from '../api/authEvents'
 import { isAuthError } from '../api/errors'
 import { forgetAccount, loadAccount, rememberAccount, wipeDevice } from '../offline/session'
+import { createSessionCheck } from './sessionCheck'
 
-export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
+// unreachable はサーバーが答えられず、端末の控えも無い状態。ログインしていないとは判断しない
+export type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'unreachable'
 
 type AuthValue = {
   status: AuthStatus
@@ -38,29 +40,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }): JSX.E
         setStatus('anonymous')
       }
     }
-    function refresh() {
-      getCurrentAccount().then((current) => {
+    const check = createSessionCheck({
+      onAccount(current) {
         settled = true
         apply(current)
         if (current) void rememberAccount(current)
-      }).catch(async (error) => {
+      },
+      async onRejected(error) {
         if (isAuthError(error)) {
           settled = true
           await forgetAccount()
           apply(null)
         } else {
-          // 通信できないだけなら、控えがあればログインしたまま使う
           const saved = await loadAccount()
           settled = true
           apply(saved ?? null)
         }
-      })
-    }
+      },
+      async onUnavailable(isStale) {
+        // 通信できないだけなら、控えがあればログインしたまま使う
+        const saved = await loadAccount()
+        if (!active || isStale()) return false
+        settled = true
+        if (saved) {
+          apply(saved)
+          return false
+        }
+        setStatus('unreachable')
+        return true
+      },
+    })
     // 起動待ちや圏外でもすぐ使えるよう、控えがあれば先に出す
     loadAccount().then((saved) => { if (saved && !settled) apply(saved) })
-    refresh()
+    check.run()
+    window.addEventListener('online', check.retryNow)
     const unsubscribe = onAuthChanged((changed) => {
-      if (changed === undefined) return refresh()
+      if (changed === undefined) return check.run()
+      check.cancel()
       settled = true
       apply(changed)
       // null はログアウトと利用者の削除。端末のデータをすべて消す
@@ -69,6 +85,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }): JSX.E
     })
     return () => {
       active = false
+      check.cancel()
+      window.removeEventListener('online', check.retryNow)
       unsubscribe()
     }
   }, [])
