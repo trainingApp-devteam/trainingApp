@@ -226,6 +226,16 @@ Claudeコネクタの秘密のURLの鍵。1利用者につき1つ。
 
 アカウント削除では、この行を消す（Googleでトークンを失効させてから）。
 
+### 4.12.5 `health_oauth_states`（Google Healthの連携を始めたときのstate、V24）
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| `state_hash` | CHAR(64) | PK | 一度限りのstate（乱数）のSHA-256（16進）。stateそのものは保存しない |
+| `user_id` | BIGINT NOT NULL | FK → `users.id` | 連携を始めた利用者 |
+| `expires_at` | TIMESTAMP(6) NOT NULL | 索引 | 有効期限（作成から10分） |
+
+Googleの画面から戻るときに、ログインのCookieが送られないブラウザーがあるため、セッションではなく、stateだけで利用者を特定する。1回使うと消える。アカウント削除で、その利用者の行を消す。
+
 ### 4.13 Google Healthから取り込んだデータ（V23）
 
 - `body_measurements`に`source`（VARCHAR(20)、取り込み元。手入力はNULL、取り込みは`GOOGLE`）と`external_id`（VARCHAR(100)、取り込み元のID。体重は測定時刻のISO文字列）を追加し、`(user_id, source, external_id)`に一意索引を付けた（同じ測定を2回取り込まない。NULLどうしは重複とみなさないため、手入力は何件でも入る）。

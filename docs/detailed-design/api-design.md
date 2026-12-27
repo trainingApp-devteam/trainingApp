@@ -71,7 +71,7 @@
 | `GET` | `/health/google` | ログイン、本人データ | Google Healthとの連携の状態（`configured`・`connected`・`connectedAt`・`lastSyncedAt`） |
 | `POST` | `/health/google/authorize` | ログイン、CSRF | 連携を始める。Googleの同意画面のURL（`authorizationUrl`）を返す。サーバーの設定がなければ`503` |
 | `POST` | `/health/google/sync` | ログイン、CSRF | 体重・身長・歩数を取り込む。`weightsImported`・`heightCm`・`heightApplied`・`stepDays`・`syncedAt`を返す。連携が無い・失効・Google Health未登録は`409`（`HEALTH_NOT_CONNECTED`・`HEALTH_RECONNECT_REQUIRED`・`HEALTH_ACCOUNT_NOT_LINKED`）、Google側の失敗は`502` |
-| `GET` | `/health/google/callback` | ログイン | Googleの同意画面から戻る先。`state`を照合し、トークンを暗号化して保存し、アカウント画面へ`302`（`?health=connected`・`denied`・`partial`・`invalid`・`error`） |
+| `GET` | `/health/google/callback` | **ログイン不要**（`state`で利用者を特定） | Googleの同意画面から戻る先。`state`を照合し、トークンを暗号化して保存し、アカウント画面へ`302`（`?health=connected`・`denied`・`partial`・`invalid`・`error`） |
 | `DELETE` | `/health/google` | ログイン、CSRF | 連携を解除する（Googleでトークンを失効し、保存したトークンを消す。連携が無くても`204`） |
 | `GET` | `/exports/training-sessions.csv` | ログイン、本人データ | 本人のトレーニング記録をCSV（1セット1行）で取得（9章） |
 | `GET` | `/exports/body-measurements.csv` | ログイン、本人データ | 本人の身体測定をCSVで取得（9章） |

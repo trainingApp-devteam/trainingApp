@@ -1,12 +1,15 @@
 package dev.training.health;
 
-import jakarta.servlet.http.HttpSession;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +26,8 @@ public class HealthConnectionService {
             "https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly",
             "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly");
     private static final String AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
-    private static final String STATE_ATTRIBUTE = "googleHealthOAuthState";
+    // stateの有効期間。同意画面で許可するまでの時間として、十分な長さにする
+    private static final Duration STATE_TTL = Duration.ofMinutes(10);
 
     private final JdbcTemplate jdbc;
     private final HealthTokenCipher cipher;
@@ -86,13 +90,18 @@ public class HealthConnectionService {
         return result;
     }
 
-    // Googleの同意画面のURLを作る。state（CSRF対策）はセッションに保存し、戻ってきたときに照合する。
+    // Googleの同意画面のURLを作る。state（CSRF対策）は、始めた利用者と一緒にDBへ保存し（ハッシュだけ）、戻ってきたときに照合する。
+    // Googleから戻るときは、別ドメインのためログインのCookieが送られないブラウザーがあるので、セッションではなくDBに持つ。
     // access_type=offline と prompt=consent で、リフレッシュトークン（長く使える）を確実に受け取る
-    public String authorizationUrl(HttpSession session) {
+    public String authorizationUrl(long userId) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String state = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        session.setAttribute(STATE_ATTRIBUTE, state);
+        Instant now = Instant.now();
+        // 期限切れの行は、新しく始めるときに、ついでに消す
+        jdbc.update("DELETE FROM health_oauth_states WHERE expires_at < ?", Timestamp.from(now));
+        jdbc.update("INSERT INTO health_oauth_states (state_hash, user_id, expires_at) VALUES (?, ?, ?)",
+                hash(state), userId, Timestamp.from(now.plus(STATE_TTL)));
         return AUTH_URL
                 + "?client_id=" + encode(clientId)
                 + "&redirect_uri=" + encode(redirectUri())
@@ -103,14 +112,21 @@ public class HealthConnectionService {
                 + "&state=" + encode(state);
     }
 
-    // 同意画面から戻ったときの処理。成功なら "connected"、拒否・不正・失敗なら理由を返す（"denied" / "invalid" / "error" / "partial"）
-    public String handleCallback(HttpSession session, long userId, String code, String state, String error) {
-        Object expected = session.getAttribute(STATE_ATTRIBUTE);
-        session.removeAttribute(STATE_ATTRIBUTE);
-        if (!(expected instanceof String expectedState) || state == null
-                || !MessageDigest.isEqual(expectedState.getBytes(StandardCharsets.UTF_8), state.getBytes(StandardCharsets.UTF_8))) {
+    // 同意画面から戻ったときの処理（ログインのCookieは使わない）。stateから、連携を始めた利用者を特定する。
+    // 成功なら "connected"、拒否・不正・失敗なら理由を返す（"denied" / "invalid" / "error" / "partial"）
+    public String handleCallback(String code, String state, String error) {
+        if (state == null || state.isBlank()) {
             return "invalid";
         }
+        String stateHash = hash(state);
+        List<Long> owners = jdbc.query("SELECT user_id FROM health_oauth_states WHERE state_hash = ? AND expires_at > ?",
+                (row, index) -> row.getLong("user_id"), stateHash, Timestamp.from(Instant.now()));
+        // stateは1回しか使えない（成功・失敗にかかわらず、ここで消す）
+        jdbc.update("DELETE FROM health_oauth_states WHERE state_hash = ?", stateHash);
+        if (owners.isEmpty()) {
+            return "invalid";
+        }
+        long userId = owners.get(0);
         if (error != null || code == null || code.isBlank()) {
             return "denied";
         }
@@ -155,6 +171,15 @@ public class HealthConnectionService {
             }
         }
         jdbc.update("DELETE FROM health_connections WHERE user_id = ? AND provider = ?", userId, PROVIDER);
+    }
+
+    // stateのSHA-256（16進）。DBには、stateそのものを保存しない
+    private static String hash(String state) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(state.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static String encode(String value) {

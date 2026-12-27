@@ -2,7 +2,6 @@ package dev.training.web;
 
 import dev.training.health.HealthConnectionService;
 import dev.training.health.HealthSyncService;
-import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -39,25 +38,23 @@ public class HealthController {
 
     // 同意画面のURLを返す。画面は、そのURLへ移動する
     @PostMapping("/authorize")
-    Map<String, Object> authorize(Authentication authentication, HttpServletRequest request) {
-        userId(authentication.getName());
+    Map<String, Object> authorize(Authentication authentication) {
+        long userId = userId(authentication.getName());
         requireConfigured();
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("authorizationUrl", service.authorizationUrl(request.getSession(true)));
+        result.put("authorizationUrl", service.authorizationUrl(userId));
         return result;
     }
 
-    // Googleの同意画面から戻る先（ブラウザーの移動）。結果は、アカウント画面のクエリで知らせる
+    // Googleの同意画面から戻る先（ブラウザーの移動。ログイン不要で、stateだけで利用者を特定する）。結果は、アカウント画面のクエリで知らせる
     @GetMapping("/callback")
     ResponseEntity<Void> callback(
             @RequestParam(required = false) String code,
             @RequestParam(required = false) String state,
-            @RequestParam(required = false) String error,
-            Authentication authentication,
-            HttpServletRequest request) {
-        long userId = userId(authentication.getName());
+            @RequestParam(required = false) String error) {
+        // ログインのCookieは使わない（別ドメインのため、Googleから戻るときに送られないブラウザーがある）。利用者は、stateで特定する
         String result = service.isConfigured()
-                ? service.handleCallback(request.getSession(true), userId, code, state, error)
+                ? service.handleCallback(code, state, error)
                 : "error";
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header(HttpHeaders.LOCATION, URI.create(service.accountPageUrl(result)).toString())

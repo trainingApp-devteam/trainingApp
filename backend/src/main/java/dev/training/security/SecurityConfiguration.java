@@ -96,7 +96,9 @@ public class SecurityConfiguration {
                 // Claudeコネクタ（MCP）はCookieを使わず、URLの秘密の鍵で利用者を決めるためCSRFの対象外
                 .ignoringRequestMatchers("/mcp/**"))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/invitations/accept", "/actuator/health/**", "/error")
+                        .requestMatchers("/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/invitations/accept", "/actuator/health/**", "/error",
+                                // Googleの同意画面から戻る先。別ドメインのためCookieが送られないブラウザーがあるので、ログイン不要にして、stateで利用者を特定する
+                                "/api/v1/health/google/callback")
                         .permitAll()
                         // 認証はMcpControllerがURLの鍵で行う（鍵が無効なら404）
                         .requestMatchers("/mcp/**")

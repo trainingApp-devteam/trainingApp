@@ -63,7 +63,7 @@
 - 記録詳細で回数を変えたセットは、元のRPEと最新の体重で推定し直される。
 - セットのRPEを保存・更新・取得でき、1〜10以外は`400`。推定に使ったRPEは`estimateRpe`として別に返る（Backend統合テスト）。履歴詳細にセットのRPEが表示される（Frontend単体）。
 - Google Healthからの取り込み: 体重・身長・歩数が保存されること、同じ体重を2回取り込まないこと（取得の範囲がずれても）、歩数は同じ日の値で上書きされること、手入力の測定と登録済みの身長が残ること、範囲外の体重を飛ばすこと、連携が無い・トークン失効（連携を消す）・Google Health未登録・Google側の失敗の扱い、他の利用者のデータに触れないこと、アカウント削除で歩数が消えること（`GoogleHealthSyncTest`）。Google Health APIの応答の形（体重のグラム、身長のミリメートル、1日ごとの歩数、ページ送り、90日ごとの分割、未登録のエラー）の読み取り（`RestGoogleHealthDataClientTest`、疑似のHTTPサーバー）。画面の「今すぐ取り込む」・連携直後の自動取り込み・失敗の案内（Vitest）。
-- Google Healthとの連携: 同意画面のURLが最小の権限（読み取りだけ）とstateを含むこと、stateが一致しないと連携しないこと、中止・失敗・一部の権限だけの許可では保存しないこと、トークンが暗号化されて保存され鍵で復号できること、解除・アカウント削除でGoogleでの失効とDBの削除が行われること、本人の連携だけを解除できること、未ログインは401（`GoogleHealthConnectTest`、`HealthTokenCipherTest`。Googleとは通信せず、通信の部分を差し替える）。アカウント画面の連携の区画（`GoogleHealthCard`のVitest）。
+- Google Healthとの連携: 同意画面のURLが最小の権限（読み取りだけ）とstateを含むこと、戻り先がログインのCookieなしで動き、stateだけで連携を始めた利用者を特定すること、stateが1回しか使えない・10分で期限切れになる・DBにはハッシュだけを保存すること、stateが一致しないと連携しないこと、中止・失敗・一部の権限だけの許可では保存しないこと、トークンが暗号化されて保存され鍵で復号できること、解除・アカウント削除でGoogleでの失効とDBの削除が行われること、本人の連携だけを解除できること、未ログインは401（`GoogleHealthConnectTest`、`HealthTokenCipherTest`。Googleとは通信せず、通信の部分を差し替える）。アカウント画面の連携の区画（`GoogleHealthCard`のVitest）。
 - ログインの失敗が上限に達すると、正しいパスワードでも`429`と`Retry-After`を返し、成功で数え直す（`LoginRateLimitTest`、`LoginRateLimiterTest`）。
 - ログイン状態がDBに保存され、Cookie（有効期限30日）だけで再認証でき、ログアウトでDBの行が消える（`PersistentSessionTest`、実PostgreSQL・本番と同じSpring Session構成。他のテストはdevプロファイルの標準セッション）。
 - クライアントから偽の係数や消費カロリー値を送っても、保存値に採用されない。
