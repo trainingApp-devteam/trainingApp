@@ -14,6 +14,7 @@ export default function OfflineStatus(): JSX.Element | null {
   const { items, needsLogin, sentCount } = useSyncExternalStore(subscribeOutbox, getOutboxState)
   const updatable = useSyncExternalStore(subscribeUpdate, hasUpdate)
   const waiting = items.filter((item) => !item.error)
+  const { confirm, dialog } = useConfirm()
 
   useEffect(() => {
     void refreshOutbox()
