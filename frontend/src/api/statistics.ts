@@ -31,6 +31,51 @@ export type CategoryStat = {
   volumeKg: number
 }
 
+// 期間のまとめ。体重の変化は含めない（端末のタイムゾーンで期間を決めるため、画面が身体測定から求める）
+export type PeriodSummary = {
+  from: string
+  to: string
+  // 記録（セッション）の数。同じ日に2回記録した場合は2回と数える
+  sessionCount: number
+  trainingDays: number
+  // ウォームアップを除くセット数・トレーニング量
+  setCount: number
+  volumeKg: number
+  // 推定済みのセットの合計。推定済みのセットが1つもなければnull
+  estimatedCaloriesKcal: number | null
+  hasUnestimatedSets: boolean
+  // 取り込んだ歩数（Google Health）。版の古いAPIは返さない
+  stepCount?: number
+  stepDays?: number
+  // 歩数の消費カロリーの目安。歩数がない、または体重の測定がなくて計算できないときはnull。トレーニングの推定とは別に数える
+  stepCaloriesKcal?: number | null
+}
+
+export type StepDay = { date: string; steps: number; estimatedCaloriesKcal: number | null }
+
+export type StepStatistics = {
+  from: string
+  to: string
+  // 歩数のある日だけ、古い順
+  days: StepDay[]
+  totalSteps: number
+  totalCaloriesKcal: number | null
+  // 計算に使った係数（歩行のMETと1分あたりの歩数）
+  rate: { metValue: number; stepsPerMinute: number }
+}
+
+// 取り込んだ歩数と、消費カロリーの目安。from / to は 'YYYY-MM-DD'（ローカル日付、両端を含む。最大366日）
+export function getStepStatistics(from: string, to: string): Promise<StepStatistics> {
+  const params = new URLSearchParams({ from, to })
+  return apiRequest<StepStatistics>(`/statistics/steps?${params.toString()}`)
+}
+
+// from / to は 'YYYY-MM-DD'（ローカル日付、両端を含む）
+export function getPeriodSummary(from: string, to: string): Promise<PeriodSummary> {
+  const params = new URLSearchParams({ from, to })
+  return apiRequest<PeriodSummary>(`/statistics/summary?${params.toString()}`)
+}
+
 export function listRecordedExercises(): Promise<RecordedExercise[]> {
   return apiRequest<RecordedExercise[]>('/statistics/exercises')
 }

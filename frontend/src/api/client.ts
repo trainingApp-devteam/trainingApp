@@ -1,4 +1,7 @@
-type RequestOptions = RequestInit & { csrf?: boolean }
+import { ApiError } from './errors'
+
+// background は、画面の裏で行う通信。時間がかかっても、起動待ちの帯を出さない
+type RequestOptions = RequestInit & { csrf?: boolean; background?: boolean }
 
 // APIのURL。画面とAPIを別ドメインで配信する場合（GitHub Pages + Render など）は、
 // ビルド時に VITE_API_BASE_URL=https://<api>.onrender.com を指定する。未指定なら同じドメインの /api/v1
@@ -69,11 +72,21 @@ function csrfCookie(): string | null {
 }
 
 export function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (options.background) return sendApiRequest<T>(path, options)
   return tracked(() => sendApiRequest<T>(path, options))
 }
 
+// 通信そのものができないときは TypeError のまま、利用者向けの文言にする
+async function request(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init)
+  } catch {
+    throw new TypeError('通信できません。電波の状態を確認してください')
+  }
+}
+
 async function sendApiRequest<T>(path: string, options: RequestOptions): Promise<T> {
-  const { csrf, headers: suppliedHeaders, ...init } = options
+  const { csrf, background: _background, headers: suppliedHeaders, ...init } = options
   const method = (init.method || 'GET').toUpperCase()
   const needsCsrf = csrf ?? !['GET', 'HEAD', 'OPTIONS'].includes(method)
   const headerToken = needsCsrf ? await fetchCsrfToken() : null
@@ -85,7 +98,7 @@ async function sendApiRequest<T>(path: string, options: RequestOptions): Promise
     if (token) headers.set('X-XSRF-TOKEN', token)
   }
 
-  const response = await fetch(`${API_BASE}${path}`, { ...init, method, headers, credentials: 'include' })
+  const response = await request(`${API_BASE}${path}`, { ...init, method, headers, credentials: 'include' })
   await throwIfFailed(response)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
@@ -94,7 +107,7 @@ async function sendApiRequest<T>(path: string, options: RequestOptions): Promise
 // CSVなどのファイルを取得してBlobで返す（GETのみ。別ドメインでもセッションクッキーを送る）
 export function apiDownload(path: string): Promise<Blob> {
   return tracked(async () => {
-    const response = await fetch(`${API_BASE}${path}`, { method: 'GET', credentials: 'include' })
+    const response = await request(`${API_BASE}${path}`, { method: 'GET', credentials: 'include' })
     await throwIfFailed(response)
     return response.blob()
   })
@@ -107,5 +120,5 @@ async function throwIfFailed(response: Response): Promise<void> {
     const error = await response.json()
     message = error.message || error.detail || message
   } catch {}
-  throw new Error(message)
+  throw new ApiError(message, response.status)
 }

@@ -63,12 +63,20 @@
 | `PUT`, `DELETE` | `/body-measurements/{id}` | ログイン、本人データ | 測定更新・個別削除 |
 | `GET` | `/statistics/exercises` | ログイン、本人データ | 記録したことのある種目（記録回数・最終実施日） |
 | `GET` | `/statistics/exercises/{exerciseId}` | ログイン、本人データ | 種目別推移（記録ごとの最大重量・トレーニング量等） |
+| `GET` | `/statistics/summary` | ログイン、本人データ | 期間（`from`・`to`は必須、最大366日）の記録数・トレーニング日数・セット数・総ボリューム（ウォームアップを除く）・推定消費kcal |
+| `GET` | `/statistics/steps` | ログイン、本人データ | 取り込んだ歩数と、消費カロリーの目安。期間（`from`・`to`は必須、最大366日）の日ごとの`steps`・`estimatedCaloriesKcal`（体重が無ければnull）、`totalSteps`・`totalCaloriesKcal`、計算に使った係数（`rate.metValue`・`rate.stepsPerMinute`）。歩数のある日だけ、古い順 |
 | `GET` | `/statistics/categories` | ログイン、本人データ | 部位（種目のカテゴリー）別のセット数・回数・時間・トレーニング量（`from`/`to`で期間指定） |
 | `GET` | `/exercises/{id}/calorie-rates` | ログイン | 種目・記録形式・RPE帯別のMET係数 |
 | `POST` | `/calorie-estimates` | ログイン | 標準種目の消費カロリーを推定し、入力・係数・結果を保存 |
 | `POST` | `/calorie-estimates/preview` | ログイン | 同じ入力・式で消費カロリーを見積もる（保存しない。`estimateId`なし）。メニュー作成時の表示用 |
+| `GET` | `/health/google` | ログイン、本人データ | Google Healthとの連携の状態（`configured`・`connected`・`connectedAt`・`lastSyncedAt`） |
+| `POST` | `/health/google/authorize` | ログイン、CSRF | 連携を始める。Googleの同意画面のURL（`authorizationUrl`）を返す。サーバーの設定がなければ`503` |
+| `POST` | `/health/google/sync` | ログイン、CSRF | 体重・身長・歩数を取り込む。`weightsImported`・`heightCm`・`heightApplied`・`stepDays`・`syncedAt`を返す。連携が無い・失効・Google Health未登録は`409`（`HEALTH_NOT_CONNECTED`・`HEALTH_RECONNECT_REQUIRED`・`HEALTH_ACCOUNT_NOT_LINKED`）、Google側の失敗は`502` |
+| `GET` | `/health/google/callback` | **ログイン不要**（`state`で利用者を特定） | Googleの同意画面から戻る先。`state`を照合し、トークンを暗号化して保存し、アカウント画面へ`302`（`?health=connected`・`denied`・`partial`・`invalid`・`error`） |
+| `DELETE` | `/health/google` | ログイン、CSRF | 連携を解除する（Googleでトークンを失効し、保存したトークンを消す。連携が無くても`204`） |
 | `GET` | `/exports/training-sessions.csv` | ログイン、本人データ | 本人のトレーニング記録をCSV（1セット1行）で取得（9章） |
 | `GET` | `/exports/body-measurements.csv` | ログイン、本人データ | 本人の身体測定をCSVで取得（9章） |
+| `GET` | `/exports/daily-steps.csv` | ログイン、本人データ | 本人の取り込んだ歩数をCSVで取得（9章） |
 
 利用者の全データ削除は本人が`DELETE /auth/me`で行う（5.5）。管理者が他の利用者を削除するAPIはない。
 
@@ -200,6 +208,8 @@
 
 - `GET /statistics/exercises`は本人が記録したことのある種目を、最終実施日の新しい順に`exerciseId`, `exerciseName`, `category`, `sessionCount`, `lastTrainingDate`で返す。
 - `GET /statistics/exercises/{exerciseId}`は本人の種目履歴のみ返す。`from`/`to`（`YYYY-MM-DD`、任意、`from > to`は`400`）で期間を絞る。存在しない種目は`404`。`points`は記録（セッション）ごとに古い順で、`trainingDate`, `maxWeightKg`, `volumeKg`, `estimatedOneRmKg`, `totalReps`, `totalDurationSeconds`, `setCount`, `estimatedCaloriesKcal`を持つ。重量のない記録の`maxWeightKg`、回数と重量が両方あるセットのない記録の`volumeKg`と`estimatedOneRmKg`は`null`（0にしない）。`estimatedOneRmKg`は回数と重量が両方あるセットの 重量×(1+回数÷30)（1回は重量そのまま）の最大値。
+- `GET /statistics/summary?from=&to=`は本人の記録を期間でまとめ、`sessionCount`・`trainingDays`・`setCount`・`volumeKg`・`estimatedCaloriesKcal`（推定済みのセットが無ければnull）・`hasUnestimatedSets`を返す。`from > to`・366日を超える期間・日付の形式違い・`from`/`to`の欠落は`400`。体重の変化は含めない（端末のタイムゾーンで期間を決めるため、画面が身体測定から求める）。取り込んだ歩数として`stepCount`・`stepDays`・`stepCaloriesKcal`（歩数が無い、または体重が無くて計算できなければnull。トレーニングの`estimatedCaloriesKcal`とは別に数える）も返す。
+- `GET /statistics/steps?from=&to=`は本人の歩数を日ごとに返す。`from > to`・366日を超える期間・日付の形式違い・欠落は`400`。消費カロリーは `MET × 3.5 × 体重kg ÷ 200 × 歩数 ÷ 1分あたりの歩数`（小数第2位、四捨五入）。係数は有効な行のうち適用開始日が最新のもの（`step_calorie_rates`）。
 - `GET /statistics/categories`は本人の記録を種目のカテゴリーごとに集計し、配列で`category`（未設定は「その他」）, `sessionCount`（その部位を含む記録の数）, `setCount`, `totalReps`, `totalDurationSeconds`, `volumeKg`を返す。`from`/`to`（`YYYY-MM-DD`、任意、`from > to`は`400`）で期間を絞る。記録が無い部位は含めない。並びは`setCount`の多い順、同数なら部位名。`volumeKg`は回数と重量が両方あるセットの合計で、該当するセットがなければ`0`。
 - 体重・体脂肪率の推移は既存の`GET /body-measurements?measurementTypeCode=...&from=...`をページングして取得する。
 - 最大重量は重量が存在するセットから計算する。
@@ -219,6 +229,7 @@
 
 - `GET /exports/training-sessions.csv`は本人のトレーニング記録を1セット1行で返す。列は`日付, 記録メモ, 種目名, セット番号, 回数, 秒数, 重量kg, RPE, 推定kcal`。日付は`YYYY-MM-DD`、推定kcalは推定値で、未計算のセットは空欄。
 - `GET /exports/body-measurements.csv`は本人の身体測定を返す。列は`測定日時, 項目名, 値, 単位`。測定日時はISO 8601（UTC）。
+- `GET /exports/daily-steps.csv`は本人の取り込んだ歩数を返す。列は`日付, 歩数, 推定消費kcal`（体重が無く計算できない日は空）。日付の古い順。
 
 共通仕様:
 
@@ -277,3 +288,7 @@ MCPエンドポイント `POST /mcp/{鍵}`（`/api/v1`の外。`docs/openapi.yam
 ## セットの種別
 
 記録のセットは`setType`（`NORMAL`/`WARMUP`/`DROP`）を持つ。送らなければ`NORMAL`で、応答には必ず含む。それ以外の値は`400`。CSVは末尾に「種別」の列を持つ。
+
+## 記録の二重送信の防止（冪等キー）
+
+`POST /training-sessions`は任意の`clientRequestId`（端末が作る識別子、64文字以内）を受け取る。同じ利用者の同じキーの記録が既にあれば、新しく作らず、その記録を`200`で返す（新規作成は`201`）。キーは利用者ごとに一意（`training_sessions.client_request_id`、V19）。同時に届いた重複は`409`になり、送り直すと既存の記録が返る。

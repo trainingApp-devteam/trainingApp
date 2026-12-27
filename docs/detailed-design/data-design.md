@@ -185,7 +185,7 @@ CHECK制約とAPI検証で、`reps`と`duration_seconds`の片方だけがNOT NU
 | `min_value` | DECIMAL(10,3) NULL |  | 項目固有の最小値 |
 | `max_value` | DECIMAL(10,3) NULL |  | 項目固有の最大値 |
 
-seedは身長(cm)・体重(kg)・体脂肪率(%)（V3）。V9で身長`height_cm`を`enabled=false`とし、既存の身長測定は利用者ごとの最新値を`users.height_cm`へ移して削除した。将来の単純な数値項目は項目マスタ追加とし、DB列追加を不要にする。
+seedは身長(cm)・体重(kg)・体脂肪率(%)（V3）。V20でウエスト`waist_cm`（cm、30〜250、表示順4）と腕まわり`arm_cm`（cm、10〜100、表示順5）を追加した（既存の測定値は変わらない）。V9で身長`height_cm`を`enabled=false`とし、既存の身長測定は利用者ごとの最新値を`users.height_cm`へ移して削除した。将来の単純な数値項目は項目マスタ追加とし、DB列追加を不要にする。
 
 ### 4.10 `body_measurements`
 
@@ -211,6 +211,49 @@ Claudeコネクタの秘密のURLの鍵。1利用者につき1つ。
 | `token_hash` | CHAR(64) NOT NULL | UNIQUE | 鍵のSHA-256（16進）。鍵そのものは保存しない |
 | `created_at` | TIMESTAMP(6) NOT NULL |  | 発行日時 |
 | `last_used_at` | TIMESTAMP(6) NULL |  | Claudeから最後に呼ばれた日時 |
+
+### 4.12 `health_connections`（Google Healthとの連携、V22）
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| `id` | BIGINT | PK | |
+| `user_id` | BIGINT NOT NULL | FK → `users.id` | 利用者 |
+| `provider` | VARCHAR(20) NOT NULL | CHECK `GOOGLE` | 連携先。利用者と連携先で1行（UNIQUE） |
+| `refresh_token_encrypted` | VARCHAR(2000) NOT NULL | | リフレッシュトークンを、サーバーの鍵でAES-256-GCM暗号化したもの（Base64）。平文では保存しない |
+| `scopes` | VARCHAR(500) NOT NULL | | 許可された権限（スペース区切り） |
+| `connected_at` | TIMESTAMP(6) NOT NULL | | 連携した日時 |
+| `last_synced_at` | TIMESTAMP(6) | | 最後に取り込んだ日時 |
+
+アカウント削除では、この行を消す（Googleでトークンを失効させてから）。
+
+### 4.12.5 `health_oauth_states`（Google Healthの連携を始めたときのstate、V24）
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| `state_hash` | CHAR(64) | PK | 一度限りのstate（乱数）のSHA-256（16進）。stateそのものは保存しない |
+| `user_id` | BIGINT NOT NULL | FK → `users.id` | 連携を始めた利用者 |
+| `expires_at` | TIMESTAMP(6) NOT NULL | 索引 | 有効期限（作成から10分） |
+
+Googleの画面から戻るときに、ログインのCookieが送られないブラウザーがあるため、セッションではなく、stateだけで利用者を特定する。1回使うと消える。アカウント削除で、その利用者の行を消す。
+
+### 4.13 Google Healthから取り込んだデータ（V23）
+
+- `body_measurements`に`source`（VARCHAR(20)、取り込み元。手入力はNULL、取り込みは`GOOGLE`）と`external_id`（VARCHAR(100)、取り込み元のID。体重は測定時刻のISO文字列）を追加し、`(user_id, source, external_id)`に一意索引を付けた（同じ測定を2回取り込まない。NULLどうしは重複とみなさないため、手入力は何件でも入る）。
+- `daily_steps`（歩数。取り込み専用）: `user_id`（FK → `users.id`）、`step_date`（DATE、利用者のタイムゾーンの日付）、`steps`（INT、0以上）、`source`、`updated_at`。主キーは`(user_id, step_date)`。取り込むたびに、その日の値で上書きする。アカウント削除で消す。
+
+### 4.14 `step_calorie_rates`（歩数の消費カロリーの係数、V25）
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| `id` | BIGINT | PK | |
+| `met_value` | DECIMAL(4,2) NOT NULL | 0より大きい | 歩行のMET（初期値 3.50。2024 Adult Compendium of Physical Activities の、時速約3マイルの歩行を代表値とする） |
+| `steps_per_minute` | INT NOT NULL | 0より大きい | 1分あたりの歩数（初期値 100。ふつうの歩行の目安で、このアプリの仮定） |
+| `source` | VARCHAR(500) NOT NULL | | 出典と仮定。画面や設計書で「目安」として示す |
+| `effective_from` | DATE NOT NULL | | 適用開始日。有効な行のうち、適用開始日が新しいものを使う |
+| `enabled` | BOOLEAN NOT NULL | 既定TRUE | |
+| `created_at` | TIMESTAMP NOT NULL | | |
+
+- 利用者のデータではないので、アカウントを削除しても消さない。係数を変えるときは行を追加し（適用開始日を新しくする）、過去の行は消さない。
 
 ## 5. 外部キー・削除方針
 
@@ -246,7 +289,12 @@ Claudeコネクタの秘密のURLの鍵。1利用者につき1つ。
 - マイグレーションの適用順、ロールバック可否、バックアップ要否をPRで説明する。
 - V16（Claudeコネクタの鍵`connector_tokens`の追加）を追加した。既存データは変更しない。
 - V17（標準種目「ストレッチ」の追加。部位「ストレッチ」、時間で記録、`exercise_calorie_rates`に2024 Adult Compendium 02101 Stretching, mild の2.3 METをRPE 1〜10に1行）を追加した。既存データは変更しない。
+- V21（標準種目「トランクローテーション」の追加。種目コード`trunk_rotation`、部位「腹」、回数で記録、`exercise_calorie_rates`に他の筋トレ種目と同じ係数（RPE 1〜6は3.5 MET、7〜10は6.0 MET、1回3秒。時間のセットも同じMET）を4行）を追加した。既存データは変更しない。
 
 ## セットの種別（V18）
 
 `set_records.set_type`（`VARCHAR(10) NOT NULL DEFAULT 'NORMAL'`、`NORMAL`/`WARMUP`/`DROP`）。列の追加だけで、既存の行は`NORMAL`になる。データの削除はない。
+
+## 端末の識別子（V19）
+
+`training_sessions.client_request_id`（`VARCHAR(64) NULL`）と、`(user_id, client_request_id)`の一意制約。列の追加だけで、データの削除はない。

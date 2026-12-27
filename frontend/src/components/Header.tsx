@@ -2,20 +2,22 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
+import { getOutboxState } from '../offline/outbox'
 import { APP_COMMIT, APP_VERSION } from '../utils/buildInfo'
 
+// tab が true の項目は、スマホ幅では下部タブバー（BottomTabBar）に出すので、ログイン中のメニューからは外す。
+// phoneOnly が true の項目は、スマホ幅だけメニューに出す（PC幅ではヘッダーのログイン名から開く。スマホ幅はログイン名が省略されて押しにくいため）
 export const navItems = [
-  { to: '/record', label: '記録' },
-  { to: '/history', label: '履歴' },
-  { to: '/calendar', label: 'カレンダー' },
-  { to: '/menu', label: 'メニュー' },
-  { to: '/progress', label: '推移' },
-  { to: '/body', label: '身体測定' },
-  { to: '/account', label: 'アカウント' },
+  { to: '/record', label: '記録', tab: true, phoneOnly: false },
+  { to: '/history', label: '履歴', tab: true, phoneOnly: false },
+  { to: '/menu', label: 'メニュー', tab: false, phoneOnly: false },
+  { to: '/progress', label: '推移', tab: true, phoneOnly: false },
+  { to: '/body', label: '身体測定', tab: false, phoneOnly: false },
+  { to: '/account', label: 'アカウント', tab: false, phoneOnly: true },
 ]
 
 // 管理画面への入口。ADMIN のときだけメニューに出す（画面側の出し分け。権限はサーバーでも検査する）
-export const adminNavItem = { to: '/admin', label: '管理' }
+export const adminNavItem = { to: '/admin', label: '管理', tab: false, phoneOnly: false }
 
 export default function Header(): JSX.Element {
   const [open, setOpen] = useState(false)
@@ -48,6 +50,8 @@ export default function Header(): JSX.Element {
   }, [open])
 
   async function signOut() {
+    const pending = getOutboxState().items.length
+    if (pending > 0 && !window.confirm(`送信待ちの記録が${pending}件あります。ログアウトすると消えます。ログアウトしますか？`)) return
     setLoggingOut(true)
     try {
       await logout()
@@ -76,9 +80,15 @@ export default function Header(): JSX.Element {
         <div className="flex min-w-0 items-center gap-3">
           {account ? (
             <>
-              <span className="min-w-0 max-w-[9rem] truncate text-sm text-gray-100 sm:max-w-[14rem]" title={`${account.username}${account.role === 'ADMIN' ? '（管理者）' : ''}`}>
-                <span className="sr-only">ログイン中: </span>{accountName}
-              </span>
+              {/* アカウント画面へは、メニューではなくログイン名から行く */}
+              <Link
+                to="/account"
+                aria-current={location.pathname === '/account' ? 'page' : undefined}
+                className="min-w-0 max-w-[9rem] truncate rounded text-sm text-gray-100 underline decoration-white/30 underline-offset-4 hover:decoration-white focus:outline-none focus:ring-2 focus:ring-indigo-300 sm:max-w-[14rem]"
+                title={`アカウント（${account.username}${account.role === 'ADMIN' ? '・管理者' : ''}）`}
+              >
+                <span className="sr-only">アカウント: </span>{accountName}
+              </Link>
               <button
                 type="button"
                 onClick={signOut}
@@ -112,7 +122,7 @@ export default function Header(): JSX.Element {
               <nav id="global-menu" aria-label="メインメニュー" className="absolute right-0 z-20 mt-2 w-48 rounded-lg bg-gray-800 p-2 shadow-xl ring-1 ring-white/10">
                 <ul>
                   {(account?.role === 'ADMIN' ? [...navItems, adminNavItem] : navItems).map((item) => (
-                    <li key={item.to}>
+                    <li key={item.to} className={item.phoneOnly ? 'sm:hidden' : item.tab && account ? 'hidden sm:block' : undefined}>
                       <NavLink
                         to={item.to}
                         className={({ isActive }) => `block rounded px-3 py-2 hover:bg-gray-700 ${isActive ? 'bg-gray-700 font-semibold' : ''}`}

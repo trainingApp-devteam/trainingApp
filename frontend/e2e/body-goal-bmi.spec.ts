@@ -9,7 +9,7 @@ test('身長と目標体重を登録すると、身体測定画面にBMIと目�
 
   // 体重 72.0kg
   await page.goto('/body')
-  const addForm = page.getByRole('form', { name: '体重・体脂肪率を登録' })
+  const addForm = page.getByRole('form', { name: '身体測定を登録' })
   await addForm.getByLabel('体重(kg)').fill('72')
   await addForm.getByRole('button', { name: '保存' }).click()
   await expect(addForm.getByRole('status')).toHaveText('保存しました')

@@ -86,7 +86,19 @@ public class TrainingSessionController {
     @Transactional
     ResponseEntity<Map<String, Object>> create(@RequestBody Map<String, Object> body, Authentication authentication) {
         long userId = userId(authentication.getName());
+        String requestId = ApiValues.text(body, "clientRequestId", false, 64);
+        if (requestId != null) {
+            // オフラインから送り直された記録は、最初に保存したものを返す
+            Long existing = jdbc.query("SELECT id FROM training_sessions WHERE user_id = ? AND client_request_id = ?",
+                    (row, index) -> row.getLong(1), userId, requestId).stream().findFirst().orElse(null);
+            if (existing != null) {
+                return ResponseEntity.ok(readSession(existing, userId));
+            }
+        }
         long id = insertSession(userId, body);
+        if (requestId != null) {
+            jdbc.update("UPDATE training_sessions SET client_request_id = ? WHERE id = ? AND user_id = ?", requestId, id, userId);
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(readSession(id, userId));
     }
 

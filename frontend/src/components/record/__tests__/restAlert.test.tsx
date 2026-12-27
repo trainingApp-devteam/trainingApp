@@ -52,6 +52,23 @@ describe('rest end alerts', () => {
     expect(shown).not.toHaveBeenCalled()
   })
 
+  test('registers its own service worker and shows the notification through it', async () => {
+    const Fake = stubNotification('granted')
+    localStorage.setItem('trainingApp.restNotify', '1')
+    const showNotification = vi.fn(async () => {})
+    const register = vi.fn(async () => ({ active: {}, showNotification }))
+    Object.defineProperty(navigator, 'serviceWorker', { value: { register }, configurable: true })
+    try {
+      await alertRestEnd()
+      expect(register).toHaveBeenCalledWith('/notify-sw.js', { scope: '/notify/' })
+      expect(showNotification).toHaveBeenCalledWith('休憩終了', expect.objectContaining({ tag: 'rest-end', renotify: true }))
+      // Android版Chromeで使えない new Notification() は呼ばない
+      expect(Fake).not.toHaveBeenCalled()
+    } finally {
+      delete (navigator as { serviceWorker?: unknown }).serviceWorker
+    }
+  })
+
   test('does nothing on an unsupported browser', async () => {
     delete (navigator as { vibrate?: unknown }).vibrate
     render(<RestAlertSettings />)

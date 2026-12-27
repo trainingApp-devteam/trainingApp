@@ -1,7 +1,9 @@
 package dev.training.web;
 
+import dev.training.health.StepCalorieService;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -25,9 +27,11 @@ public class ExportController {
     private static final String NEWLINE = "\r\n";
 
     private final JdbcTemplate jdbc;
+    private final StepCalorieService steps;
 
-    public ExportController(JdbcTemplate jdbc) {
+    public ExportController(JdbcTemplate jdbc, StepCalorieService steps) {
         this.jdbc = jdbc;
+        this.steps = steps;
     }
 
     @GetMapping("/training-sessions.csv")
@@ -65,6 +69,17 @@ public class ExportController {
             case "DROP" -> "ドロップ";
             default -> "通常";
         };
+    }
+
+    // 取り込んだ歩数（1日1行）と、消費カロリーの目安
+    @GetMapping("/daily-steps.csv")
+    ResponseEntity<byte[]> dailySteps(Authentication authentication) {
+        long userId = userId(authentication.getName());
+        List<List<Object>> rows = new ArrayList<>();
+        for (StepCalorieService.Day day : steps.days(userId, LocalDate.of(2000, 1, 1), LocalDate.of(2999, 12, 31))) {
+            rows.add(Arrays.asList(day.date().toString(), day.steps(), day.caloriesKcal()));
+        }
+        return csvResponse("daily-steps.csv", List.of("日付", "歩数", "推定消費kcal"), rows);
     }
 
     @GetMapping("/body-measurements.csv")

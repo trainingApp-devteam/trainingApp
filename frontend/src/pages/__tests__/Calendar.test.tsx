@@ -41,6 +41,23 @@ describe('Calendar page', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/history/3', '/history/2'])
   })
 
+  test('shows one week and moves between weeks', async () => {
+    renderCalendar()
+    await userEvent.click(screen.getByRole('button', { name: '週' }))
+    expect(screen.getByRole('heading', { name: '2026年12/21〜12/27' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '12/23(水) 今日 の記録を見る' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '12/22(火) の記録2件を表示' })).toBeInTheDocument()
+    expect(screen.getByTestId('calendar-month-days')).toHaveTextContent('2日')
+    expect(screen.getByText('この週')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '前の週' }))
+    expect(screen.getByRole('heading', { name: '2026年12/14〜12/20' })).toBeInTheDocument()
+    expect(vi.mocked(listRecordPage)).toHaveBeenLastCalledWith({ from: '2026-12-14', to: '2026-12-20' }, 0, 100)
+    expect(screen.queryByRole('link', { name: '12/23(水) 今日 の記録を見る' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '月' }))
+    expect(screen.getByRole('heading', { name: '2026年12月' })).toBeInTheDocument()
+  })
+
   test('switches to the previous month', async () => {
     renderCalendar()
     await userEvent.click(screen.getByRole('button', { name: '前の月' }))

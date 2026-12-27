@@ -24,7 +24,7 @@ function Body() {
 }
 
 const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 0).toISOString()
-const row = (id: string, type: 'height_cm' | 'weight_kg' | 'body_fat_pct', value: number, measuredAt: string) => ({ id, type, value, measuredAt, date: measuredAt.slice(0, 10) })
+const row = (id: string, type: 'height_cm' | 'weight_kg' | 'body_fat_pct' | 'waist_cm' | 'arm_cm', value: number, measuredAt: string) => ({ id, type, value, measuredAt, date: measuredAt.slice(0, 10) })
 
 describe('Body page', () => {
   beforeEach(() => {
@@ -41,13 +41,35 @@ describe('Body page', () => {
     })
   })
 
-  test('registers only weight and body fat as measurements (no height field in the measurement form)', async () => {
+  test('registers weight, body fat, waist and arm as measurements (no height field in the measurement form)', async () => {
     render(<Body />)
-    const form = await screen.findByRole('form', { name: '体重・体脂肪率を登録' })
+    const form = await screen.findByRole('form', { name: '身体測定を登録' })
 
     expect(within(form).getByLabelText('体重(kg)')).toBeInTheDocument()
     expect(within(form).getByLabelText('体脂肪率(%)')).toBeInTheDocument()
+    expect(within(form).getByLabelText('ウエスト(cm)')).toBeInTheDocument()
+    expect(within(form).getByLabelText('腕まわり(cm)')).toBeInTheDocument()
     expect(within(form).queryByLabelText('身長(cm)')).not.toBeInTheDocument()
+  })
+
+  test('saves the waist and the arm like the other measurements and rejects an out-of-range waist', async () => {
+    const user = userEvent.setup()
+    render(<Body />)
+    const form = await screen.findByRole('form', { name: '身体測定を登録' })
+
+    await user.type(within(form).getByLabelText('ウエスト(cm)'), '20')
+    await user.click(within(form).getByRole('button', { name: '保存' }))
+    expect(await within(form).findByRole('alert')).toHaveTextContent('ウエストは30〜250の範囲で入力してください')
+    expect(createBodyMeasurement).not.toHaveBeenCalled()
+
+    await user.clear(within(form).getByLabelText('ウエスト(cm)'))
+    await user.type(within(form).getByLabelText('ウエスト(cm)'), '82.5')
+    await user.type(within(form).getByLabelText('腕まわり(cm)'), '34')
+    await user.click(within(form).getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(createBodyMeasurement).toHaveBeenCalledTimes(2))
+    expect(createBodyMeasurement).toHaveBeenCalledWith(expect.any(String), 'waist_cm', 82.5)
+    expect(createBodyMeasurement).toHaveBeenCalledWith(expect.any(String), 'arm_cm', 34)
   })
 
   test('registers the height once, then shows it with a correction button instead of the input', async () => {
@@ -150,6 +172,36 @@ describe('Body page', () => {
     expect(items[1]).toHaveTextContent(formatDateTime(at(1, 8)))
   })
 
+  test('shows the waist and the arm in a row only when they are registered', async () => {
+    vi.mocked(listBodyMeasurements).mockResolvedValue([
+      row('1', 'weight_kg', 70, at(1, 8)),
+      row('2', 'weight_kg', 66.4, at(15, 21)),
+      row('3', 'waist_cm', 80.5, at(15, 21)),
+      row('4', 'arm_cm', 33, at(15, 21)),
+    ])
+    render(<Body />)
+
+    const history = await screen.findByRole('region', { name: '履歴' })
+    const items = within(history).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('体重 66.4 kg / 体脂肪率 - / ウエスト 80.5 cm / 腕まわり 33 cm')
+    expect(items[1]).toHaveTextContent('体重 70 kg / 体脂肪率 -')
+    expect(items[1]).not.toHaveTextContent('ウエスト')
+  })
+
+  test('draws the waist chart only when there are waist measurements in the period', async () => {
+    vi.mocked(listMeasurementHistory).mockImplementation(async (type) => type === 'waist_cm'
+      ? [row('3', 'waist_cm', 80.5, at(15, 21)), row('5', 'waist_cm', 80, at(20, 21))]
+      : [])
+    render(<Body />)
+
+    const trend = await screen.findByRole('region', { name: '推移' })
+    expect(await within(trend).findByRole('img', { name: /ウエストの推移（2件）/ })).toBeInTheDocument()
+    expect(within(trend).queryByText('腕まわり')).not.toBeInTheDocument()
+    // 体重・体脂肪率は、記録が無くてもグラフの枠を出す
+    expect(within(trend).getByText('体重')).toBeInTheDocument()
+    expect(within(trend).getByText('体脂肪率')).toBeInTheDocument()
+  })
+
   test('deletes every value saved at that measurement time after confirmation', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -187,6 +239,33 @@ describe('Body page', () => {
     expect(within(trend).getByRole('radio', { name: '全期間' })).toHaveAttribute('aria-checked', 'true')
     const last = vi.mocked(listMeasurementHistory).mock.calls.slice(-1)[0]
     expect(last[1]).toBeNull()
+  })
+
+  test('overlays the 7-day moving average of the weight and loads 6 extra days before the period', async () => {
+    vi.mocked(listMeasurementHistory).mockImplementation(async (type) => type === 'weight_kg'
+      ? [row('1', 'weight_kg', 70, at(1, 8)), row('2', 'weight_kg', 72, at(2, 8))]
+      : [])
+    render(<Body />)
+
+    const trend = await screen.findByRole('region', { name: '推移' })
+    expect(await within(trend).findByText('7日移動平均')).toBeInTheDocument()
+    expect(within(trend).getByText(/各測定の前の7日間/)).toBeInTheDocument()
+    // 期間の最初の点でも7日分の平均を出せるよう、体重だけ期間の開始より6日前から取得する
+    const calls = vi.mocked(listMeasurementHistory).mock.calls
+    const weightFrom = calls.find(([type]) => type === 'weight_kg')![1] as Date
+    const bodyFatFrom = calls.find(([type]) => type === 'body_fat_pct')![1] as Date
+    expect(bodyFatFrom.getTime() - weightFrom.getTime()).toBe(6 * 24 * 60 * 60 * 1000)
+  })
+
+  test('does not draw a moving average for a single weight measurement', async () => {
+    vi.mocked(listMeasurementHistory).mockImplementation(async (type) => type === 'weight_kg'
+      ? [row('1', 'weight_kg', 70, at(1, 8))]
+      : [])
+    render(<Body />)
+
+    const trend = await screen.findByRole('region', { name: '推移' })
+    expect(await within(trend).findByRole('img', { name: /体重の推移（1件）/ })).toBeInTheDocument()
+    expect(within(trend).queryByText('7日移動平均')).not.toBeInTheDocument()
   })
 
   test('edits the time and the values of a row, then refreshes the list and the charts', async () => {
