@@ -222,6 +222,7 @@
 | 15.31 | Google Health連携（1/3 接続と解除） | 〇 | 2026/12/27 | Google FitのAPIは新規登録不可のため、後継のGoogle Health APIを使う（task.mdの11）。OAuth（state照合、体重・身長・歩数の読み取りだけ）、リフレッシュトークンをAES-256-GCMで暗号化して`health_connections`（V22）に保存、解除（Googleで失効）、アカウント削除で連携も削除。アカウント画面に連携の区画、設定手順は`operations/google-health.md`。`GoogleHealthConnectTest`・`HealthTokenCipherTest`・Vitest。取り込み（2/3）と歩数の表示（3/3）は続く |
 | 15.32 | Google Health連携（2/3 取り込み） | 〇 | 2026/12/27 | `POST /health/google/sync`: 体重（測定時刻を取り込み元のIDにして二重に取り込まない、範囲外は飛ばす）・身長（未登録のときだけ反映）・歩数（日ごとに上書き。`daily_steps`、V23）を取り込む。体重の`body_measurements`に`source`・`external_id`を追加。Google Health未登録（`ACCOUNT_NOT_LINKED`）は登録ページを案内、トークン失効は連携を消して再連携を案内。アカウント画面に「今すぐ取り込む」と、連携直後の自動取り込み。`GoogleHealthSyncTest`・`RestGoogleHealthDataClientTest`・Vitest。歩数の表示（3/3）は続く |
 | 15.33 | プライバシーポリシーのページ | 〇 | 2026/12/27 | Googleの同意画面を外部向けの本番環境にするには、ホームページとプライバシーポリシーのURLが必要なため追加（`frontend/public/privacy.html`）。取得する情報・利用目的・Google APIから取得した情報の限定的な使用・保管先・利用者の権利を記載。アカウント画面の連携の区画からリンク。Service Workerは、このページをアプリ本体に置き換えない |
+| 15.34 | アカウント画面を、PCでは2列にする | 〇 | 2026/12/27 | 縦に長く、横の余白が大きかったため、ログイン中はPC（md以上）で2列（左: アカウントの設定、右: 連携とデータ）、スマホは1列。最大幅を5xlに広げた |
 
 16. 利用者要望対応（2026/12/22）
 

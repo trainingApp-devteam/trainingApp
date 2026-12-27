@@ -58,7 +58,7 @@ export default function Account(): JSX.Element {
   return (
     <div className="container mx-auto px-4 py-10">
       <h2 className="text-2xl font-semibold mb-4">アカウント</h2>
-      <div className={`max-w-md ${ui.card}`}>
+      <div className={`${current ? 'max-w-5xl' : 'max-w-md'} ${ui.card}`}>
         {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
         {message && <div role="status" className={`mb-3 ${ui.success}`}>{message}</div>}
         {!current && (
@@ -102,14 +102,19 @@ export default function Account(): JSX.Element {
         )}
       </div>
       {current && (
-        <div className="mt-4 max-w-md space-y-4">
-          <DisplayNameForm current={current} onChanged={setCurrent} />
-          <TargetWeightForm current={current} onChanged={setCurrent} />
-          <PasswordForm />
-          <ClaudeConnectorForm />
-          <GoogleHealthCard />
-          <DataExportForm />
-          <DeleteAccountForm />
+        // PCでは2列（左: アカウントの設定、右: 連携とデータ）にして、縦に長くなりすぎないようにする。スマホでは1列
+        <div className="mt-4 grid max-w-5xl gap-4 md:grid-cols-2 md:items-start">
+          <div className="space-y-4">
+            <DisplayNameForm current={current} onChanged={setCurrent} />
+            <TargetWeightForm current={current} onChanged={setCurrent} />
+            <PasswordForm />
+            <DeleteAccountForm />
+          </div>
+          <div className="space-y-4">
+            <GoogleHealthCard />
+            <ClaudeConnectorForm />
+            <DataExportForm />
+          </div>
         </div>
       )}
     </div>
