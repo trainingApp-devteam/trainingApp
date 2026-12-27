@@ -148,21 +148,33 @@ describe('Home page calendar', () => {
     vi.useRealTimers()
   })
 
-  test('shows this week with the trained days, as one link to the calendar page, instead of the weekly summary', async () => {
+  test('shows this week with the trained days, and a link to the calendar page, instead of the weekly summary', async () => {
     renderHome()
 
     const link = await screen.findByRole('link', { name: /カレンダーを開く/ })
     expect(link).toHaveAttribute('href', '/calendar')
     expect(screen.getByRole('heading', { name: '2026年12/21〜12/27' })).toBeInTheDocument()
-    await waitFor(() => expect(link.querySelector('[data-date="2026-12-23"]')).toHaveAttribute('data-trained', 'true'))
-    expect(link.querySelector('[data-date="2026-12-22"]')).not.toHaveAttribute('data-trained')
-    // the days are not links of their own: the whole calendar goes to the calendar page
-    expect(within(link).queryByRole('link')).not.toBeInTheDocument()
+    const table = screen.getByRole('table', { name: /カレンダー/ })
+    await waitFor(() => expect(table.querySelector('[data-date="2026-12-23"]')).toHaveAttribute('data-trained', 'true'))
+    expect(table.querySelector('[data-date="2026-12-22"]')).not.toHaveAttribute('data-trained')
+    expect(within(table).queryByRole('link')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /前の/ })).not.toBeInTheDocument()
     expect(screen.queryByText('今週のトレーニング')).not.toBeInTheDocument()
     expect(screen.queryByTestId('weekly-sessions')).not.toBeInTheDocument()
     // the day counts belong to the calendar page, not the home
     expect(screen.queryByTestId('calendar-month-days')).not.toBeInTheDocument()
+  })
+
+  test('shows the records of the day that is clicked', async () => {
+    renderHome()
+
+    await userEvent.click(await screen.findByRole('button', { name: '12/23(水) 今日 の記録を表示' }))
+    const section = await screen.findByRole('region', { name: '12/23(水)の記録' })
+    expect(within(section).getByRole('link', { name: /1種目・1セット/ })).toHaveAttribute('href', '/history/4')
+
+    await userEvent.click(screen.getByRole('button', { name: '12/22(火) の記録を表示' }))
+    expect(screen.getByRole('region', { name: '12/22(火)の記録' })).toHaveTextContent('この日の記録はありません')
+    expect(screen.queryByRole('region', { name: '12/23(水)の記録' })).not.toBeInTheDocument()
   })
 
   test('is not shown to a user who is not logged in', async () => {
@@ -180,7 +192,7 @@ describe('Home page calendar', () => {
 
     expect(screen.getByRole('heading', { name: '2026年12月' })).toBeInTheDocument()
     expect(vi.mocked(listRecordPage)).toHaveBeenLastCalledWith({ from: '2026-12-01', to: '2026-12-31' }, 0, 100)
-    expect(screen.getByRole('link', { name: /カレンダーを開く/ }).querySelectorAll('tbody tr')).toHaveLength(5)
+    expect(screen.getByRole('table', { name: /カレンダー/ }).querySelectorAll('tbody tr')).toHaveLength(5)
   })
 })
 
