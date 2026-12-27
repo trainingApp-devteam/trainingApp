@@ -43,16 +43,22 @@ describe('HistoryDetail page', () => {
   test('shows per-set and total estimated calories, leaving uncalculated sets blank', async () => {
     renderPage()
 
-    expect(await screen.findByText(/推定 3.15 kcal/)).toBeInTheDocument()
+    const rows = await screen.findAllByRole('row')
+    expect(rows[1]).toHaveTextContent('3.15')
+    expect(rows[2]).toHaveTextContent('1.5')
+    expect(rows[3]).toHaveTextContent(/ダンベル.*8回.*-.*-$/)
     expect(screen.getByText('4.65 kcal')).toBeInTheDocument()
-    expect(screen.getByText(/ダンベル: 8回$/)).toBeInTheDocument()
   })
 
-  test('shows the RPE entered for each set', async () => {
+  test('aligns the labels and the values, and shows the RPE entered for each set', async () => {
     renderPage()
 
-    expect(await screen.findByText(/チェストプレス: 10回 × 40kg ・RPE 9/)).toBeInTheDocument()
-    expect(screen.getByText(/ダンベル: 8回$/)).toBeInTheDocument()
+    expect(await screen.findByText('日付')).toBeInTheDocument()
+    expect(screen.getByText('2026-10-13')).toBeInTheDocument()
+    expect(screen.getByText('朝トレ')).toBeInTheDocument()
+    const rows = screen.getAllByRole('row')
+    expect(rows[1]).toHaveTextContent(/チェストプレス.*10回 × 40kg.*9/)
+    expect(rows[3]).toHaveTextContent(/ダンベル.*8回/)
   })
 
   test('edits a set and re-estimates the calories only for the changed set with its original RPE', async () => {
