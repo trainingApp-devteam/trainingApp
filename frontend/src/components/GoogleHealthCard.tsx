@@ -4,6 +4,7 @@ import { getCurrentAccount } from '../api/auth'
 import { notifyAuthChanged } from '../api/authEvents'
 import { disconnectGoogleHealth, getGoogleHealthStatus, GoogleHealthStatus, GoogleHealthSyncResult, startGoogleHealthConnect, syncGoogleHealth } from '../api/health'
 import { formatDateTime } from '../utils/date'
+import { useHealthSyncCount } from '../utils/healthSync'
 import { ui } from '../styles/ui'
 
 // 連携のあと、サーバーがアカウント画面へ戻すときに付ける ?health= の値に対応する案内
@@ -41,6 +42,7 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
   const returnedKey = searchParams.get('health') ?? ''
   const returned = RETURN_MESSAGES[returnedKey]
   const autoSynced = useRef(false)
+  const synced = useHealthSyncCount()
 
   const loadStatus = useCallback(() => getGoogleHealthStatus().then(setStatus), [])
 
@@ -66,7 +68,7 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
     let cancelled = false
     loadStatus().catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : '連携の状態を取得できませんでした') })
     return () => { cancelled = true }
-  }, [loadStatus, searchParams])
+  }, [loadStatus, searchParams, synced])
 
   // 連携した直後は、自動で最初の取り込みを行う（1回だけ）
   useEffect(() => {
@@ -122,6 +124,7 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
           <div className="text-gray-100">
             連携中です（{status.connectedAt ? formatDateTime(status.connectedAt) : '-'}から）。
             <div className={`mt-1 ${ui.muted}`}>最後の取り込み: {status.lastSyncedAt ? formatDateTime(status.lastSyncedAt) : 'まだありません'}</div>
+            <div className={`mt-1 ${ui.muted}`}>アプリを開いたとき、前回から3時間以上たっていれば自動で取り込みます。</div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => void runSync()} className={ui.btnPrimary}>{busy ? '取り込み中...' : '今すぐ取り込む'}</button>

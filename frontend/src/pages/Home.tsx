@@ -10,6 +10,7 @@ import { formatDateTime } from '../utils/date'
 import { formatShortDate } from '../utils/weeklySummary'
 import { summarizeRecord } from '../utils/recordSummary'
 import { ui } from '../styles/ui'
+import { useHealthSyncCount } from '../utils/healthSync'
 
 const bodyItems: Array<{ type: MeasurementType; label: string; unit: string }> = [
   { type: 'height_cm', label: '身長', unit: 'cm' },
@@ -85,6 +86,7 @@ export default function Home(): JSX.Element {
   const [records, setRecords] = useState<RecordItem[]>([])
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([])
   const [measurementsLoaded, setMeasurementsLoaded] = useState(false)
+  const synced = useHealthSyncCount()
 
   useEffect(() => {
     if (status !== 'authenticated') {
@@ -100,7 +102,7 @@ export default function Home(): JSX.Element {
       .then(setMeasurements)
       .catch(() => setMeasurements([]))
       .finally(() => setMeasurementsLoaded(true))
-  }, [status])
+  }, [status, synced])
 
   if (status === 'loading') return <div className="container mx-auto px-4 py-10 text-gray-300">読み込み中...</div>
 
