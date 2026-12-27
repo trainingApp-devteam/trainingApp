@@ -221,7 +221,7 @@ describe('Account screen when logged in', () => {
     expect(updateAccount).not.toHaveBeenCalled()
   })
 
-  test('downloads the training session and body measurement CSVs', async () => {
+  test('downloads the training session, body measurement and steps CSVs', async () => {
     const user = userEvent.setup()
     vi.mocked(downloadExport).mockReset().mockResolvedValue(undefined)
     renderAccount()
@@ -230,7 +230,9 @@ describe('Account screen when logged in', () => {
     expect(downloadExport).toHaveBeenLastCalledWith('training-sessions')
     await user.click(screen.getByRole('button', { name: '身体測定CSV' }))
     expect(downloadExport).toHaveBeenLastCalledWith('body-measurements')
-    expect(downloadExport).toHaveBeenCalledTimes(2)
+    await user.click(screen.getByRole('button', { name: '歩数CSV' }))
+    expect(downloadExport).toHaveBeenLastCalledWith('daily-steps')
+    expect(downloadExport).toHaveBeenCalledTimes(3)
   })
 
   test('shows the error when the CSV download fails', async () => {

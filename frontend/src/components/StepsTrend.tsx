@@ -1,0 +1,75 @@
+import React, { useEffect, useState } from 'react'
+import { getStepStatistics, StepStatistics } from '../api/statistics'
+import LineChart from './LineChart'
+import PeriodSelect, { Period, periodStart } from './PeriodSelect'
+import { localDateString } from '../utils/date'
+import { ui } from '../styles/ui'
+
+// 取り込める最大の期間（APIの上限は366日）
+const MAX_DAYS = 365
+
+function rangeFor(period: Period, now: Date = new Date()): { from: string; to: string } {
+  const start = periodStart(period, now) ?? new Date(now.getFullYear(), now.getMonth(), now.getDate() - MAX_DAYS)
+  return { from: localDateString(start), to: localDateString(now) }
+}
+
+// 歩数の推移（Google Healthから取り込んだ歩数と、消費カロリーの目安）。歩数を取り込んでいない人には表示しない
+export default function StepsTrend(): JSX.Element | null {
+  const [period, setPeriod] = useState<Period>('1m')
+  const [data, setData] = useState<StepStatistics | null>(null)
+  const [everHadSteps, setEverHadSteps] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const { from, to } = rangeFor(period)
+    setLoading(true)
+    getStepStatistics(from, to)
+      .then((result) => {
+        if (cancelled) return
+        setData(result)
+        if (result.days.length > 0) setEverHadSteps(true)
+        setError(null)
+      })
+      .catch((e) => { if (!cancelled) { setData(null); setError(e instanceof Error ? e.message : '歩数を取得できませんでした') } })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [period])
+
+  // 一度も歩数が見つからず、エラーもないときは、何も出さない（連携していない人の画面を散らかさない）
+  if (!everHadSteps && !error && (loading || (data !== null && data.days.length === 0))) return null
+
+  const steps = (data?.days ?? []).map((day) => ({ x: day.date, y: day.steps }))
+  const kcal = (data?.days ?? []).flatMap((day) => (day.estimatedCaloriesKcal === null ? [] : [{ x: day.date, y: day.estimatedCaloriesKcal }]))
+
+  return (
+    <section className={ui.card} aria-label="歩数の推移">
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h3 className="text-lg font-semibold text-gray-100">歩数の推移</h3>
+        <PeriodSelect value={period} onChange={setPeriod} label="歩数の期間" />
+      </div>
+      {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
+      {loading && <div className="text-gray-300">読み込み中...</div>}
+      {!loading && data && data.days.length === 0 && (
+        <div className="rounded-lg bg-black/20 p-4 text-sm text-gray-300">この期間の歩数はありません。期間を広げてください。</div>
+      )}
+      {!loading && data && data.days.length > 0 && (
+        <div className="space-y-6">
+          <p className={ui.muted} data-testid="steps-total">
+            {data.days.length}日分・合計 {data.totalSteps.toLocaleString('ja-JP')}歩
+            {data.totalCaloriesKcal !== null && `・約 ${Math.round(data.totalCaloriesKcal).toLocaleString('ja-JP')} kcal`}
+            {period === 'all' && '（歩数は最大1年分を表示します）'}
+          </p>
+          <LineChart title="歩数" unit="歩" digits={0} points={steps} note="Google Healthから取り込んだ、1日ごとの歩数です。" />
+          {kcal.length > 0 ? (
+            <LineChart title="歩数の消費カロリー（目安）" unit="kcal" digits={0} points={kcal}
+              note={`その日までの最新の体重から計算した目安です（歩行 ${data.rate.metValue} METs、1分あたり${data.rate.stepsPerMinute}歩として、安静時のエネルギーを含みます）。`} />
+          ) : (
+            <p className={ui.muted}>体重の測定がないため、消費カロリーは計算できません。身体測定で体重を登録してください。</p>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

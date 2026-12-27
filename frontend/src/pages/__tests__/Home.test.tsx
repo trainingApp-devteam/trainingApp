@@ -6,6 +6,7 @@ import { AuthProvider } from '../../auth/AuthContext'
 import { getCurrentAccount } from '../../api/auth'
 import { listRecords } from '../../api/records'
 import { listBodyMeasurements } from '../../api/bodyMeasurements'
+import { getStepStatistics } from '../../api/statistics'
 import { formatDateTime } from '../../utils/date'
 import '@testing-library/jest-dom/vitest';
 
@@ -15,6 +16,15 @@ vi.mock('../../api/bodyMeasurements', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/bodyMeasurements')>()),
   listBodyMeasurements: vi.fn(async () => []),
 }))
+
+vi.mock('../../api/statistics', () => ({ getStepStatistics: vi.fn() }))
+
+const noSteps = { from: '', to: '', days: [], totalSteps: 0, totalCaloriesKcal: null, rate: { metValue: 3.5, stepsPerMinute: 100 } }
+
+beforeEach(() => {
+  // 歩数は、取り込んでいない（空）が既定
+  vi.mocked(getStepStatistics).mockReset().mockResolvedValue(noSteps)
+})
 
 const member = { id: 1, username: 'taro', displayName: '太郎', role: 'USER' as const }
 
@@ -217,6 +227,43 @@ describe('Home page recent records', () => {
     const link = await screen.findByRole('link', { name: /12\/4\(金\)/ })
     expect(link).not.toHaveTextContent('kcal')
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  test('shows the latest imported steps with the estimated calories', async () => {
+    vi.mocked(getStepStatistics).mockResolvedValue({
+      from: '2026-12-21', to: '2026-12-27', totalSteps: 18000, totalCaloriesKcal: 771.75, rate: { metValue: 3.5, stepsPerMinute: 100 },
+      days: [
+        { date: '2026-12-25', steps: 8000, estimatedCaloriesKcal: 343 },
+        { date: '2026-12-26', steps: 10000, estimatedCaloriesKcal: 428.75 },
+      ],
+    })
+    renderHome()
+
+    expect(await screen.findByTestId('recent-steps')).toHaveTextContent('10,000歩')
+    expect(screen.getByTestId('recent-steps-kcal')).toHaveTextContent('429kcal')
+    expect(screen.getByTestId('recent-steps-date')).toHaveTextContent('12/26（土）')
+  })
+
+  test('explains that the steps calories need a weight', async () => {
+    vi.mocked(getStepStatistics).mockResolvedValue({
+      from: '2026-12-21', to: '2026-12-27', totalSteps: 5000, totalCaloriesKcal: null, rate: { metValue: 3.5, stepsPerMinute: 100 },
+      days: [{ date: '2026-12-26', steps: 5000, estimatedCaloriesKcal: null }],
+    })
+    renderHome()
+
+    expect(await screen.findByTestId('recent-steps-kcal')).toHaveTextContent('未計算')
+    expect(screen.getByText('体重を身体測定で登録すると計算できます')).toBeInTheDocument()
+  })
+
+  test('shows nothing about steps when none were imported or the request fails', async () => {
+    renderHome()
+    await screen.findByText('今すぐ記録')
+    expect(screen.queryByTestId('recent-steps')).not.toBeInTheDocument()
+
+    vi.mocked(getStepStatistics).mockRejectedValue(new Error('APIエラー (500)'))
+    renderHome()
+    await screen.findAllByText('今すぐ記録')
+    expect(screen.queryByTestId('recent-steps')).not.toBeInTheDocument()
   })
 })
 

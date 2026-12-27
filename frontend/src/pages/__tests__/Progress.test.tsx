@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Progress from '../Progress'
-import { getCategoryStats, getExerciseProgress, getPeriodSummary, listRecordedExercises } from '../../api/statistics'
+import { getCategoryStats, getExerciseProgress, getPeriodSummary, getStepStatistics, listRecordedExercises } from '../../api/statistics'
 import { listMeasurementHistory } from '../../api/bodyMeasurements'
 
 vi.mock('../../api/statistics', () => ({
@@ -11,6 +11,7 @@ vi.mock('../../api/statistics', () => ({
   getExerciseProgress: vi.fn(),
   getCategoryStats: vi.fn(),
   getPeriodSummary: vi.fn(),
+  getStepStatistics: vi.fn(),
 }))
 vi.mock('../../api/bodyMeasurements', () => ({ listMeasurementHistory: vi.fn() }))
 
@@ -35,6 +36,7 @@ describe('Progress page', () => {
         ] }
       : { exerciseId: 1, exerciseName: 'トレッドミル', points: [point('2026-10-01', { totalDurationSeconds: 1200 })] })
     vi.mocked(getCategoryStats).mockReset().mockResolvedValue([])
+    vi.mocked(getStepStatistics).mockReset().mockResolvedValue({ from: '2026-09-01', to: '2026-10-01', days: [], totalSteps: 0, totalCaloriesKcal: null, rate: { metValue: 3.5, stepsPerMinute: 100 } })
     vi.mocked(getPeriodSummary).mockReset().mockImplementation(async (from, to) => ({
       from, to, sessionCount: 0, trainingDays: 0, setCount: 0, volumeKg: 0, estimatedCaloriesKcal: null, hasUnestimatedSets: false,
     }))

@@ -241,6 +241,20 @@ Googleの画面から戻るときに、ログインのCookieが送られない�
 - `body_measurements`に`source`（VARCHAR(20)、取り込み元。手入力はNULL、取り込みは`GOOGLE`）と`external_id`（VARCHAR(100)、取り込み元のID。体重は測定時刻のISO文字列）を追加し、`(user_id, source, external_id)`に一意索引を付けた（同じ測定を2回取り込まない。NULLどうしは重複とみなさないため、手入力は何件でも入る）。
 - `daily_steps`（歩数。取り込み専用）: `user_id`（FK → `users.id`）、`step_date`（DATE、利用者のタイムゾーンの日付）、`steps`（INT、0以上）、`source`、`updated_at`。主キーは`(user_id, step_date)`。取り込むたびに、その日の値で上書きする。アカウント削除で消す。
 
+### 4.14 `step_calorie_rates`（歩数の消費カロリーの係数、V25）
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| `id` | BIGINT | PK | |
+| `met_value` | DECIMAL(4,2) NOT NULL | 0より大きい | 歩行のMET（初期値 3.50。2024 Adult Compendium of Physical Activities の、時速約3マイルの歩行を代表値とする） |
+| `steps_per_minute` | INT NOT NULL | 0より大きい | 1分あたりの歩数（初期値 100。ふつうの歩行の目安で、このアプリの仮定） |
+| `source` | VARCHAR(500) NOT NULL | | 出典と仮定。画面や設計書で「目安」として示す |
+| `effective_from` | DATE NOT NULL | | 適用開始日。有効な行のうち、適用開始日が新しいものを使う |
+| `enabled` | BOOLEAN NOT NULL | 既定TRUE | |
+| `created_at` | TIMESTAMP NOT NULL | | |
+
+- 利用者のデータではないので、アカウントを削除しても消さない。係数を変えるときは行を追加し（適用開始日を新しくする）、過去の行は消さない。
+
 ## 5. 外部キー・削除方針
 
 - 利用者データの検索・更新・削除は、利用者IDでスコープしたクエリを使用する。

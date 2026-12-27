@@ -1,5 +1,6 @@
 package dev.training.web;
 
+import dev.training.health.StepCalorieService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Date;
@@ -22,9 +23,11 @@ public class PeriodSummaryController {
     private static final long MAX_DAYS = 366;
 
     private final JdbcTemplate jdbc;
+    private final StepCalorieService steps;
 
-    public PeriodSummaryController(JdbcTemplate jdbc) {
+    public PeriodSummaryController(JdbcTemplate jdbc, StepCalorieService steps) {
         this.jdbc = jdbc;
+        this.steps = steps;
     }
 
     @GetMapping
@@ -67,6 +70,21 @@ public class PeriodSummaryController {
             values.put("hasUnestimatedSets", row.getInt("unestimated_sets") > 0);
             return values;
         }, userId(authentication.getName()), Date.valueOf(fromDate), Date.valueOf(toDate));
+        // 取り込んだ歩数と、その消費カロリーの目安。トレーニングの推定とは別に数える（トレッドミルなどで重なる場合がある）
+        long stepCount = 0;
+        int stepDays = 0;
+        BigDecimal stepKcal = null;
+        for (StepCalorieService.Day day : steps.days(userId(authentication.getName()), fromDate, toDate)) {
+            stepCount += day.steps();
+            stepDays++;
+            if (day.caloriesKcal() != null) {
+                stepKcal = stepKcal == null ? day.caloriesKcal() : stepKcal.add(day.caloriesKcal());
+            }
+        }
+        result.put("stepCount", stepCount);
+        result.put("stepDays", stepDays);
+        // 歩数が無い、または体重の測定が無くて計算できないときは null（0kcalと区別する）
+        result.put("stepCaloriesKcal", stepKcal);
         return result;
     }
 

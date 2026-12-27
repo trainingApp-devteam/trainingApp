@@ -57,6 +57,8 @@ export default function PeriodSummary(): JSX.Element {
   const selected = SUMMARY_PERIODS.find((item) => item.value === period)!
   const previousLabel = selected.previousLabel
   const empty = data !== null && data.current.sessionCount === 0
+  // 歩数を取り込んでいない人には、歩数の項目を出さない
+  const hasSteps = data !== null && ((data.current.stepDays ?? 0) > 0 || (data.previous.stepDays ?? 0) > 0)
 
   return (
     <section className={ui.card} aria-label="週次・月次のまとめ">
@@ -90,11 +92,24 @@ export default function PeriodSummary(): JSX.Element {
                 data.current.estimatedCaloriesKcal === null ? null : Math.round(data.current.estimatedCaloriesKcal),
                 data.previous.estimatedCaloriesKcal === null ? null : Math.round(data.previous.estimatedCaloriesKcal),
                 previousLabel, ' kcal')} />
+            {hasSteps && (
+              <>
+                <Metric label="歩数（Google Health）" value={`${(data.current.stepCount ?? 0).toLocaleString('ja-JP')}歩`}
+                  comparison={difference(data.current.stepCount ?? 0, data.previous.stepCount ?? 0, previousLabel, '歩')} />
+                <Metric label="歩数の消費カロリー（目安）"
+                  value={data.current.stepCaloriesKcal == null ? '未計算' : `${Math.round(data.current.stepCaloriesKcal).toLocaleString('ja-JP')} kcal`}
+                  comparison={difference(
+                    data.current.stepCaloriesKcal == null ? null : Math.round(data.current.stepCaloriesKcal),
+                    data.previous.stepCaloriesKcal == null ? null : Math.round(data.previous.stepCaloriesKcal),
+                    previousLabel, ' kcal')} />
+              </>
+            )}
             <Metric label="体重の変化"
               value={data.weight === null ? '-' : `${data.weight.changeKg > 0 ? '+' : ''}${data.weight.changeKg} kg`}
               comparison={data.weight === null ? '期間内に体重を2回以上測ると表示します' : `${data.weight.startKg} kg → ${data.weight.endKg} kg`} />
           </dl>
           {data.current.hasUnestimatedSets && <p className={`mt-3 ${ui.muted}`}>消費カロリーは、推定できたセットだけの合計です。</p>}
+          {hasSteps && <p className={`mt-3 ${ui.muted}`}>歩数の消費カロリーは、体重と歩数から求めた目安です（安静時のエネルギーを含みます）。トレーニングの推定とは別に数えるため、重なる場合があります。</p>}
         </>
       )}
     </section>
