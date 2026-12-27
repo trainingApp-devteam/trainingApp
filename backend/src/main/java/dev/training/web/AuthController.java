@@ -227,6 +227,7 @@ public class AuthController {
         jdbc.update("DELETE FROM routines WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM body_measurements WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM daily_steps WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM health_oauth_states WHERE user_id = ?", userId);
         // 記録のセットは上で削除済みのため、この利用者の推定は参照されていない
         jdbc.update("DELETE FROM exercise_calorie_estimates WHERE user_id = ?", userId);
         // 招待は管理者が作成した記録として残し、利用者との紐づけだけを外す

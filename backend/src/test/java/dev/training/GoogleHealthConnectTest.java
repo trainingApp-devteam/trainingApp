@@ -167,7 +167,7 @@ class GoogleHealthConnectTest {
         MockHttpSession session = login(username);
         String state = beginAuthorization(session);
 
-        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", state).session(session))
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", state))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", "https://app.example.com/trainingApp/account?health=connected"));
 
@@ -187,12 +187,12 @@ class GoogleHealthConnectTest {
         MockHttpSession session = login(createUser());
         beginAuthorization(session);
 
-        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", "forged").session(session))
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", "forged"))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", containsString("health=invalid")));
         // 認可を始めていない（stateがセッションに無い）利用者の戻りも受け付けない
         MockHttpSession another = login(createUser());
-        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").session(another))
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc"))
                 .andExpect(header().string("Location", containsString("health=invalid")));
 
         mockMvc.perform(get("/api/v1/health/google").session(session)).andExpect(jsonPath("$.connected").value(false));
@@ -200,16 +200,75 @@ class GoogleHealthConnectTest {
     }
 
     @Test
+    void callbackNeedsNoLoginCookieAndIdentifiesTheUserOnlyByTheState() throws Exception {
+        String username = createUser();
+        String other = createUser();
+        MockHttpSession session = login(username);
+        login(other);
+        String state = beginAuthorization(session);
+
+        // ログインのCookie（セッション）を付けずに戻ってきても、連携を始めた利用者の連携になる
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", state))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", containsString("health=connected")));
+
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM health_connections WHERE user_id = (SELECT id FROM users WHERE username = ?)", Integer.class, username));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM health_connections WHERE user_id = (SELECT id FROM users WHERE username = ?)", Integer.class, other));
+    }
+
+    @Test
+    void theStateWorksOnlyOnceAndIsStoredOnlyAsAHash() throws Exception {
+        MockHttpSession session = login(createUser());
+        String state = beginAuthorization(session);
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM health_oauth_states WHERE state_hash = ?", Integer.class, state));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM health_oauth_states", Integer.class));
+
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", state))
+                .andExpect(header().string("Location", containsString("health=connected")));
+        // 同じstateを、もう一度使っても受け付けない
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", state))
+                .andExpect(header().string("Location", containsString("health=invalid")));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM health_oauth_states", Integer.class));
+    }
+
+    @Test
+    void anExpiredStateIsRejectedAndRemoved() throws Exception {
+        MockHttpSession session = login(createUser());
+        String state = beginAuthorization(session);
+        jdbc.update("UPDATE health_oauth_states SET expires_at = ?", java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)));
+
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", state))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", containsString("health=invalid")));
+
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM health_connections", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM health_oauth_states", Integer.class));
+    }
+
+    @Test
+    void startingAgainRemovesTheExpiredStatesOfOthers() throws Exception {
+        MockHttpSession first = login(createUser());
+        beginAuthorization(first);
+        jdbc.update("UPDATE health_oauth_states SET expires_at = ?", java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)));
+
+        beginAuthorization(login(createUser()));
+
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM health_oauth_states", Integer.class));
+    }
+
+    @Test
     void callbackWhenTheUserDeniedOrTheExchangeFailsDoesNotConnect() throws Exception {
         MockHttpSession denied = login(createUser());
         String deniedState = beginAuthorization(denied);
-        mockMvc.perform(get("/api/v1/health/google/callback").param("error", "access_denied").param("state", deniedState).session(denied))
+        mockMvc.perform(get("/api/v1/health/google/callback").param("error", "access_denied").param("state", deniedState))
                 .andExpect(header().string("Location", containsString("health=denied")));
 
         MockHttpSession failed = login(createUser());
         String failedState = beginAuthorization(failed);
         google.failExchange = true;
-        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "bad").param("state", failedState).session(failed))
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "bad").param("state", failedState))
                 .andExpect(header().string("Location", containsString("health=error")));
 
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM health_connections", Integer.class));
@@ -221,7 +280,7 @@ class GoogleHealthConnectTest {
         String state = beginAuthorization(session);
         google.grantedScope = "https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly";
 
-        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", state).session(session))
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", "abc").param("state", state))
                 .andExpect(header().string("Location", containsString("health=partial")));
 
         assertEquals(List.of("refresh-abc"), google.revoked);
@@ -260,7 +319,7 @@ class GoogleHealthConnectTest {
 
     private void connect(MockHttpSession session, String code) throws Exception {
         String state = beginAuthorization(session);
-        mockMvc.perform(get("/api/v1/health/google/callback").param("code", code).param("state", state).session(session))
+        mockMvc.perform(get("/api/v1/health/google/callback").param("code", code).param("state", state))
                 .andExpect(header().string("Location", containsString("health=connected")));
     }
 

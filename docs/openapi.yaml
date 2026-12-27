@@ -424,15 +424,14 @@ paths:
   /health/google/callback:
     get:
       tags: [Health]
-      summary: Redirect target of the Google consent screen (a browser navigation, not called by the client code)
-      description: Checks the state, exchanges the code for tokens, stores the refresh token encrypted, then redirects (302) to the account page of the app with ?health=connected, denied, invalid, error or partial (only some of the requested permissions were granted).
+      summary: Redirect target of the Google consent screen (a browser navigation, not called by the client code; no login cookie needed)
+      description: Identifies the user only by the one-time state (valid for 10 minutes, stored as a hash), because some browsers do not send the login cookie when coming back from Google on another domain. Exchanges the code for tokens, stores the refresh token encrypted, then redirects (302) to the account page of the app with ?health=connected, denied, invalid (unknown, expired or reused state), error or partial (only some of the requested permissions were granted).
       parameters:
         - { name: code, in: query, schema: { type: string } }
         - { name: state, in: query, schema: { type: string } }
         - { name: error, in: query, schema: { type: string } }
       responses:
         '302': { description: Redirect to the account page of the app }
-        '401': { $ref: '#/components/responses/Error' }
   /training-sessions:
     get:
       tags: [Training sessions]
