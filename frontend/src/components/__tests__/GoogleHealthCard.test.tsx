@@ -77,29 +77,27 @@ describe('GoogleHealthCard', () => {
 
   test('shows the connected state with the last sync and disconnects after confirmation', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.mocked(getGoogleHealthStatus).mockResolvedValue(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z', lastSyncedAt: null }))
     renderCard()
 
     expect(await screen.findByText(/連携中です/)).toBeInTheDocument()
     expect(screen.getByText(/最後の取り込み: まだありません/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '連携を解除' }))
+    await user.click(screen.getByRole('button', { name: '解除する' }))
 
     expect(disconnectGoogleHealth).toHaveBeenCalledTimes(1)
     expect(await screen.findByRole('button', { name: 'Google Healthと連携する' })).toBeInTheDocument()
-    vi.restoreAllMocks()
   })
 
   test('does not disconnect when the confirmation is cancelled', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     vi.mocked(getGoogleHealthStatus).mockResolvedValue(status({ connected: true, connectedAt: '2026-12-27T01:00:00Z' }))
     renderCard()
 
     await user.click(await screen.findByRole('button', { name: '連携を解除' }))
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }))
 
     expect(disconnectGoogleHealth).not.toHaveBeenCalled()
-    vi.restoreAllMocks()
   })
 
   test('imports on demand, reports what was imported and reloads the last sync time', async () => {

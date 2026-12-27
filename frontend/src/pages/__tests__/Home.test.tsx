@@ -213,9 +213,9 @@ describe('Home page recent records', () => {
     }])
     renderHome()
 
-    const link = await screen.findByRole('link', { name: /12\/22\(火\)/ })
+    const link = await screen.findByRole('link', { name: /12月22日（火）/ })
     expect(link).toHaveAttribute('href', '/history/7')
-    expect(link).toHaveTextContent('320 kcal')
+    expect(link).toHaveTextContent('320kcal')
     expect(link).toHaveTextContent('3種目・4セット')
     for (const group of ['胸', '背中', '有酸素']) expect(within(link).getByText(group)).toBeInTheDocument()
     expect(screen.queryByText(/チェストプレス/)).not.toBeInTheDocument()
@@ -227,9 +227,9 @@ describe('Home page recent records', () => {
     )))
     renderHome()
 
-    const link = await screen.findByRole('link', { name: /12\/4\(金\)/ })
+    const link = await screen.findByRole('link', { name: /12月4日（金）/ })
     expect(link).not.toHaveTextContent('kcal')
-    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getAllByRole('link', { name: /2026年12月\d+日/ })).toHaveLength(3)
   })
 
   test('shows the latest imported steps with the estimated calories', async () => {

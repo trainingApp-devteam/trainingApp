@@ -9,6 +9,7 @@ import { downloadExport, ExportKind } from '../api/exports'
 import GoogleHealthCard from '../components/GoogleHealthCard'
 import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
+import { useConfirm } from '../components/ConfirmDialog'
 import { PageContainer, PageHeader } from '../components/Layout'
 
 export default function Account(): JSX.Element {
@@ -267,8 +268,10 @@ function ClaudeConnectorForm(): JSX.Element {
     getConnectorStatus().then(setStatus).catch(() => setStatus(null))
   }, [])
 
+  const { confirm, dialog } = useConfirm()
+
   async function issue() {
-    if (status?.issued && !window.confirm('今のURLは使えなくなります。新しいURLを発行しますか？')) return
+    if (status?.issued && !await confirm({ message: '今のURLは使えなくなります。新しいURLを発行しますか？', actionLabel: '再発行する', danger: false })) return
     setBusy(true); setError(null); setMessage(null)
     try {
       const issued = await issueConnectorUrl()
@@ -280,7 +283,7 @@ function ClaudeConnectorForm(): JSX.Element {
   }
 
   async function revoke() {
-    if (!window.confirm('URLを無効にすると、Claudeから記録できなくなります。無効にしますか？')) return
+    if (!await confirm({ message: 'URLを無効にすると、Claudeから記録できなくなります。無効にしますか？', actionLabel: '無効にする' })) return
     setBusy(true); setError(null); setMessage(null)
     try {
       await revokeConnectorUrl()
@@ -334,6 +337,7 @@ function ClaudeConnectorForm(): JSX.Element {
       </div>
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
       {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
+      {dialog}
     </section>
   )
 }

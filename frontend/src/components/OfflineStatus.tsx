@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { discard, flushOutbox, getOutboxState, refreshOutbox, subscribeOutbox } from '../offline/outbox'
 import { applyUpdate, hasUpdate, subscribeUpdate } from '../offline/register'
 import { ui } from '../styles/ui'
+import { useConfirm } from './ConfirmDialog'
 
 const RETRY_MS = 30000
 
@@ -52,7 +53,7 @@ export default function OfflineStatus(): JSX.Element | null {
       {items.filter((item) => item.error).map((item) => (
         <div key={item.id} role="alert" className={`flex flex-wrap items-center justify-between gap-2 ${ui.notice}`}>
           <span>{item.record.date}の記録を保存できませんでした（{item.error}）</span>
-          <button type="button" onClick={() => { if (window.confirm('この送信待ちの記録を破棄しますか？')) void discard(item.id) }} className={`${ui.btnSecondary} ${ui.btnSmall}`}>破棄</button>
+          <button type="button" onClick={async () => { if (await confirm({ message: 'この送信待ちの記録を破棄しますか？', actionLabel: '破棄する' })) void discard(item.id) }} className={`${ui.btnSecondary} ${ui.btnSmall}`}>破棄</button>
         </div>
       ))}
       {items.length === 0 && sentCount > 0 && (
@@ -60,6 +61,7 @@ export default function OfflineStatus(): JSX.Element | null {
           送信待ちの記録を保存しました。<Link to="/history" reloadDocument className="underline">履歴を見る</Link>
         </div>
       )}
+      {dialog}
     </div>
   )
 }

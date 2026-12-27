@@ -4,6 +4,7 @@ import type { PersonalBest } from '../utils/personalBest'
 import { listRecordPage, deleteRecord, RecordFilter, RecordItem } from '../api/records'
 import { searchExercises, Exercise } from '../api/exercises'
 import { ui } from '../styles/ui'
+import { useConfirm } from '../components/ConfirmDialog'
 import { ExerciseSummaryList, formatRecordDate, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
 import { bestsOfSets } from '../utils/personalBest'
 import { EmptyNote, PageContainer, PageHeader } from '../components/Layout'
@@ -96,12 +97,14 @@ export default function History(): JSX.Element {
     }
   }
 
+  const { confirm, dialog } = useConfirm()
+
   async function handleDelete(id: string) {
-    if (!confirm('削除してもよいですか？')) return
+    if (!await confirm({ message: 'この記録を削除しますか？元に戻せません。', actionLabel: '削除する' })) return
     try {
       await deleteRecord(id)
     } catch (err) {
-      alert('削除に失敗しました')
+      setError('削除に失敗しました')
       return
     }
     // 削除で後ろのページの位置がずれるため、先頭ページから読み直す
@@ -173,6 +176,7 @@ export default function History(): JSX.Element {
           </>
         )}
       </div>
+      {dialog}
     </PageContainer>
   );
 }

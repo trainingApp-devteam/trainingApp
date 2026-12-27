@@ -8,6 +8,7 @@ import { formatDateTime, localDateTimeInputValue } from '../utils/date'
 import { movingAverage } from '../utils/movingAverage'
 import { MEASUREMENT_FIELDS } from '../utils/measurementFields'
 import { ui } from '../styles/ui'
+import { useConfirm } from '../components/ConfirmDialog'
 import { EmptyNote, PageContainer, PageHeader, SectionCard, StatTile } from '../components/Layout'
 import { useHealthSyncCount } from '../utils/healthSync'
 
@@ -331,8 +332,10 @@ export default function Body(): JSX.Element {
     }
   }
 
+  const { confirm, dialog } = useConfirm()
+
   async function remove(item: Measurement) {
-    if (!confirm('この測定日時の測定値をすべて削除しますか？')) return
+    if (!await confirm({ message: 'この測定日時の測定値をすべて削除しますか？', actionLabel: '削除する' })) return
     try {
       await Promise.all(item.ids.map((id) => deleteBodyMeasurement(id)))
       await refresh()
@@ -416,6 +419,7 @@ export default function Body(): JSX.Element {
           )}
         </section>
       </div>
+      {dialog}
     </PageContainer>
   )
 }

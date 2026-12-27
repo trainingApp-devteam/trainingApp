@@ -204,7 +204,6 @@ describe('Body page', () => {
 
   test('deletes every value saved at that measurement time after confirmation', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.mocked(listBodyMeasurements).mockResolvedValue([
       row('2', 'weight_kg', 66.4, at(15, 21)),
       row('3', 'body_fat_pct', 18.2, at(15, 21)),
@@ -212,11 +211,11 @@ describe('Body page', () => {
     render(<Body />)
 
     await user.click(await screen.findByRole('button', { name: '削除' }))
+    await user.click(within(screen.getByRole('dialog', { name: '確認' })).getByRole('button', { name: '削除する' }))
 
     expect(deleteBodyMeasurement).toHaveBeenCalledTimes(2)
     expect(deleteBodyMeasurement).toHaveBeenCalledWith('2')
     expect(deleteBodyMeasurement).toHaveBeenCalledWith('3')
-    vi.restoreAllMocks()
   })
 
   test('charts weight and body fat separately for the chosen period', async () => {

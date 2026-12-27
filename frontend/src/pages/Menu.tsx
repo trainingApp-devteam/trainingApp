@@ -3,6 +3,7 @@ import { recordTypeOf, searchExercises } from '../api/exercises'
 import type { Exercise } from '../api/exercises'
 import { deleteRoutine, listRoutines, Routine, RoutineExercise, saveRoutine } from '../api/routines'
 import { ui } from '../styles/ui'
+import { useConfirm } from '../components/ConfirmDialog'
 import { ActionBar, EmptyNote, PageContainer, PageHeader, RowButtons, SectionCard, UnitInput } from '../components/Layout'
 import MenuCard from '../components/MenuCard'
 
@@ -96,8 +97,10 @@ export default function Menu(): JSX.Element {
     }
   }
 
+  const { confirm, dialog } = useConfirm()
+
   async function handleDelete(id: string) {
-    if (!confirm('メニューを削除しますか？')) return
+    if (!await confirm({ message: 'このメニューを削除しますか？', actionLabel: '削除する' })) return
     try {
       await deleteRoutine(id)
       setItems((current) => current.filter((item) => item.id !== id))
@@ -218,6 +221,7 @@ export default function Menu(): JSX.Element {
 
         {items.length === 0 && <EmptyNote>メニューはまだ作成されていません。</EmptyNote>}
       </div>
+      {dialog}
     </PageContainer>
   );
 }

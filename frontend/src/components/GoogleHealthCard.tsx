@@ -6,6 +6,7 @@ import { disconnectGoogleHealth, getGoogleHealthStatus, GoogleHealthStatus, Goog
 import { formatDateTime } from '../utils/date'
 import { useHealthSyncCount } from '../utils/healthSync'
 import { ui } from '../styles/ui'
+import { useConfirm } from './ConfirmDialog'
 
 // 連携のあと、サーバーがアカウント画面へ戻すときに付ける ?health= の値に対応する案内
 const RETURN_MESSAGES: Record<string, { text: string; ok: boolean }> = {
@@ -89,8 +90,10 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
     }
   }
 
+  const { confirm, dialog } = useConfirm()
+
   async function disconnect() {
-    if (!window.confirm('Google Healthとの連携を解除しますか？（取り込み済みのデータは残ります）')) return
+    if (!await confirm({ message: 'Google Healthとの連携を解除しますか？（取り込み済みのデータは残ります）', actionLabel: '解除する' })) return
     setBusy(true)
     setError(null)
     setSyncMessage(null)
@@ -132,6 +135,7 @@ export default function GoogleHealthCard({ navigateTo = (url: string) => window.
           </div>
         </div>
       )}
+      {dialog}
     </section>
   )
 }

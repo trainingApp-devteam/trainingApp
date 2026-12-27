@@ -41,9 +41,9 @@ export function SectionCard({ title, aside, children, className = '', label }: {
 }
 
 // まとめの数字の枠。<dl> の中で使う
-export function StatTile({ label, value, unit, note }: { label: string; value: string; unit?: string; note?: string }): JSX.Element {
+export function StatTile({ label, value, unit, note, testId }: { label: string; value: string; unit?: string; note?: string; testId?: string }): JSX.Element {
   return (
-    <div className="min-w-0 rounded-2xl bg-white/5 px-2 py-2 ring-1 ring-white/10 min-[360px]:px-3">
+    <div className="min-w-0 rounded-2xl bg-white/5 px-2 py-2 ring-1 ring-white/10 min-[360px]:px-3" data-testid={testId}>
       <dt className="text-xs font-medium text-gray-300">{label}</dt>
       <dd className="mt-0.5 text-lg font-bold min-[360px]:text-2xl text-white">{value}{unit && <span className="ml-0.5 text-sm font-medium text-gray-300">{unit}</span>}</dd>
       {note && <dd className="mt-0.5 text-xs text-gray-300">{note}</dd>}
