@@ -1,5 +1,8 @@
-// Service Worker の登録と、新しい版の知らせ。勝手には切り替えず、利用者が「更新する」を押したときに切り替える
+// Service Worker の登録と、新しい版の知らせ。
+// 開いてから画面をまだ操作していなければ、そのまま新しい版に切り替える（古い版を使い続けないため）。
+// 操作した後は入力中の内容が消えないように、利用者が「更新する」を押したときに切り替える
 let waiting: ServiceWorker | null = null
+let touched = false
 const listeners = new Set<() => void>()
 
 export const hasUpdate = () => waiting !== null
@@ -17,10 +20,14 @@ export function applyUpdate(): void {
 function found(worker: ServiceWorker) {
   waiting = worker
   listeners.forEach((listener) => listener())
+  if (!touched) applyUpdate()
 }
 
 export async function registerServiceWorker(): Promise<void> {
   if (!('serviceWorker' in navigator)) return
+  for (const type of ['pointerdown', 'keydown', 'input']) {
+    window.addEventListener(type, () => { touched = true }, { once: true, capture: true })
+  }
   try {
     const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
     if (registration.waiting && navigator.serviceWorker.controller) found(registration.waiting)
