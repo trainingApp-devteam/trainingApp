@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react"
 import { useLocation, useNavigate } from 'react-router-dom'
-import { acceptInvitation, Account as AccountInfo, changePassword, deleteAccount, getCurrentAccount, login, updateAccount } from '../api/auth'
+import { acceptInvitation, Account as AccountInfo, changePassword, deleteAccount, login, updateAccount } from '../api/auth'
 import { onAuthChanged } from '../api/authEvents'
+import { createSessionCheck } from '../auth/sessionCheck'
+import ConnectingNotice from '../components/ConnectingNotice'
 import { ConnectorStatus, getConnectorStatus, issueConnectorUrl, revokeConnectorUrl } from '../api/connector'
 import { downloadExport, ExportKind } from '../api/exports'
 import GoogleHealthCard from '../components/GoogleHealthCard'
@@ -18,14 +20,26 @@ export default function Account(): JSX.Element {
   const [displayName, setDisplayName] = useState('')
   const [invitationToken, setInvitationToken] = useState('')
   const [current, setCurrent] = useState<AccountInfo | null>(null)
+  // サーバーの答えが出るまでは、ログインのフォームを出さない
+  const [server, setServer] = useState<'checking' | 'unreachable' | 'answered'>('checking')
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    const refresh = () => getCurrentAccount().then(setCurrent).catch(() => setCurrent(null))
-    refresh()
-    return onAuthChanged(refresh)
+    const check = createSessionCheck({
+      onAccount(account) { setCurrent(account); setServer('answered') },
+      onRejected() { setCurrent(null); setServer('answered') },
+      onUnavailable() { setServer('unreachable'); return true },
+    })
+    check.run()
+    window.addEventListener('online', check.retryNow)
+    const unsubscribe = onAuthChanged(check.run)
+    return () => {
+      check.cancel()
+      window.removeEventListener('online', check.retryNow)
+      unsubscribe()
+    }
   }, [])
 
   async function submitLogin() {
@@ -61,7 +75,9 @@ export default function Account(): JSX.Element {
       <div className={`${current ? 'max-w-5xl' : 'max-w-md'} ${ui.card}`}>
         {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
         {message && <div role="status" className={`mb-3 ${ui.success}`}>{message}</div>}
-        {!current && (
+        {!current && server === 'checking' && <p className="text-gray-300">読み込み中...</p>}
+        {!current && server === 'unreachable' && <ConnectingNotice />}
+        {!current && server === 'answered' && (
           <form
             onSubmit={(event) => {
               event.preventDefault()

@@ -67,6 +67,7 @@
 - Google Healthとの連携: 同意画面のURLが最小の権限（読み取りだけ）とstateを含むこと、戻り先がログインのCookieなしで動き、stateだけで連携を始めた利用者を特定すること、stateが1回しか使えない・10分で期限切れになる・DBにはハッシュだけを保存すること、stateが一致しないと連携しないこと、中止・失敗・一部の権限だけの許可では保存しないこと、トークンが暗号化されて保存され鍵で復号できること、解除・アカウント削除でGoogleでの失効とDBの削除が行われること、本人の連携だけを解除できること、未ログインは401（`GoogleHealthConnectTest`、`HealthTokenCipherTest`。Googleとは通信せず、通信の部分を差し替える）。アカウント画面の連携の区画（`GoogleHealthCard`のVitest）。
 - ログインの失敗が上限に達すると、正しいパスワードでも`429`と`Retry-After`を返し、成功で数え直す（`LoginRateLimitTest`、`LoginRateLimiterTest`）。
 - ログイン状態がDBに保存され、Cookie（有効期限30日）だけで再認証でき、ログアウトでDBの行が消える（`PersistentSessionTest`、実PostgreSQL・本番と同じSpring Session構成。他のテストはdevプロファイルの標準セッション）。
+- サーバーが答えられない（通信できない・503）とき、未ログインと扱わずに確かめ直すこと、401なら未ログインになること（`AuthContext`のVitest）。アカウント画面は、答えが出るまで・再起動中はログインのフォームを出さないこと（`Account`のVitest）。
 - クライアントから偽の係数や消費カロリー値を送っても、保存値に採用されない。
 - `POST /calorie-estimates/preview`は保存時と同じ値を返し、`exercise_calorie_estimates`に行を追加しない。メニュー作成画面にセットを追加すると「予定 約X kcal」が表示される（E2E）。
 - 種目ごとに記録形式が1つ決まっており（有酸素マシンだけ時間）、メニュー作成・メニュー管理に記録形式を変える部品がない。

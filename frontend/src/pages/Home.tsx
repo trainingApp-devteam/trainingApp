@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { listRecords, RecordItem } from '../api/records'
 import { BodyMeasurement, latestMeasurements, listBodyMeasurements, MeasurementType } from '../api/bodyMeasurements'
 import { useAuth } from '../auth/AuthContext'
+import ConnectingNotice from '../components/ConnectingNotice'
 import RecentSteps from '../components/RecentSteps'
 import { formatDateTime } from '../utils/date'
 import { formatMonthDayWithWeekday, formatShortDate, summarizeWeek } from '../utils/weeklySummary'
@@ -141,6 +142,8 @@ export default function Home(): JSX.Element {
   }, [status])
 
   if (status === 'loading') return <div className="container mx-auto px-4 py-10 text-gray-300">読み込み中...</div>
+
+  if (status === 'unreachable') return <div className="container mx-auto px-4 py-10"><ConnectingNotice /></div>
 
   if (status === 'anonymous') {
     return (
