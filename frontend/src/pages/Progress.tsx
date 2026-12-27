@@ -107,7 +107,7 @@ export default function Progress(): JSX.Element {
                   {reps.length > 0 && !hasWeight && <LineChart title="合計回数" unit="回" digits={0} points={reps} />}
                   {minutes.length > 0 && <LineChart title="合計時間" unit="分" points={minutes} note="時間で記録したセットの合計（休憩は含みません）。" />}
                   {kcal.length > 0 && <LineChart title="推定消費カロリー" unit="kcal" points={kcal} note="推定値。推定できたセットの合計です。" />}
-              </div>
+                </div>
               )}
             </section>
           </>
