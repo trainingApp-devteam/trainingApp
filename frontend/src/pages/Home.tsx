@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { listRecords, RecordItem } from '../api/records'
 import { BodyMeasurement, latestMeasurements, listBodyMeasurements, MeasurementType } from '../api/bodyMeasurements'
 import { useAuth } from '../auth/AuthContext'
+import RecentSteps from '../components/RecentSteps'
 import { formatDateTime } from '../utils/date'
 import { formatMonthDayWithWeekday, formatShortDate, summarizeWeek } from '../utils/weeklySummary'
 import { summarizeRecord } from '../utils/recordSummary'
@@ -159,6 +160,7 @@ export default function Home(): JSX.Element {
     <div className="container mx-auto px-4 py-8">
       {measurementsLoaded && <BodyStats measurements={measurements} heightCm={account?.heightCm ?? null} />}
       {recordsLoaded && <WeeklySummaryCard records={records} />}
+      <RecentSteps />
 
       <main>
         <section className="rounded-2xl bg-white/5 p-4 shadow-lg ring-1 ring-white/10 sm:p-6">

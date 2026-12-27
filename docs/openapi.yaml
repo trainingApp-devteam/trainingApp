@@ -367,6 +367,22 @@ paths:
               schema: { $ref: '#/components/schemas/PeriodSummary' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+  /statistics/steps:
+    get:
+      tags: [Statistics]
+      summary: Daily steps imported from Google Health with the estimated calories (MET formula, weight on each day)
+      description: The period is at most 366 days. Only days with steps are returned, oldest first. The calories are an estimate that includes resting energy; they are null when the user has no weight measurement. The coefficients come from the database, never from the client.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Steps and estimated calories of the period
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StepStatistics' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
   /health/google:
     get:
       tags: [Health]
@@ -639,6 +655,17 @@ paths:
             text/csv:
               schema: { type: string }
         '401': { $ref: '#/components/responses/Error' }
+  /exports/daily-steps.csv:
+    get:
+      tags: [Exports]
+      summary: Download the current user's imported daily steps and estimated calories as CSV (UTF-8 with BOM)
+      responses:
+        '200':
+          description: CSV attachment. Only the current user's steps are included.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     sessionCookie:
@@ -817,6 +844,29 @@ components:
         volumeKg: { type: number, description: Sum of weightKg * reps over non-warm-up sets that have both. 0 when there is none. }
         estimatedCaloriesKcal: { type: number, nullable: true, description: Sum of the estimated calories of all sets. null when no set has an estimate. }
         hasUnestimatedSets: { type: boolean, description: True when some set has no calorie estimate. }
+        stepCount: { type: integer, format: int64, description: Total of the imported steps in the period (0 when none). }
+        stepDays: { type: integer, description: Number of days with imported steps. }
+        stepCaloriesKcal: { type: number, nullable: true, description: Estimated calories of the steps. null when there are no steps or no weight measurement. Counted separately from estimatedCaloriesKcal (they can overlap, for example a treadmill session). }
+    StepStatistics:
+      type: object
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              steps: { type: integer }
+              estimatedCaloriesKcal: { type: number, nullable: true }
+        totalSteps: { type: integer, format: int64 }
+        totalCaloriesKcal: { type: number, nullable: true }
+        rate:
+          type: object
+          properties:
+            metValue: { type: number }
+            stepsPerMinute: { type: integer }
     GoogleHealthSyncResult:
       type: object
       properties:

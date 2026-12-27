@@ -317,6 +317,9 @@ function DataExportForm(): JSX.Element {
         <button type="button" disabled={busy !== null} onClick={() => download('body-measurements')} className={ui.btnSecondary}>
           {busy === 'body-measurements' ? '準備中...' : '身体測定CSV'}
         </button>
+        <button type="button" disabled={busy !== null} onClick={() => download('daily-steps')} className={ui.btnSecondary}>
+          {busy === 'daily-steps' ? '準備中...' : '歩数CSV'}
+        </button>
       </div>
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
     </section>

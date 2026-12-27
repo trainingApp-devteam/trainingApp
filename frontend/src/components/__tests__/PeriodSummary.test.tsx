@@ -90,6 +90,30 @@ describe('PeriodSummary', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('APIエラー (500)')
   })
 
+  test('shows the steps and their estimated calories next to the previous period', async () => {
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => from === '2026-12-21'
+      ? summary(from, to, { sessionCount: 1, stepCount: 52000, stepDays: 5, stepCaloriesKcal: 2229.5 })
+      : summary(from, to, { sessionCount: 1, stepCount: 40000, stepDays: 4, stepCaloriesKcal: null }))
+    render(<PeriodSummary />)
+
+    const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
+    expect(await within(region).findByText('52,000歩')).toBeInTheDocument()
+    expect(within(region).getByText('先週比 ▲ +12,000歩')).toBeInTheDocument()
+    expect(within(region).getByText('2,230 kcal')).toBeInTheDocument()
+    // 先週は体重がなくて計算できなかったので、歩数の消費カロリーは比べない（トレーニングの推定kcalも両期間とも未計算）
+    expect(within(region).getAllByText('先週との比較はありません')).toHaveLength(2)
+    expect(within(region).getByText(/歩数の消費カロリーは、体重と歩数から求めた目安です/)).toBeInTheDocument()
+  })
+
+  test('leaves out the steps when none were imported in either period', async () => {
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from, to, { sessionCount: 1, stepCount: 0, stepDays: 0, stepCaloriesKcal: null }))
+    render(<PeriodSummary />)
+
+    const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
+    await within(region).findByText('1回')
+    expect(within(region).queryByText('歩数（Google Health）')).not.toBeInTheDocument()
+  })
+
   test('notes that the calories only count the sets that could be estimated', async () => {
     vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from, to, { sessionCount: 1, estimatedCaloriesKcal: 100, hasUnestimatedSets: true }))
     render(<PeriodSummary />)
