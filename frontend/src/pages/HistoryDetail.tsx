@@ -5,6 +5,11 @@ import { canEstimate, searchExercises } from '../api/exercises'
 import { getLatestBodyWeight } from '../api/bodyMeasurements'
 import { SET_KIND_LABELS } from '../components/record/recordUtils'
 import SetKindSelect from '../components/record/SetKindSelect'
+import { ui } from '../styles/ui'
+
+// 項目名の列（固定幅）と値の列。閲覧・編集のどちらも文字の開始位置をそろえる
+const fieldGrid = 'grid grid-cols-[6.5rem_1fr] items-center gap-x-4 gap-y-3'
+const fieldLabel = 'text-sm font-medium text-gray-300'
 
 type Draft = { date: string; note: string; sets: SetItem[] }
 
@@ -115,57 +120,90 @@ export default function HistoryDetail(): JSX.Element {
   if (error) return <div className="container mx-auto px-4 py-10 text-red-400">{error}</div>
   if (!item) return <div className="container mx-auto px-4 py-10">データが見つかりません。</div>
 
+  const exerciseNames = [...new Set(item.sets.map((set) => set.exerciseName).filter(Boolean))].join('、') || item.exerciseId
+
   return (
-    <div className="container mx-auto px-4 py-10">
+    <div className="container mx-auto max-w-2xl px-4 py-6">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-2xl font-semibold">記録詳細</h2>
         <div className="flex gap-2">
-          {!draft && <button onClick={startEdit} className="px-3 py-1 rounded bg-blue-600">編集</button>}
-          <button onClick={() => nav(-1)} className="px-3 py-1 rounded bg-gray-700">戻る</button>
+          {!draft && <button onClick={startEdit} className={`${ui.btnPrimary} ${ui.btnSmall}`}>編集</button>}
+          <button onClick={() => nav(-1)} className={`${ui.btnSecondary} ${ui.btnSmall}`}>戻る</button>
         </div>
       </div>
 
       {draft ? (
-        <div className="p-6 bg-white/5 rounded-lg">
-          {formError && <div role="alert" className="mb-3 text-red-400">{formError}</div>}
-          <label className="mb-3 block">日付
-            <input type="date" aria-label="日付" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className="ml-2 px-2 py-1 rounded bg-gray-800/60" />
-          </label>
-          <label className="mb-3 block">メモ
-            <input aria-label="メモ" maxLength={1000} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className="ml-2 w-2/3 px-2 py-1 rounded bg-gray-800/60" />
-          </label>
+        <div className={ui.card}>
+          {formError && <div role="alert" className={`mb-3 ${ui.error}`}>{formError}</div>}
+          {/* 項目名の列と入力欄の列をそろえる（閲覧表示と同じ並び） */}
+          <div className={`mb-5 ${fieldGrid}`}>
+            <label htmlFor="record-date" className={fieldLabel}>日付</label>
+            <input id="record-date" type="date" aria-label="日付" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className={`${ui.field} w-fit`} />
+            <label htmlFor="record-note" className={fieldLabel}>メモ</label>
+            <input id="record-note" aria-label="メモ" maxLength={1000} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className={ui.input} />
+          </div>
+          <h3 className={ui.cardTitle}>セット</h3>
           <ul className="space-y-2">
             {draft.sets.map((s, i) => (
-              <li key={i} className="bg-gray-800/40 p-2 rounded flex flex-wrap items-center gap-2">
-                <span>{s.exerciseName || '種目'}</span>
-                <input type="number" min={1} step={1} aria-label={`セット${i + 1}の${s.type === 'reps' ? '回数' : '時間(秒)'}`} value={setValue(s) ?? ''} onChange={(e) => changeAmount(i, e.target.value)} className="w-24 px-2 py-1 rounded bg-gray-800/60" />
-                <span>{s.type === 'reps' ? '回' : '秒'}</span>
-                <input type="number" min={0} step={0.5} aria-label={`セット${i + 1}の重量(kg)`} value={s.weight ?? ''} onChange={(e) => changeWeight(i, e.target.value)} className="w-24 px-2 py-1 rounded bg-gray-800/60" />
-                <span>kg</span>
-                <SetKindSelect label={`セット${i + 1}の種別`} value={s.kind} onChange={(kind) => changeSet(i, { kind })} />
-                <button type="button" onClick={() => copySet(i)} className="px-2 py-1 rounded bg-gray-600">コピー</button>
-                <button type="button" onClick={() => removeSet(i)} className="px-2 py-1 rounded bg-red-700">削除</button>
+              <li key={i} className="rounded-lg bg-black/20 p-3">
+                <div className="mb-2 font-medium text-gray-100">{i + 1}. {s.exerciseName || '種目'}</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input type="number" min={1} step={1} aria-label={`セット${i + 1}の${s.type === 'reps' ? '回数' : '時間(秒)'}`} value={setValue(s) ?? ''} onChange={(e) => changeAmount(i, e.target.value)} className={`${ui.field} w-24 py-1`} />
+                  <span>{s.type === 'reps' ? '回' : '秒'}</span>
+                  <input type="number" min={0} step={0.5} aria-label={`セット${i + 1}の重量(kg)`} value={s.weight ?? ''} onChange={(e) => changeWeight(i, e.target.value)} className={`${ui.field} w-24 py-1`} />
+                  <span>kg</span>
+                  <SetKindSelect label={`セット${i + 1}の種別`} value={s.kind} onChange={(kind) => changeSet(i, { kind })} />
+                  <button type="button" onClick={() => copySet(i)} className={`${ui.btnSecondary} ${ui.btnSmall}`}>コピー</button>
+                  <button type="button" onClick={() => removeSet(i)} className={`${ui.btnDanger} ${ui.btnSmall}`}>削除</button>
+                </div>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-gray-300">回数・時間を変更したセットの消費カロリーは、保存時に元のRPE（不明な場合は6）と最新の体重で再計算します。</p>
+          <p className={`mt-3 ${ui.muted}`}>回数・時間を変更したセットの消費カロリーは、保存時に元のRPE（不明な場合は6）と最新の体重で再計算します。</p>
           <div className="mt-4 flex gap-2">
-            <button disabled={saving} onClick={save} className="px-3 py-2 rounded bg-green-700 disabled:opacity-50">{saving ? '保存中...' : '保存'}</button>
-            <button disabled={saving} onClick={() => setDraft(null)} className="px-3 py-2 rounded bg-gray-700">キャンセル</button>
+            <button disabled={saving} onClick={save} className={ui.btnSuccess}>{saving ? '保存中...' : '保存'}</button>
+            <button disabled={saving} onClick={() => setDraft(null)} className={ui.btnSecondary}>キャンセル</button>
           </div>
         </div>
       ) : (
-        <div className="p-6 bg-white/5 rounded-lg">
-          <div className="mb-3">日時: <span className="font-medium">{item.date}</span></div>
-          {item.note && <div className="mb-3">メモ: <span className="font-medium">{item.note}</span></div>}
-          <div className="mb-3">種目: <span className="font-medium">{[...new Set(item.sets.map((set) => set.exerciseName).filter(Boolean))].join('、') || item.exerciseId}</span></div>
-          <div className="mb-3">セット:</div>
-          <ul className="space-y-2">
-            {item.sets.map((s, i) => (
-              <li key={i} className="bg-gray-800/40 p-2 rounded">{s.kind && <span className="mr-2 rounded-full bg-amber-400/20 px-2 py-0.5 text-xs text-amber-200">{SET_KIND_LABELS[s.kind]}</span>}{s.exerciseName ? `${s.exerciseName}: ` : ''}{renderSet(s)}{s.rpe !== undefined ? ` ・RPE ${s.rpe}` : ''}{s.estimatedCaloriesKcal !== undefined ? `（推定 ${s.estimatedCaloriesKcal} kcal）` : ''}</li>
-            ))}
-          </ul>
-          {hasKcal && <div className="mt-3">推定消費カロリー合計: <span className="font-medium">{Math.round(totalKcal * 100) / 100} kcal</span>（推定値）</div>}
+        <div className={ui.card}>
+          {/* 項目名は左の列、値は右の列にそろえる */}
+          <dl className={`mb-5 ${fieldGrid}`}>
+            <dt className={fieldLabel}>日付</dt>
+            <dd className="font-medium">{item.date}</dd>
+            {item.note && <><dt className={fieldLabel}>メモ</dt><dd className="whitespace-pre-wrap break-words font-medium">{item.note}</dd></>}
+            <dt className={fieldLabel}>種目</dt>
+            <dd className="font-medium">{exerciseNames}</dd>
+            {hasKcal && <><dt className={fieldLabel}>消費カロリー</dt><dd><span className="font-medium">{Math.round(totalKcal * 100) / 100} kcal</span>（推定値）</dd></>}
+          </dl>
+          <h3 className={ui.cardTitle}>セット</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm sm:text-base">
+              <thead className="text-gray-300">
+                <tr className="border-b border-white/10">
+                  <th scope="col" className="py-2 pr-3 font-medium">#</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">種目</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">内容</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">RPE</th>
+                  <th scope="col" className="py-2 font-medium">推定kcal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {item.sets.map((s, i) => (
+                  <tr key={i} className="border-b border-white/5 last:border-0">
+                    <td className="py-2 pr-3 text-gray-300">{i + 1}</td>
+                    <td className="py-2 pr-3">
+                      {s.exerciseName ?? '-'}
+                      {s.kind && <span className="ml-2 rounded-full bg-amber-400/20 px-2 py-0.5 text-xs text-amber-200">{SET_KIND_LABELS[s.kind]}</span>}
+                    </td>
+                    <td className="py-2 pr-3 tabular-nums">{renderSet(s)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{s.rpe ?? '-'}</td>
+                    <td className="py-2 tabular-nums">{s.estimatedCaloriesKcal ?? '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

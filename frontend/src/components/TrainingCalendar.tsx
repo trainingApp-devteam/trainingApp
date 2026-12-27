@@ -62,8 +62,8 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
   )
 }
 
-// 週・月のカレンダー。compact のとき（ホーム用）は日数の集計と前後の移動を出さず、マスを小さくし、
-// 表の全体を /calendar への1つのリンクにする（日ごとの操作はカレンダー画面で行う）
+// 週・月のカレンダー。compact のとき（ホーム用）は日数の集計と前後の移動を出さず、マスを小さくする。
+// 記録のある日は押せる（1件なら記録の詳細へ、複数件ならその日の一覧を下に出す）。/calendar へのリンクを添える
 export default function TrainingCalendar({ compact = false, initialView = 'month' }: { compact?: boolean; initialView?: View }): JSX.Element {
   const [today] = useState(() => new Date())
   const todayString = localDateString(today)
@@ -144,8 +144,6 @@ export default function TrainingCalendar({ compact = false, initialView = 'month
                 <td key={column} className="p-0">
                   {!items ? (
                     <div data-date={date} className={`${cell} text-gray-300${ring}`}>{day}</div>
-                  ) : compact ? (
-                    <div data-date={date} data-trained="true" className={`${cell} ${trained}${ring}`}>{day}</div>
                   ) : items.length === 1 ? (
                     <Link to={`/history/${items[0].id}`} aria-label={`${label} の記録を見る`} className={`${cell} ${trainedLink}${ring}`}>{day}</Link>
                   ) : (
@@ -192,11 +190,7 @@ export default function TrainingCalendar({ compact = false, initialView = 'month
         )}
         {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
         {!records && !error && <div role="status" className="mb-2 text-sm text-gray-300">読み込み中...</div>}
-        {compact ? (
-          <Link to="/calendar" aria-label={`カレンダーを開く（${periodLabel}）`} className="block rounded-lg hover:bg-white/5 focus:outline-none focus:ring-2 focus:ring-indigo-300">
-            {table}
-          </Link>
-        ) : table}
+        {table}
 
         {selected && selectedRecords.length > 0 && (
           <section className="mt-4" aria-label={`${formatShortDate(selected)}の記録`}>
@@ -214,6 +208,12 @@ export default function TrainingCalendar({ compact = false, initialView = 'month
               })}
             </ul>
           </section>
+        )}
+
+        {compact && (
+          <div className="mt-3 text-right">
+            <Link to="/calendar" aria-label={`カレンダーを開く（${periodLabel}）`} className={`text-sm ${ui.link}`}>カレンダーを開く</Link>
+          </div>
         )}
       </div>
     </>
