@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import HistoryDetail from '../HistoryDetail'
@@ -40,25 +40,27 @@ function renderPage() {
 describe('HistoryDetail page', () => {
   beforeEach(() => { vi.mocked(updateRecord).mockClear(); vi.mocked(withCalorieEstimates).mockClear() })
 
-  test('shows per-set and total estimated calories, leaving uncalculated sets blank', async () => {
+  test('shows the date, a summary and the per-set estimated calories', async () => {
     renderPage()
 
-    const rows = await screen.findAllByRole('row')
-    expect(rows[1]).toHaveTextContent('3.15')
-    expect(rows[2]).toHaveTextContent('1.5')
-    expect(rows[3]).toHaveTextContent(/ダンベル.*8回.*-.*-$/)
-    expect(screen.getByText('4.65 kcal')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2026年10月13日（火）' })).toBeInTheDocument()
+    expect(screen.getByText('総重量').nextSibling).toHaveTextContent('800kg')
+    expect(screen.getByText('消費（推定）').nextSibling).toHaveTextContent('5kcal')
+    expect(screen.getByRole('cell', { name: '3.15' })).toBeInTheDocument()
   })
 
-  test('aligns the labels and the values, and shows the RPE entered for each set', async () => {
+  test('groups the sets by exercise and leaves out columns without values', async () => {
     renderPage()
 
-    expect(await screen.findByText('日付')).toBeInTheDocument()
-    expect(screen.getByText('2026-10-13')).toBeInTheDocument()
-    expect(screen.getByText('朝トレ')).toBeInTheDocument()
-    const rows = screen.getAllByRole('row')
-    expect(rows[1]).toHaveTextContent(/チェストプレス.*10回 × 40kg.*9/)
-    expect(rows[3]).toHaveTextContent(/ダンベル.*8回/)
+    const press = await screen.findByRole('table', { name: 'チェストプレスのセット' })
+    expect(within(press).getAllByRole('row')).toHaveLength(3)
+    expect(within(press).getByRole('columnheader', { name: 'RPE' })).toBeInTheDocument()
+    expect(within(press).getByRole('cell', { name: '9' })).toBeInTheDocument()
+
+    const dumbbell = screen.getByRole('table', { name: 'ダンベルのセット' })
+    expect(within(dumbbell).getAllByRole('cell')[0]).toHaveTextContent('8回')
+    expect(within(dumbbell).queryByRole('columnheader', { name: '重量' })).not.toBeInTheDocument()
+    expect(within(dumbbell).queryByRole('columnheader', { name: 'kcal' })).not.toBeInTheDocument()
   })
 
   test('edits a set and re-estimates the calories only for the changed set with its original RPE', async () => {

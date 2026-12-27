@@ -58,14 +58,16 @@ test('login, body weight, menu auto-start, calorie estimate, and record editing'
   // 絞り込みの選択肢（option）にも種目名があるため、記録の一覧（listitem）の中で探す
   await expect(page.getByRole('listitem').getByText(/ベンチプレス/).first()).toBeVisible()
   await page.getByRole('link', { name: '詳細' }).first().click()
-  await expect(page.getByRole('cell', { name: '1.56', exact: true })).toBeVisible()
+  const benchSets = page.getByRole('table', { name: 'ベンチプレスのセット' })
+  await expect(benchSets.getByRole('cell', { name: '1.56' })).toBeVisible()
 
   await page.getByRole('button', { name: '編集' }).click()
   await page.getByLabel('セット1の回数').fill('12')
   await page.getByRole('button', { name: '保存' }).click()
-  await expect(page.getByText(/12回 × 40kg/)).toBeVisible()
+  await expect(benchSets.getByRole('row').nth(1)).toContainText('40kg')
+  await expect(benchSets.getByRole('row').nth(1)).toContainText('12回')
   // 回数を変えたセットは、元のRPEと最新の体重で推定し直す（8回で1.56kcal → 12回で2.33kcal）
-  await expect(page.getByRole('cell', { name: '2.33', exact: true })).toBeVisible()
+  await expect(benchSets.getByRole('cell', { name: '2.33' })).toBeVisible()
 
   // 種目別の推移: 記録した種目の最大重量とトレーニング量（12回×40kg = 480kg）をグラフで確認できる
   await page.goto('/progress')
