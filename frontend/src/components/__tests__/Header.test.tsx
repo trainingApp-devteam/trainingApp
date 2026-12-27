@@ -69,6 +69,7 @@ describe('Header hamburger menu', () => {
       ['メニュー', '/menu'],
       ['推移', '/progress'],
       ['身体測定', '/body'],
+      ['アカウント', '/account'],
     ])
   })
 
@@ -142,7 +143,7 @@ describe('Header hamburger menu', () => {
       expect(screen.queryByRole('link', { name: 'ログイン' })).not.toBeInTheDocument()
     })
 
-    test('opens the account screen from the account name instead of the menu', async () => {
+    test('opens the account screen from the account name, and from the menu only on the smartphone width', async () => {
       const user = userEvent.setup()
       vi.mocked(getCurrentAccount).mockResolvedValue(member)
       renderHeader('/history')
@@ -150,7 +151,8 @@ describe('Header hamburger menu', () => {
 
       expect(link).toHaveAttribute('href', '/account')
       await user.click(screen.getByRole('button', { name: 'メニュー' }))
-      expect(within(screen.getByRole('navigation', { name: 'メインメニュー' })).queryByRole('link', { name: /アカウント/ })).not.toBeInTheDocument()
+      const inMenu = within(screen.getByRole('navigation', { name: 'メインメニュー' })).getByRole('link', { name: 'アカウント' })
+      expect(inMenu.closest('li')).toHaveClass('sm:hidden')
 
       await user.click(link)
       expect(screen.getByText('account page')).toBeInTheDocument()

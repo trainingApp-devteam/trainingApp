@@ -5,17 +5,19 @@ import { useAuth } from '../auth/AuthContext'
 import { getOutboxState } from '../offline/outbox'
 import { APP_COMMIT, APP_VERSION } from '../utils/buildInfo'
 
-// tab が true の項目は、スマホ幅では下部タブバー（BottomTabBar）に出すので、ログイン中のメニューからは外す
+// tab が true の項目は、スマホ幅では下部タブバー（BottomTabBar）に出すので、ログイン中のメニューからは外す。
+// phoneOnly が true の項目は、スマホ幅だけメニューに出す（PC幅ではヘッダーのログイン名から開く。スマホ幅はログイン名が省略されて押しにくいため）
 export const navItems = [
-  { to: '/record', label: '記録', tab: true },
-  { to: '/history', label: '履歴', tab: true },
-  { to: '/menu', label: 'メニュー', tab: false },
-  { to: '/progress', label: '推移', tab: true },
-  { to: '/body', label: '身体測定', tab: false },
+  { to: '/record', label: '記録', tab: true, phoneOnly: false },
+  { to: '/history', label: '履歴', tab: true, phoneOnly: false },
+  { to: '/menu', label: 'メニュー', tab: false, phoneOnly: false },
+  { to: '/progress', label: '推移', tab: true, phoneOnly: false },
+  { to: '/body', label: '身体測定', tab: false, phoneOnly: false },
+  { to: '/account', label: 'アカウント', tab: false, phoneOnly: true },
 ]
 
 // 管理画面への入口。ADMIN のときだけメニューに出す（画面側の出し分け。権限はサーバーでも検査する）
-export const adminNavItem = { to: '/admin', label: '管理', tab: false }
+export const adminNavItem = { to: '/admin', label: '管理', tab: false, phoneOnly: false }
 
 export default function Header(): JSX.Element {
   const [open, setOpen] = useState(false)
@@ -120,7 +122,7 @@ export default function Header(): JSX.Element {
               <nav id="global-menu" aria-label="メインメニュー" className="absolute right-0 z-20 mt-2 w-48 rounded-lg bg-gray-800 p-2 shadow-xl ring-1 ring-white/10">
                 <ul>
                   {(account?.role === 'ADMIN' ? [...navItems, adminNavItem] : navItems).map((item) => (
-                    <li key={item.to} className={item.tab && account ? 'hidden sm:block' : undefined}>
+                    <li key={item.to} className={item.phoneOnly ? 'sm:hidden' : item.tab && account ? 'hidden sm:block' : undefined}>
                       <NavLink
                         to={item.to}
                         className={({ isActive }) => `block rounded px-3 py-2 hover:bg-gray-700 ${isActive ? 'bg-gray-700 font-semibold' : ''}`}

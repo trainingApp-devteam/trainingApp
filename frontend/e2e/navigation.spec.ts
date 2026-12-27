@@ -63,7 +63,8 @@ test('hamburger menu replaces header nav and quick links', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 })
   await page.getByRole('button', { name: 'メニュー' }).click()
   await expect(page.getByRole('link', { name: '身体測定' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^アカウント/ })).toBeVisible()
+  // ヘッダーのログイン名は幅が足りないと省略されるので、スマホ幅ではメニューからも開ける
+  await expect(page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'アカウント' })).toBeVisible()
   await page.waitForTimeout(400)
   await page.screenshot({ path: 'test-results/hamburger-mobile.png' })
 })
