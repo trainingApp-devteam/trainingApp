@@ -58,3 +58,30 @@ export function ActionBar({ children }: { children: React.ReactNode }): JSX.Elem
     </div>
   )
 }
+
+// 一覧の行の並べ替えと削除。label は読み上げ用（「ベンチプレス」「セット1」）
+export function RowButtons({ label, onUp, onDown, onRemove }: { label: string; onUp: () => void; onDown: () => void; onRemove: () => void }): JSX.Element {
+  const small = `${ui.btnSmall} !px-2.5`
+  return (
+    <span className="ml-auto flex shrink-0 gap-1.5">
+      <button type="button" aria-label={`${label}を上へ`} onClick={onUp} className={`${ui.btnSecondary} ${small}`}>↑</button>
+      <button type="button" aria-label={`${label}を下へ`} onClick={onDown} className={`${ui.btnSecondary} ${small}`}>↓</button>
+      <button type="button" aria-label={`${label}を削除`} onClick={onRemove} className={`${ui.btnDanger} ${small}`}>削除</button>
+    </span>
+  )
+}
+
+// 数値の入力欄と単位（回・秒・kg）
+export function UnitInput({ unit, className = '', ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { unit: string }): JSX.Element {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <input type="number" {...rest} className={`${ui.input} min-w-0 text-right ${className}`} />
+      <span className="shrink-0 text-sm text-gray-300">{unit}</span>
+    </span>
+  )
+}
+
+// 記録がないときの案内
+export function EmptyNote({ children }: { children: React.ReactNode }): JSX.Element {
+  return <div className={`${ui.panel} text-gray-200`}>{children}</div>
+}

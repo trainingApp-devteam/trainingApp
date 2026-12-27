@@ -1,23 +1,36 @@
 import React from "react"
 import { useNavigate } from "react-router-dom"
+import { PageContainer, PageHeader } from "../components/Layout"
 import { ui } from "../styles/ui"
+
+const MODES = [
+  { title: 'まとめて実行', description: '全種目のセットを組んでから、続けて実行します', to: '/record?mode=create' },
+  { title: '1種目ずつ実行', description: '1種目を組んで実行し、終わったら次の種目を設定します', to: '/record?mode=create&flow=step' },
+  { title: '保存済みメニューから', description: '登録したメニューを選んで、すぐに始めます', to: '/record/select-menu' },
+]
 
 export default function SelectRecordMode(): JSX.Element {
   const navigate = useNavigate()
-  // アプリ共通の配色（ui.ts）に合わせる。進め方の2つは主ボタン、保存済みメニューは副ボタン
-  const primary = `${ui.btnPrimary} py-3`
 
   return (
-    <div className="container mx-auto px-4 py-10">
-      <div className={`max-w-xl ${ui.card}`}>
-        <h2 className="text-xl font-semibold mb-4">記録方法を選択</h2>
-
-        <div className="flex flex-col gap-3">
-          <button onClick={() => navigate('/record?mode=create')} className={primary}>まとめて実行</button>
-          <button onClick={() => navigate('/record?mode=create&flow=step')} className={primary}>1種目ずつ実行</button>
-          <button onClick={() => navigate('/record/select-menu')} className={`${ui.btnSecondary} py-3`}>保存済みメニューから</button>
-        </div>
+    <PageContainer>
+      <PageHeader title="記録方法を選択" />
+      <div className="space-y-4">
+        {MODES.map((mode) => (
+          <button
+            key={mode.title}
+            type="button"
+            onClick={() => navigate(mode.to)}
+            className={`${ui.card} !p-4 flex w-full items-center gap-3 text-left hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-300`}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-semibold text-gray-100">{mode.title}</span>
+              <span className="block text-sm text-gray-300">{mode.description}</span>
+            </span>
+            <span aria-hidden="true" className="text-2xl text-indigo-300">›</span>
+          </button>
+        ))}
       </div>
-    </div>
+    </PageContainer>
   )
 }

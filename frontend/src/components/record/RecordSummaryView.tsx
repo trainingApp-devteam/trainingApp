@@ -110,3 +110,33 @@ export function ExerciseTable({ block, currentIndex, currentRowRef, kcalText }: 
     </table>
   )
 }
+
+// 「60kg × 8回」「8回」「60秒」の形にする
+export function setLabel(set: SetItem): string {
+  const amount = set.type === 'reps' ? `${set.reps}回` : `${set.timeSeconds}秒`
+  return set.weight ? `${set.weight}kg × ${amount}` : amount
+}
+
+// 種目ごとのセットを短くまとめた一覧（履歴・メニュー）
+export function ExerciseSummaryList({ sets }: { sets: SetItem[] }): JSX.Element {
+  return (
+    <div className="divide-y divide-white/10 border-t border-white/10">
+      {groupByExercise(sets).map((block) => (
+        <div key={`${block.key}-${block.sets[0].index}`} className="pt-2 [&:not(:last-child)]:pb-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <h4 className="font-semibold text-gray-100">{block.name}</h4>
+            <span className="shrink-0 text-sm text-gray-300">{block.sets.length}セット</span>
+          </div>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {block.sets.map(({ set, index }) => (
+              <span key={index} className="rounded-md bg-black/20 px-2 py-0.5 text-sm tabular-nums text-gray-100 ring-1 ring-white/10">
+                {set.kind && <span className="mr-1 text-xs text-amber-200">{SET_KIND_LABELS[set.kind]}</span>}
+                {setLabel(set)}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}

@@ -80,7 +80,9 @@ describe('Menu page', () => {
       name: '胸の日',
       exercises: [{ exerciseId: 'e1', exerciseName: 'ベンチプレス', type: 'reps', reps: 10, weight: 60 }],
     }, undefined)
-    expect(await screen.findByText('ベンチプレス(10回/60kg)')).toBeInTheDocument()
+    const card = await screen.findByRole('article', { name: '胸の日' })
+    expect(within(card).getByRole('heading', { name: 'ベンチプレス' })).toBeInTheDocument()
+    expect(within(card).getByText('60kg × 10回')).toBeInTheDocument()
   })
 
   test('blocks saving an empty value', async () => {

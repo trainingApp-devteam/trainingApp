@@ -1,21 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from 'react-router-dom'
 import type { PersonalBest } from '../utils/personalBest'
-import { listRecordPage, deleteRecord, RecordFilter, RecordItem, SetItem } from '../api/records'
+import { listRecordPage, deleteRecord, RecordFilter, RecordItem } from '../api/records'
 import { searchExercises, Exercise } from '../api/exercises'
 import { ui } from '../styles/ui'
-import { SET_KIND_LABELS } from '../components/record/recordUtils'
-import { formatRecordDate, groupByExercise, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
+import { ExerciseSummaryList, formatRecordDate, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
 import { bestsOfSets } from '../utils/personalBest'
-import { PageContainer, PageHeader } from '../components/Layout'
+import { EmptyNote, PageContainer, PageHeader } from '../components/Layout'
 import { summarizeRecord } from '../utils/recordSummary'
 
 const pageSize = 20
-
-function setLabel(set: SetItem): string {
-  const amount = set.type === 'reps' ? `${set.reps}回` : `${set.timeSeconds}秒`
-  return set.weight ? `${set.weight}kg × ${amount}` : amount
-}
 
 // 1件分の記録。記録詳細と同じ部品（部位のタグ、3つのまとめ）を使い、セットは種目ごとに短くまとめる
 function RecordCard({ record, onDelete }: { record: RecordItem; onDelete: () => void }): JSX.Element {
@@ -34,24 +28,7 @@ function RecordCard({ record, onDelete }: { record: RecordItem; onDelete: () => 
       </div>
       <GroupTags groups={summary.groups} />
       <SummaryTiles summary={summary} volumeKg={bestsOfSets(record.sets).volumeKg} />
-      <div className="divide-y divide-white/10 border-t border-white/10">
-        {groupByExercise(record.sets).map((block) => (
-          <div key={`${block.key}-${block.sets[0].index}`} className="pt-2 [&:not(:last-child)]:pb-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <h4 className="font-semibold text-gray-100">{block.name}</h4>
-              <span className="shrink-0 text-sm text-gray-300">{block.sets.length}セット</span>
-            </div>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {block.sets.map(({ set, index }) => (
-                <span key={index} className="rounded-md bg-black/20 px-2 py-0.5 text-sm tabular-nums text-gray-100 ring-1 ring-white/10">
-                  {set.kind && <span className="mr-1 text-xs text-amber-200">{SET_KIND_LABELS[set.kind]}</span>}
-                  {setLabel(set)}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+      <ExerciseSummaryList sets={record.sets} />
     </article>
   )
 }
@@ -175,7 +152,7 @@ export default function History(): JSX.Element {
         </div>
         {loading && <div>読み込み中...</div>}
         {error && <div role="alert" className={ui.error}>{error}</div>}
-        {!loading && items.length === 0 && !error && <div className={`${ui.panel} text-gray-200`}>記録がありません。</div>}
+        {!loading && items.length === 0 && !error && <EmptyNote>記録がありません。</EmptyNote>}
 
         {!loading && items.length > 0 && (
           <>

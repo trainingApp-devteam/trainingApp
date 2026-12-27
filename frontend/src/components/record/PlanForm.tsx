@@ -2,7 +2,9 @@ import React from 'react'
 import type { Exercise } from '../../api/exercises'
 import { ui } from '../../styles/ui'
 import PreviousSets from './PreviousSets'
-import { MAX_SETS_PER_EXERCISE, SET_KIND_LABELS } from './recordUtils'
+import { MAX_SETS_PER_EXERCISE } from './recordUtils'
+import { KindBadge } from './RecordSummaryView'
+import { UnitInput } from '../Layout'
 import type { DraftSet } from './recordUtils'
 
 type Props = {
@@ -57,7 +59,7 @@ export default function PlanForm(props: Props): JSX.Element {
   return (
     <form
       aria-label="メニュー作成"
-      className={`max-w-2xl space-y-3 ${ui.card}`}
+      className={`space-y-3 ${ui.card} !p-4`}
       onSubmit={(e) => { e.preventDefault(); if (props.canAdd) props.onAdd() }}
     >
       {props.completedSummary.length > 0 && (
@@ -86,13 +88,16 @@ export default function PlanForm(props: Props): JSX.Element {
       {draftSets.length > 0 ? (
         <section aria-label="入力中のセット" className="space-y-2">
           {draftSets.map((draft, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2">
-              <span className="w-16 text-sm text-gray-200">{i + 1}セット目{draft.kind && <span className="block text-xs text-amber-200">{SET_KIND_LABELS[draft.kind]}</span>}</span>
-              <input type="number" min={1} aria-label={`${i + 1}セット目の${amountLabel}`} value={draft.amount} onChange={(e) => updateDraft(i, { amount: Number(e.target.value) })} className={`w-20 ${ui.field}`} />
-              <span className="text-sm text-gray-200">{unit}</span>
-              <input type="number" min={0} placeholder="負荷" aria-label={`${i + 1}セット目の負荷（kg・任意）`} value={draft.weight as any} onChange={(e) => updateDraft(i, { weight: e.target.value === '' ? '' : Number(e.target.value) })} className={`ml-2 w-20 ${ui.field}`} />
-              <span className="text-sm text-gray-200">kg</span>
-              <button type="button" aria-label={`${i + 1}セット目を削除`} onClick={() => props.onDraftSetsChange(draftSets.filter((_, j) => j !== i))} className={`ml-auto ${ui.btnSecondary} ${ui.btnSmall}`}>×</button>
+            <div key={i} className={`${ui.panel} !p-2`}>
+              <div className="mb-2 flex items-center gap-2">
+                <span className="text-sm font-medium text-gray-200">{i + 1}セット目</span>
+                <KindBadge kind={draft.kind} />
+                <button type="button" aria-label={`${i + 1}セット目を削除`} onClick={() => props.onDraftSetsChange(draftSets.filter((_, j) => j !== i))} className={`ml-auto ${ui.btnDanger} ${ui.btnSmall} !px-2.5`}>削除</button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <UnitInput unit="kg" min={0} step={0.5} placeholder="負荷" aria-label={`${i + 1}セット目の負荷（kg・任意）`} value={draft.weight} onChange={(e) => updateDraft(i, { weight: e.target.value === '' ? '' : Number(e.target.value) })} />
+                <UnitInput unit={unit} min={1} aria-label={`${i + 1}セット目の${amountLabel}`} value={draft.amount} onChange={(e) => updateDraft(i, { amount: Number(e.target.value) })} />
+              </div>
             </div>
           ))}
           <button
@@ -105,25 +110,23 @@ export default function PlanForm(props: Props): JSX.Element {
           </button>
         </section>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          {setType === 'reps' ? (
-            <input type="number" min={1} aria-label="回数" value={props.reps} onChange={(e) => props.onRepsChange(Number(e.target.value))} className={`w-20 ${ui.field}`} />
-          ) : (
-            <input type="number" min={1} aria-label="秒数" value={props.timeSeconds} onChange={(e) => props.onTimeSecondsChange(Number(e.target.value))} className={`w-20 ${ui.field}`} />
-          )}
+        <div className="grid grid-cols-2 gap-3">
+          <UnitInput unit="kg" min={0} step={0.5} placeholder="負荷" aria-label="負荷（kg・任意）" value={props.weight} onChange={(e) => props.onWeightChange(e.target.value === '' ? '' : Number(e.target.value))} />
           {/* 記録形式は種目ごとに決まっている（有酸素マシンは時間、それ以外は回数） */}
-          <span className="text-sm text-gray-200">{unit}</span>
-          <input type="number" min={0} placeholder="負荷" aria-label="負荷（kg・任意）" value={props.weight as any} onChange={(e) => props.onWeightChange(e.target.value === '' ? '' : Number(e.target.value))} className={`ml-2 w-20 ${ui.field}`} />
-          <span className="text-sm text-gray-200">kg</span>
+          {setType === 'reps' ? (
+            <UnitInput unit={unit} min={1} aria-label="回数" value={props.reps} onChange={(e) => props.onRepsChange(Number(e.target.value))} />
+          ) : (
+            <UnitInput unit={unit} min={1} aria-label="秒数" value={props.timeSeconds} onChange={(e) => props.onTimeSecondsChange(Number(e.target.value))} />
+          )}
         </div>
       )}
 
       {/* 説明は行の幅に収め、スマートフォン幅でも横にはみ出さないようにする */}
-      <div className="relative flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2">
-          <span className="text-sm text-gray-200">予定RPE</span>
-          <input type="range" min={1} max={10} step={1} aria-label="予定のきつさ（RPE 1〜10）" value={props.rpe} onChange={(e) => props.onRpeChange(Number(e.target.value))} />
-          <span className="w-5 text-sm text-gray-200">{props.rpe}</span>
+      <div className="relative flex items-center gap-2">
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 text-sm text-gray-200">予定RPE</span>
+          <input type="range" min={1} max={10} step={1} aria-label="予定のきつさ（RPE 1〜10）" value={props.rpe} onChange={(e) => props.onRpeChange(Number(e.target.value))} className="min-w-0 flex-1" />
+          <span className="w-6 shrink-0 text-right text-lg font-semibold tabular-nums text-gray-100">{props.rpe}</span>
         </label>
         <span className="group inline-flex">
           <button
@@ -142,8 +145,8 @@ export default function PlanForm(props: Props): JSX.Element {
             消費カロリーの見積もりに使う、予定のきつさです。実際のきつさは実行中に各セットで入力し、記録時はその値で計算し直します。あと何回、フォームを保ってできそうかで決めます。RPE 10は余力なし、9はあと1回、8はあと2回、7はあと3回、6はあと4回以上が目安です。フォームが崩れる回数は数えません。
           </span>
         </span>
-        <button type="submit" disabled={!props.canAdd} className={`ml-auto ${ui.btnSuccess} ${ui.btnSmall}`}>セットを追加</button>
       </div>
+      <button type="submit" disabled={!props.canAdd} className={`w-full ${ui.btnSuccess}`}>セットを追加</button>
 
       <label className="block border-t border-white/10 pt-3">
         <span className={ui.label}>実行時に流すプレイリスト（YouTubeのURL・任意）</span>
@@ -161,15 +164,19 @@ export default function PlanForm(props: Props): JSX.Element {
       {props.notice && <div role="status" className={ui.success}>{props.notice}</div>}
       {props.error && <div role="alert" className={ui.error}>{props.error}</div>}
 
-      <div className="flex flex-wrap items-center gap-2">
+      {(props.planSummary || props.plannedKcal) && (
+        <div className={`${ui.panel} !p-3`}>
+          {props.planSummary && <p className="text-sm text-gray-100">{props.planSummary}</p>}
+          {props.plannedKcal && <p className={ui.muted}>{props.plannedKcal}</p>}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-3">
         <button type="button" onClick={props.onShowPlan} className={ui.btnSecondary}>作成中のセット（{props.planCount}）</button>
-        <button type="button" onClick={props.onStart} className={ui.btnPrimary}>{props.startLabel}</button>
+        <button type="button" onClick={props.onStart} className={`flex-1 ${ui.btnPrimary}`}>{props.startLabel}</button>
         {props.onFinish && (
-          <button type="button" onClick={props.onFinish} disabled={props.loading} className={ui.btnPrimary}>{props.loading ? '保存中...' : '完了して記録'}</button>
+          <button type="button" onClick={props.onFinish} disabled={props.loading} className={`w-full ${ui.btnPrimary}`}>{props.loading ? '保存中...' : '完了して記録'}</button>
         )}
       </div>
-      {props.planSummary && <p className={ui.muted}>{props.planSummary}</p>}
-      {props.plannedKcal && <p className={ui.muted}>{props.plannedKcal}</p>}
       {props.finishOnlyCompletedNote && (
         <p className={ui.muted}>「完了して記録」では、実行を終えた種目だけを保存します。</p>
       )}
