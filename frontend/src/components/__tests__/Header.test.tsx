@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Header from '../Header'
@@ -88,7 +88,8 @@ describe('Header hamburger menu', () => {
     await user.click(screen.getByRole('button', { name: 'メニュー' }))
     await user.click(screen.getByRole('link', { name: '身体測定' }))
 
-    expect(screen.queryByRole('navigation', { name: 'メインメニュー' })).not.toBeInTheDocument()
+    // react-router 7 は画面の切り替えを非同期（startTransition）で反映するため、反映を待つ
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'メインメニュー' })).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'メニュー' })).toHaveAttribute('aria-expanded', 'false')
   })
 
@@ -155,7 +156,7 @@ describe('Header hamburger menu', () => {
       expect(inMenu.closest('li')).toHaveClass('sm:hidden')
 
       await user.click(link)
-      expect(screen.getByText('account page')).toBeInTheDocument()
+      expect(await screen.findByText('account page')).toBeInTheDocument()
     })
 
     test('falls back to the username when there is no display name', async () => {
