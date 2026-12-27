@@ -5,45 +5,15 @@ import { canEstimate, searchExercises } from '../api/exercises'
 import { getLatestBodyWeight } from '../api/bodyMeasurements'
 import { SET_KIND_LABELS } from '../components/record/recordUtils'
 import SetKindSelect from '../components/record/SetKindSelect'
+import { ExerciseBlock, formatRecordDate, groupByExercise, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
 import { bestsOfSets } from '../utils/personalBest'
 import { summarizeRecord } from '../utils/recordSummary'
-import { formatMonthDayWithWeekday } from '../utils/weeklySummary'
 import { ui } from '../styles/ui'
 
 type Draft = { date: string; note: string; sets: SetItem[] }
 
 function setValue(set: SetItem): number | undefined {
   return set.type === 'reps' ? set.reps : set.timeSeconds
-}
-
-type ExerciseBlock = { key: string; name: string; sets: Array<{ set: SetItem; index: number }> }
-
-// 連続する同じ種目のセットをまとめる。index は記録全体の中の位置（編集で使う）
-function groupByExercise(sets: SetItem[]): ExerciseBlock[] {
-  const blocks: ExerciseBlock[] = []
-  sets.forEach((set, index) => {
-    const key = set.exerciseId || set.exerciseName || ''
-    const last = blocks[blocks.length - 1]
-    if (last && last.key === key) last.sets.push({ set, index })
-    else blocks.push({ key, name: set.exerciseName || '種目', sets: [{ set, index }] })
-  })
-  return blocks
-}
-
-// 'YYYY-MM-DD' を「2026年10月13日（火）」の形にする
-function formatRecordDate(date: string): string {
-  const [year, month, day] = date.split('-')
-  if (!day) return date
-  return `${year}年${Number(month)}月${Number(day)}日${formatMonthDayWithWeekday(date).replace(/^[^（]*/, '')}`
-}
-
-function SummaryTile({ label, value, unit }: { label: string; value: string; unit?: string }): JSX.Element {
-  return (
-    <div className="min-w-0 rounded-2xl bg-white/5 px-3 py-2 ring-1 ring-white/10">
-      <dt className="text-xs font-medium text-gray-300">{label}</dt>
-      <dd className="mt-0.5 text-2xl font-bold text-white">{value}{unit && <span className="ml-0.5 text-sm font-medium text-gray-300">{unit}</span>}</dd>
-    </div>
-  )
 }
 
 // 1種目分のセットの表。値がどのセットにもない列は出さない
@@ -249,18 +219,8 @@ export default function HistoryDetail(): JSX.Element {
         </div>
       ) : (
         <div className="mt-2 space-y-4">
-          {summary.groups.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5 text-sm" aria-label="鍛えた部位">
-              {summary.groups.map((group) => <li key={group} className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-indigo-100">{group}</li>)}
-            </ul>
-          )}
-          <dl className="grid grid-cols-3 gap-2" aria-label="この記録のまとめ">
-            <SummaryTile label="セット数" value={String(summary.setCount)} />
-            {volumeKg !== null
-              ? <SummaryTile label="総重量" value={volumeKg.toLocaleString('ja-JP')} unit="kg" />
-              : <SummaryTile label="種目数" value={String(summary.exerciseCount)} />}
-            <SummaryTile label="消費（推定）" value={summary.estimatedCaloriesKcal === null ? '—' : summary.estimatedCaloriesKcal.toLocaleString('ja-JP')} unit={summary.estimatedCaloriesKcal === null ? undefined : 'kcal'} />
-          </dl>
+          <GroupTags groups={summary.groups} />
+          <SummaryTiles summary={summary} volumeKg={volumeKg} />
           {item.note && (
             <div className={`${ui.panel} !p-3`}>
               <div className="text-xs font-medium text-gray-300">メモ</div>

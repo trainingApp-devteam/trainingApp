@@ -32,7 +32,7 @@ test('種目で絞り込み、「さらに表示」で続きの記録を読め�
 
   await page.goto('/history')
   await expect(page.getByText('合計 23 件（20 件表示中）')).toBeVisible()
-  await expect(page.getByRole('listitem')).toHaveCount(20)
+  await expect(page.getByRole('article')).toHaveCount(20)
   await page.getByRole('button', { name: 'さらに表示' }).click()
   await expect(page.getByText('合計 23 件（23 件表示中）')).toBeVisible()
   await expect(page.getByRole('button', { name: 'さらに表示' })).toHaveCount(0)
@@ -42,8 +42,8 @@ test('種目で絞り込み、「さらに表示」で続きの記録を読め�
   await expect.poll(() => exercise.locator('option').count()).toBeGreaterThan(1)
   await exercise.selectOption({ label: 'スクワット' })
   await expect(page.getByText('合計 2 件（2 件表示中）')).toBeVisible()
-  await expect(page.getByRole('listitem')).toHaveCount(2)
-  await expect(page.getByRole('listitem').filter({ hasText: 'スクワット' })).toHaveCount(2)
+  await expect(page.getByRole('article')).toHaveCount(2)
+  await expect(page.getByRole('article').filter({ hasText: 'スクワット' })).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'さらに表示' })).toHaveCount(0)
 
   await exercise.selectOption({ label: 'すべての種目' })
@@ -61,7 +61,7 @@ test('開始日・終了日と種目を組み合わせると一覧が変わる',
   await page.getByLabel('開始日', { exact: true }).fill(formatLocalDate(addDays(base, 0)))
   await page.getByLabel('終了日', { exact: true }).fill(formatLocalDate(addDays(base, 4)))
   await expect(page.getByText('合計 5 件（5 件表示中）')).toBeVisible()
-  await expect(page.getByRole('listitem').filter({ hasText: 'ベンチプレス' })).toHaveCount(5)
+  await expect(page.getByRole('article').filter({ hasText: 'ベンチプレス' })).toHaveCount(5)
 
   // 種目をスクワットにすると、この期間にはないので記録がない
   const exercise = page.getByRole('combobox', { name: '種目', exact: true })
@@ -76,5 +76,6 @@ test('開始日・終了日と種目を組み合わせると一覧が変わる',
   // 開始日を6日目にすると、10日目の1件だけになる
   await page.getByLabel('開始日', { exact: true }).fill(formatLocalDate(addDays(base, 6)))
   await expect(page.getByText('合計 1 件（1 件表示中）')).toBeVisible()
-  await expect(page.getByRole('link', { name: `${formatLocalDate(addDays(base, 10))} — スクワット` })).toBeVisible()
+  const [year, month, day] = formatLocalDate(addDays(base, 10)).split('-').map(Number)
+  await expect(page.getByRole('article', { name: new RegExp(`^${year}年${month}月${day}日`) }).getByRole('heading', { name: 'スクワット' })).toBeVisible()
 })
