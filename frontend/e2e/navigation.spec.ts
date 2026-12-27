@@ -51,7 +51,7 @@ test('hamburger menu replaces header nav and quick links', async ({ page }) => {
   await page.getByRole('button', { name: 'メニュー' }).click()
   const nav = page.getByRole('navigation', { name: 'メインメニュー' })
   // E2Eの利用者は管理者（ADMIN）なので、末尾に「管理」も出る
-  await expect(nav.getByRole('link')).toHaveText(['記録', '履歴', 'カレンダー', 'メニュー', '推移', '身体測定', 'アカウント', '管理'])
+  await expect(nav.getByRole('link')).toHaveText(['記録', '履歴', 'メニュー', '推移', '身体測定', '管理'])
   await expect(page.locator('header time')).toHaveCount(0)
   await page.waitForTimeout(400)
   await page.screenshot({ path: 'test-results/hamburger-open.png' })
@@ -62,7 +62,9 @@ test('hamburger menu replaces header nav and quick links', async ({ page }) => {
 
   await page.setViewportSize({ width: 375, height: 700 })
   await page.getByRole('button', { name: 'メニュー' }).click()
-  await expect(page.getByRole('link', { name: 'アカウント' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '身体測定' })).toBeVisible()
+  // ヘッダーのログイン名は幅が足りないと省略されるので、スマホ幅ではメニューからも開ける
+  await expect(page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'アカウント' })).toBeVisible()
   await page.waitForTimeout(400)
   await page.screenshot({ path: 'test-results/hamburger-mobile.png' })
 })
