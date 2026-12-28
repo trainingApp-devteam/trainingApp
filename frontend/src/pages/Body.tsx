@@ -90,7 +90,7 @@ function GoalCard({ latestWeight, loading }: { latestWeight: number | null; load
             <StatTile label="目標体重" value={target !== null ? String(target) : '—'} unit={target !== null ? 'kg' : undefined} />
             {diff === 0
               ? <StatTile label="目標まで" value="目標達成" />
-              : <StatTile label="目標まで" value={diff === null ? '—' : `あと${Math.abs(diff).toFixed(1)}`} unit={diff === null ? undefined : 'kg'} />}
+              : <StatTile label="目標まであと" value={diff === null ? '—' : Math.abs(diff).toFixed(1)} unit={diff === null ? undefined : 'kg'} />}
           </dl>
           {bmi === null && <p className={ui.muted}>{bmiMessage}</p>}
           {target === null && <p className={ui.muted}>目標体重は未設定です（アカウント画面で登録できます）。</p>}
