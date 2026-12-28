@@ -3,6 +3,7 @@ import type { Exercise } from '../../api/exercises'
 import type { SetItem } from '../../api/records'
 import { ui } from '../../styles/ui'
 import Modal from '../Modal'
+import { RowButtons } from '../Layout'
 import SetKindSelect from './SetKindSelect'
 import { setAmount, setKcalText, setName } from './recordUtils'
 
@@ -25,13 +26,16 @@ export default function PlanSetsModal({ open, onClose, sets, exercises, upcoming
     <Modal open={open} title="作成中のセット" onClose={onClose}>
       {sets.length === 0 && <div className="text-sm text-gray-300">まだセットがありません</div>}
       {sets.length > 0 && (
-        <ol className="divide-y divide-white/10 rounded-lg ring-1 ring-white/10">
+        <ol className="space-y-2">
           {sets.map((s, i) => (
-            <li key={i} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <span className="w-5 shrink-0 text-gray-300">{i + 1}</span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-gray-100">{setName(s, exercises)}</div>
-                <div className="text-xs text-gray-300">
+            <li key={i} className={`${ui.panel} !p-2`}>
+              <div className="flex items-center gap-2">
+                <span className="w-5 shrink-0 text-center text-sm text-gray-300">{i + 1}</span>
+                <div className="min-w-0 flex-1 truncate font-medium text-gray-100">{setName(s, exercises)}</div>
+                <RowButtons label={`セット${i + 1}`} onUp={() => onMove(i, -1)} onDown={() => onMove(i, 1)} onRemove={() => onRemove(i)} />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm tabular-nums text-gray-200">
                   {[
                     setAmount(s),
                     s.weight !== undefined ? `${s.weight} kg` : null,
@@ -39,12 +43,7 @@ export default function PlanSetsModal({ open, onClose, sets, exercises, upcoming
                     setKcalText(s),
                   ].filter(Boolean).join(' · ')}
                 </div>
-              </div>
-              <SetKindSelect label={`セット${i + 1}の種別`} value={s.kind} onChange={(kind) => onKindChange(i, kind)} />
-              <div className="flex shrink-0 gap-1">
-                <button type="button" aria-label={`セット${i + 1}を上へ`} onClick={() => onMove(i, -1)} className="px-2 py-1 bg-gray-700 text-gray-100 hover:bg-gray-600 rounded">↑</button>
-                <button type="button" aria-label={`セット${i + 1}を下へ`} onClick={() => onMove(i, 1)} className="px-2 py-1 bg-gray-700 text-gray-100 hover:bg-gray-600 rounded">↓</button>
-                <button type="button" aria-label={`セット${i + 1}を削除`} onClick={() => onRemove(i)} className="px-2 py-1 bg-red-700 text-white hover:bg-red-800 rounded">×</button>
+                <SetKindSelect label={`セット${i + 1}の種別`} value={s.kind} onChange={(kind) => onKindChange(i, kind)} />
               </div>
             </li>
           ))}

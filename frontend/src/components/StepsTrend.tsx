@@ -46,7 +46,7 @@ export default function StepsTrend(): JSX.Element | null {
   const kcal = (data?.days ?? []).flatMap((day) => (day.estimatedCaloriesKcal === null ? [] : [{ x: day.date, y: day.estimatedCaloriesKcal }]))
 
   return (
-    <section className={ui.card} aria-label="歩数の推移">
+    <section className={`${ui.card} !p-4`} aria-label="歩数の推移">
       <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h3 className="text-lg font-semibold text-gray-100">歩数の推移</h3>
         <PeriodSelect value={period} onChange={setPeriod} label="歩数の期間" />

@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { listRecordPage, RecordItem } from '../api/records'
 import { addDays, coversStreakAndWeek, monthWeeks, streakDays, weekDays } from '../utils/calendar'
 import { localDateString } from '../utils/date'
-import { summarizeRecord } from '../utils/recordSummary'
 import { currentWeekRange, formatShortDate } from '../utils/weeklySummary'
 import { ui } from '../styles/ui'
+import { StatTile } from './Layout'
+import { RecordLinkCard } from './record/RecordSummaryView'
 
 const pageSize = 100
 const weekdayLabels = ['月', '火', '水', '木', '金', '土', '日']
@@ -30,17 +31,6 @@ async function loadRecentDates(today: Date): Promise<Set<string>> {
     const oldest = result.items[result.items.length - 1]?.date
     if (!oldest || page + 1 >= result.totalPages || coversStreakAndWeek(dates, oldest, today)) return dates
   }
-}
-
-function Stat({ label, value, testId }: { label: string; value: number | null; testId: string }): JSX.Element {
-  return (
-    <div className="rounded-2xl bg-white/5 px-2 py-3 ring-1 ring-white/10 sm:p-4" data-testid={testId}>
-      <div className="text-xs font-medium text-gray-300 sm:text-sm">{label}</div>
-      <div className="mt-1 text-2xl font-bold text-white sm:text-4xl">
-        {value ?? '-'}<span className="ml-1 text-sm font-medium text-gray-300">日</span>
-      </div>
-    </div>
-  )
 }
 
 function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }): JSX.Element {
@@ -163,14 +153,18 @@ export default function TrainingCalendar({ compact = false, initialView = 'month
   return (
     <>
       {!compact && (
-        <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-4">
-          <Stat label={view === 'month' ? `${month + 1}月` : 'この週'} value={records ? byDate.size : null} testId="calendar-month-days" />
-          <Stat label="今週" value={recent ? weekDays(recent, today) : null} testId="calendar-week-days" />
-          <Stat label="連続" value={recent ? streakDays(recent, todayString) : null} testId="calendar-streak" />
-        </div>
+        <dl className="mb-4 grid grid-cols-3 gap-2">
+          {([
+            [view === 'month' ? `${month + 1}月` : 'この週', records ? byDate.size : null, 'calendar-month-days'],
+            ['今週', recent ? weekDays(recent, today) : null, 'calendar-week-days'],
+            ['連続', recent ? streakDays(recent, todayString) : null, 'calendar-streak'],
+          ] as const).map(([label, value, testId]) => (
+            <StatTile key={testId} testId={testId} label={label} value={value === null ? '-' : String(value)} unit="日" />
+          ))}
+        </dl>
       )}
 
-      <div className={`rounded-2xl bg-white/5 ring-1 ring-white/10 ${compact ? 'p-3' : 'p-3 sm:p-6'}`}>
+      <div className={`${ui.card} !p-3`}>
         {compact ? (
           <div className="mb-2 flex items-center justify-between gap-3">
             <h3 className="text-lg font-semibold text-gray-100" aria-live="polite">{periodLabel}</h3>
@@ -192,30 +186,21 @@ export default function TrainingCalendar({ compact = false, initialView = 'month
         {!records && !error && <div role="status" className="mb-2 text-sm text-gray-300">読み込み中...</div>}
         {table}
 
-        {selected && selectedRecords.length > 0 && (
-          <section className="mt-4" aria-label={`${formatShortDate(selected)}の記録`}>
-            <h4 className="mb-2 font-semibold text-gray-100">{formatShortDate(selected)}の記録</h4>
-            <ul className="space-y-2">
-              {selectedRecords.map((record) => {
-                const summary = summarizeRecord(record)
-                return (
-                  <li key={record.id}>
-                    <Link to={`/history/${record.id}`} className="block rounded-lg bg-black/20 p-3 text-gray-100 hover:bg-white/10">
-                      {summary.groups.join('・')}　{summary.exerciseCount}種目・{summary.setCount}セット
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        )}
-
         {compact && (
           <div className="mt-3 text-right">
             <Link to="/calendar" aria-label={`カレンダーを開く（${periodLabel}）`} className={`text-sm ${ui.link}`}>カレンダーを開く</Link>
           </div>
         )}
       </div>
+
+      {selected && selectedRecords.length > 0 && (
+        <section className="mt-4" aria-label={`${formatShortDate(selected)}の記録`}>
+          <h4 className="mb-2 font-semibold text-gray-100">{formatShortDate(selected)}の記録</h4>
+          <ul className="space-y-4">
+            {selectedRecords.map((record) => <li key={record.id}><RecordLinkCard record={record} /></li>)}
+          </ul>
+        </section>
+      )}
     </>
   )
 }

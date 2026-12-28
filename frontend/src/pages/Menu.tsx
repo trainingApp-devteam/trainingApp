@@ -3,16 +3,15 @@ import { recordTypeOf, searchExercises } from '../api/exercises'
 import type { Exercise } from '../api/exercises'
 import { deleteRoutine, listRoutines, Routine, RoutineExercise, saveRoutine } from '../api/routines'
 import { ui } from '../styles/ui'
+import { useConfirm } from '../components/ConfirmDialog'
+import { ActionBar, EmptyNote, PageContainer, PageHeader, RowButtons, SectionCard, UnitInput } from '../components/Layout'
+import MenuCard from '../components/MenuCard'
 
 type MenuExercise = RoutineExercise
 type MenuItem = Routine
 
 const DEFAULT_REPS = 8
 const DEFAULT_SECONDS = 60
-
-function describe(ex: MenuExercise): string {
-  return `${ex.exerciseName || ex.exerciseId}(${ex.type === 'reps' ? `${ex.reps}回` : `${ex.timeSeconds}秒`}${ex.weight ? `/${ex.weight}kg` : ''})`
-}
 
 export default function Menu(): JSX.Element {
   const [items, setItems] = useState<MenuItem[]>([])
@@ -98,8 +97,10 @@ export default function Menu(): JSX.Element {
     }
   }
 
+  const { confirm, dialog } = useConfirm()
+
   async function handleDelete(id: string) {
-    if (!confirm('メニューを削除しますか？')) return
+    if (!await confirm({ message: 'このメニューを削除しますか？', actionLabel: '削除する' })) return
     try {
       await deleteRoutine(id)
       setItems((current) => current.filter((item) => item.id !== id))
@@ -110,116 +111,117 @@ export default function Menu(): JSX.Element {
   }
 
   return (
-    <div className="container mx-auto px-4 py-10">
-      <h2 className="text-2xl font-semibold mb-4">メニュー管理</h2>
-      <div className={ui.card}>
-        {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
-        {!isFormOpen && (
-          <div className="mb-4 flex items-center gap-2">
-            <button onClick={() => openForm(null)} className={ui.btnPrimary}>新規作成</button>
-          </div>
-        )}
+    <PageContainer>
+      <PageHeader title="メニュー管理">
+        {!isFormOpen && <button type="button" onClick={() => openForm(null)} className={`${ui.btnPrimary} ${ui.btnSmall}`}>新規作成</button>}
+      </PageHeader>
+      <div className="space-y-4">
+        {error && <div role="alert" className={ui.error}>{error}</div>}
 
         {isFormOpen && (
-          <section aria-label={editing ? 'メニューを編集' : 'メニューを作成'} className={`mb-4 ${ui.panel}`}>
-            <label className="block mb-4">
-              <span className={ui.label}>名前</span>
-              <input className={ui.input} value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
+          <section aria-label={editing ? 'メニューを編集' : 'メニューを作成'} className="space-y-4">
+            <div className={`${ui.card} !p-4 space-y-3`}>
+              <label className="block">
+                <span className={ui.label}>名前</span>
+                <input className={ui.input} value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
 
-            <div className={ui.label}>種目を追加（タップで追加）</div>
-            <div role="group" aria-label="部位" className="mb-2 flex flex-wrap gap-2">
-              {groups.map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  aria-pressed={group === g}
-                  onClick={() => setGroup(g)}
-                  className={`rounded-full px-3 py-1 text-sm ${group === g ? 'bg-indigo-600 text-white' : 'bg-gray-700 text-gray-100 hover:bg-gray-600'}`}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-            <div role="group" aria-label="種目" className="mb-4 flex flex-wrap gap-2">
-              {candidates.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => addExercise(c)}
-                  className="rounded-full border border-white/30 px-3 py-1 text-sm text-gray-100 hover:bg-white/10"
-                >
-                  ＋ {c.name}
-                </button>
-              ))}
-              {candidates.length === 0 && <div className={ui.muted}>種目を取得できませんでした</div>}
+              <div>
+                <div className={ui.label}>種目を追加（タップで追加）</div>
+                <div role="group" aria-label="部位" className="mb-2 flex flex-wrap gap-2">
+                  {groups.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-pressed={group === g}
+                      onClick={() => setGroup(g)}
+                      className={`rounded-full px-3 py-1 text-sm ${group === g ? 'bg-indigo-600 text-white' : 'bg-gray-700 text-gray-100 hover:bg-gray-600'}`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+                <div role="group" aria-label="種目" className="flex flex-wrap gap-2">
+                  {candidates.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => addExercise(c)}
+                      className="rounded-full border border-white/30 px-3 py-1 text-sm text-gray-100 hover:bg-white/10"
+                    >
+                      ＋ {c.name}
+                    </button>
+                  ))}
+                  {candidates.length === 0 && <div className={ui.muted}>種目を取得できませんでした</div>}
+                </div>
+              </div>
             </div>
 
-            <div className={ui.label}>メニューの種目</div>
-            {exercises.length === 0 && <div className={`mb-2 ${ui.muted}`}>まだ種目がありません</div>}
-            {exercises.length > 0 && (
-              <ul className="space-y-2 mb-2">
-                {exercises.map((ex, idx) => {
-                  const label = ex.exerciseName || ex.exerciseId
-                  return (
-                    <li key={`${ex.exerciseId}_${idx}`} className="flex flex-wrap items-center gap-2 rounded bg-gray-800/40 p-2">
-                      <div className="min-w-[8rem] flex-1 font-medium text-sm text-gray-100">{label}</div>
-                      <input
-                        type="number"
-                        min={1}
-                        aria-label={`${label}の${ex.type === 'reps' ? '回数' : '秒数'}`}
-                        value={(ex.type === 'reps' ? ex.reps : ex.timeSeconds) ?? ''}
-                        onChange={(e) => {
-                          const v = e.target.value === '' ? undefined : Number(e.target.value)
-                          updateExercise(idx, ex.type === 'reps' ? { reps: v } : { timeSeconds: v })
-                        }}
-                        className={`w-20 ${ui.field}`}
-                      />
-                      <span className="text-sm text-gray-200">{ex.type === 'reps' ? '回' : '秒'}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        placeholder="負荷"
-                        aria-label={`${label}の負荷（kg・任意）`}
-                        value={ex.weight ?? ''}
-                        onChange={(e) => updateExercise(idx, { weight: e.target.value === '' ? undefined : Number(e.target.value) })}
-                        className={`w-20 ${ui.field}`}
-                      />
-                      <span className="text-sm text-gray-200">kg</span>
-                      <div className="flex gap-1">
-                        <button type="button" aria-label={`${label}を上へ`} onClick={() => moveExercise(idx, -1)} className="px-2 py-1 bg-gray-700 text-gray-100 hover:bg-gray-600 rounded">↑</button>
-                        <button type="button" aria-label={`${label}を下へ`} onClick={() => moveExercise(idx, 1)} className="px-2 py-1 bg-gray-700 text-gray-100 hover:bg-gray-600 rounded">↓</button>
-                        <button type="button" aria-label={`${label}を削除`} onClick={() => setExercises((s) => s.filter((_, i) => i !== idx))} className="px-2 py-1 bg-red-700 text-white hover:bg-red-800 rounded">×</button>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-            <div className="mt-3 flex gap-2">
-              <button onClick={handleSave} className={ui.btnSuccess}>保存</button>
-              <button onClick={closeForm} className={ui.btnSecondary}>キャンセル</button>
-            </div>
+            <SectionCard title="メニューの種目" aside={`${exercises.length}件`}>
+              {exercises.length === 0 && <div className={ui.muted}>まだ種目がありません</div>}
+              {exercises.length > 0 && (
+                <ul className="space-y-2">
+                  {exercises.map((ex, idx) => {
+                    const label = ex.exerciseName || ex.exerciseId
+                    return (
+                      <li key={`${ex.exerciseId}_${idx}`} className={`${ui.panel} !p-2`}>
+                        <div className="mb-2 flex flex-wrap items-center gap-2">
+                          <div className="min-w-0 flex-1 font-medium text-gray-100">{label}</div>
+                          <RowButtons label={label} onUp={() => moveExercise(idx, -1)} onDown={() => moveExercise(idx, 1)} onRemove={() => setExercises((s) => s.filter((_, i) => i !== idx))} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <UnitInput
+                            unit="kg"
+                            min={0}
+                            step={0.5}
+                            placeholder="負荷"
+                            aria-label={`${label}の負荷（kg・任意）`}
+                            value={ex.weight ?? ''}
+                            onChange={(e) => updateExercise(idx, { weight: e.target.value === '' ? undefined : Number(e.target.value) })}
+                          />
+                          <UnitInput
+                            unit={ex.type === 'reps' ? '回' : '秒'}
+                            min={1}
+                            aria-label={`${label}の${ex.type === 'reps' ? '回数' : '秒数'}`}
+                            value={(ex.type === 'reps' ? ex.reps : ex.timeSeconds) ?? ''}
+                            onChange={(e) => {
+                              const v = e.target.value === '' ? undefined : Number(e.target.value)
+                              updateExercise(idx, ex.type === 'reps' ? { reps: v } : { timeSeconds: v })
+                            }}
+                          />
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </SectionCard>
+
+            <ActionBar>
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" onClick={closeForm} className={ui.btnSecondary}>キャンセル</button>
+                <button type="button" onClick={handleSave} className={ui.btnSuccess}>保存</button>
+              </div>
+            </ActionBar>
           </section>
         )}
 
-        <ul className="space-y-3">
-          {items.map(it => (
-            <li key={it.id} className="flex items-center justify-between gap-3 bg-gray-800/40 p-3 rounded">
-              <div>
-                <div className="font-medium text-gray-100">{it.name}</div>
-                <div className={ui.muted}>{it.exercises.length === 0 ? '種目なし' : it.exercises.map(describe).join(' , ')}</div>
-              </div>
-              <div className="flex gap-2">
-                <button onClick={() => openForm(it)} className="px-3 py-1 rounded bg-yellow-500 text-gray-900">編集</button>
-                <button onClick={() => handleDelete(it.id)} className="px-3 py-1 rounded bg-red-700 text-white">削除</button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {items.length > 0 && (
+          <ul className="space-y-4" aria-label="メニュー一覧">
+            {items.map((it) => (
+              <li key={it.id}>
+                <MenuCard menu={it}>
+                  <button type="button" onClick={() => openForm(it)} className={`${ui.btnPrimary} ${ui.btnSmall}`}>編集</button>
+                  <button type="button" onClick={() => handleDelete(it.id)} className={`${ui.btnDanger} ${ui.btnSmall}`}>削除</button>
+                </MenuCard>
+              </li>
+            ))}
+          </ul>
+        )}
 
-        {items.length === 0 && <div className="mt-4 text-gray-300">メニューはまだ作成されていません。</div>}
+        {items.length === 0 && <EmptyNote>メニューはまだ作成されていません。</EmptyNote>}
       </div>
-    </div>
+      {dialog}
+    </PageContainer>
   );
 }

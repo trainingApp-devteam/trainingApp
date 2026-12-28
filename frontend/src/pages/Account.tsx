@@ -9,6 +9,8 @@ import { downloadExport, ExportKind } from '../api/exports'
 import GoogleHealthCard from '../components/GoogleHealthCard'
 import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
+import { useConfirm } from '../components/ConfirmDialog'
+import { PageContainer, PageHeader } from '../components/Layout'
 
 export default function Account(): JSX.Element {
   const navigate = useNavigate()
@@ -70,14 +72,16 @@ export default function Account(): JSX.Element {
   }
 
   return (
-    <div className="container mx-auto px-4 py-10">
-      <h2 className="text-2xl font-semibold mb-4">アカウント</h2>
-      <div className={`${current ? 'max-w-5xl' : 'max-w-md'} ${ui.card}`}>
-        {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
-        {message && <div role="status" className={`mb-3 ${ui.success}`}>{message}</div>}
-        {!current && server === 'checking' && <p className="text-gray-300">読み込み中...</p>}
-        {!current && server === 'unreachable' && <ConnectingNotice />}
-        {!current && server === 'answered' && (
+    <PageContainer>
+      <PageHeader title="アカウント" />
+      <div className="space-y-4">
+        {!current && server === 'answered' && <p className={ui.muted}>筋トレの記録と、体重の推移を確認できるアプリです。</p>}
+        <div className={`${ui.card} !p-4`}>
+          {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
+          {message && <div role="status" className={`mb-3 ${ui.success}`}>{message}</div>}
+          {!current && server === 'checking' && <p className="text-gray-300">読み込み中...</p>}
+          {!current && server === 'unreachable' && <ConnectingNotice />}
+          {!current && server === 'answered' && (
           <form
             onSubmit={(event) => {
               event.preventDefault()
@@ -85,7 +89,7 @@ export default function Account(): JSX.Element {
               else submitRegistration()
             }}
           >
-            <h3 className={ui.cardTitle}>{mode === 'login' ? 'ログイン' : '新規登録'}</h3>
+            <h3 className="mb-3 text-lg font-semibold text-gray-100">{mode === 'login' ? 'ログイン' : '新規登録'}</h3>
             {mode === 'login' && returnTo && !message && <p className={`mb-3 ${ui.muted}`}>この画面を利用するにはログインが必要です。</p>}
             {mode === 'register' && <>
               <div className="mb-3"><label htmlFor="account-invitation" className={ui.label}>招待コード</label>
@@ -97,7 +101,7 @@ export default function Account(): JSX.Element {
               <input id="account-username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} className={ui.input} /></div>
             <div className="mb-4"><label htmlFor="account-password" className={ui.label}>パスワード</label>
               <input id="account-password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} className={ui.input} /></div>
-            <button type="submit" disabled={busy} className={`w-full ${ui.btnSuccess}`}>
+            <button type="submit" disabled={busy} className={`w-full py-2.5 ${ui.btnPrimary}`}>
               {busy ? '処理中...' : mode === 'login' ? 'ログイン' : '登録申請'}
             </button>
             <p className={`mt-4 ${ui.muted}`}>
@@ -108,31 +112,59 @@ export default function Account(): JSX.Element {
               )}
             </p>
           </form>
-        )}
+          )}
+
+          {current && (
+            <div className="text-gray-100">
+              ログイン中: <strong className="text-lg">{current.displayName || current.username}</strong>（{current.role}）
+              <div className={`mt-1 ${ui.muted}`}>ユーザー名（ログインID）: {current.username}</div>
+            </div>
+          )}
+        </div>
 
         {current && (
-          <div className="text-gray-100">
-            ログイン中: <strong>{current.displayName || current.username}</strong>（{current.role}）
-            <div className={`mt-1 ${ui.muted}`}>ユーザー名（ログインID）: {current.username}</div>
-          </div>
+          <>
+            {/* 項目が多いので種類ごとにまとめ、上から直接移れるようにする */}
+            <nav aria-label="設定の目次" className="flex flex-wrap gap-2">
+              {SETTING_GROUPS.map((group) => (
+                <a key={group.id} href={`#${group.id}`} className="rounded-full bg-gray-700 px-3 py-1 text-sm text-gray-100 hover:bg-gray-600">{group.title}</a>
+              ))}
+            </nav>
+
+            <SettingGroup group={SETTING_GROUPS[0]}>
+              <DisplayNameForm current={current} onChanged={setCurrent} />
+              <TargetWeightForm current={current} onChanged={setCurrent} />
+            </SettingGroup>
+            <SettingGroup group={SETTING_GROUPS[1]}>
+              <GoogleHealthCard />
+              <ClaudeConnectorForm />
+            </SettingGroup>
+            <SettingGroup group={SETTING_GROUPS[2]}>
+              <DataExportForm />
+            </SettingGroup>
+            <SettingGroup group={SETTING_GROUPS[3]}>
+              <PasswordForm />
+              <DeleteAccountForm />
+            </SettingGroup>
+          </>
         )}
       </div>
-      {current && (
-        // PCでは2列（左: アカウントの設定、右: 連携とデータ）にして、縦に長くなりすぎないようにする。スマホでは1列
-        <div className="mt-4 grid max-w-5xl gap-4 md:grid-cols-2 md:items-start">
-          <div className="space-y-4">
-            <DisplayNameForm current={current} onChanged={setCurrent} />
-            <TargetWeightForm current={current} onChanged={setCurrent} />
-            <PasswordForm />
-            <DeleteAccountForm />
-          </div>
-          <div className="space-y-4">
-            <GoogleHealthCard />
-            <ClaudeConnectorForm />
-            <DataExportForm />
-          </div>
-        </div>
-      )}
+    </PageContainer>
+  )
+}
+
+const SETTING_GROUPS = [
+  { id: 'account-profile', title: 'プロフィール' },
+  { id: 'account-connections', title: '連携' },
+  { id: 'account-data', title: 'データ' },
+  { id: 'account-security', title: 'パスワードと削除' },
+]
+
+function SettingGroup({ group, children }: { group: { id: string; title: string }; children: React.ReactNode }): JSX.Element {
+  return (
+    <div id={group.id} className="scroll-mt-20 space-y-4">
+      <p className="pt-2 text-sm font-semibold text-gray-300">{group.title}</p>
+      {children}
     </div>
   )
 }
@@ -161,7 +193,7 @@ function DisplayNameForm({ current, onChanged }: { current: AccountInfo; onChang
   }
 
   return (
-    <form onSubmit={submit} className={ui.card} aria-labelledby="account-name-heading">
+    <form onSubmit={submit} className={`${ui.card} !p-4`} aria-labelledby="account-name-heading">
       <h3 id="account-name-heading" className={ui.cardTitle}>アカウント名の変更</h3>
       <label htmlFor="account-new-display-name" className={ui.label}>アカウント名</label>
       <input id="account-new-display-name" maxLength={100} value={displayName} onChange={e => setDisplayName(e.target.value)} className={`mb-3 ${ui.input}`} />
@@ -208,7 +240,7 @@ function TargetWeightForm({ current, onChanged }: { current: AccountInfo; onChan
   }
 
   return (
-    <form onSubmit={save} className={ui.card} aria-labelledby="account-target-heading">
+    <form onSubmit={save} className={`${ui.card} !p-4`} aria-labelledby="account-target-heading">
       <h3 id="account-target-heading" className={ui.cardTitle}>目標体重</h3>
       <label htmlFor="account-target-weight" className={ui.label}>目標体重(kg)</label>
       <input id="account-target-weight" type="number" step="0.1" value={target as any} onChange={e => setTarget(e.target.value ? Number(e.target.value) : '')} className={`mb-3 ${ui.input}`} />
@@ -236,8 +268,10 @@ function ClaudeConnectorForm(): JSX.Element {
     getConnectorStatus().then(setStatus).catch(() => setStatus(null))
   }, [])
 
+  const { confirm, dialog } = useConfirm()
+
   async function issue() {
-    if (status?.issued && !window.confirm('今のURLは使えなくなります。新しいURLを発行しますか？')) return
+    if (status?.issued && !await confirm({ message: '今のURLは使えなくなります。新しいURLを発行しますか？', actionLabel: '再発行する', danger: false })) return
     setBusy(true); setError(null); setMessage(null)
     try {
       const issued = await issueConnectorUrl()
@@ -249,7 +283,7 @@ function ClaudeConnectorForm(): JSX.Element {
   }
 
   async function revoke() {
-    if (!window.confirm('URLを無効にすると、Claudeから記録できなくなります。無効にしますか？')) return
+    if (!await confirm({ message: 'URLを無効にすると、Claudeから記録できなくなります。無効にしますか？', actionLabel: '無効にする' })) return
     setBusy(true); setError(null); setMessage(null)
     try {
       await revokeConnectorUrl()
@@ -272,7 +306,7 @@ function ClaudeConnectorForm(): JSX.Element {
   }
 
   return (
-    <section className={ui.card} aria-labelledby="account-connector-heading">
+    <section className={`${ui.card} !p-4`} aria-labelledby="account-connector-heading">
       <h3 id="account-connector-heading" className={ui.cardTitle}>Claudeから記録する</h3>
       <p className={`mb-3 ${ui.muted}`}>
         URLをClaudeのカスタムコネクタに登録すると、チャットに「ベンチプレス 60kg×10回×3セット」のように書くだけで記録できます。
@@ -303,6 +337,7 @@ function ClaudeConnectorForm(): JSX.Element {
       </div>
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
       {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
+      {dialog}
     </section>
   )
 }
@@ -323,7 +358,7 @@ function DataExportForm(): JSX.Element {
   }
 
   return (
-    <section className={ui.card} aria-labelledby="account-export-heading">
+    <section className={`${ui.card} !p-4`} aria-labelledby="account-export-heading">
       <h3 id="account-export-heading" className={ui.cardTitle}>データをダウンロード</h3>
       <p className={`mb-3 ${ui.muted}`}>自分の記録だけをCSVで保存します。Excelで開けます。</p>
       <div className="flex flex-wrap gap-2">
@@ -365,7 +400,7 @@ function DeleteAccountForm(): JSX.Element {
   }
 
   return (
-    <form onSubmit={submit} className={ui.dangerCard} aria-labelledby="account-delete-heading">
+    <form onSubmit={submit} className={`${ui.dangerCard} !p-4`} aria-labelledby="account-delete-heading">
       <h3 id="account-delete-heading" className={ui.cardTitle}>アカウントを削除</h3>
       <p className={`mb-3 ${ui.muted}`}>アカウントと、記録・身体測定・メニューなど本人のデータをすべて削除します。削除したデータは元に戻せません。</p>
       <div className="mb-3"><label htmlFor="account-delete-password" className={ui.label}>現在のパスワード（本人確認）</label>
@@ -407,7 +442,7 @@ function PasswordForm(): JSX.Element {
   }
 
   return (
-    <form onSubmit={submit} className={ui.card} aria-labelledby="account-password-heading">
+    <form onSubmit={submit} className={`${ui.card} !p-4`} aria-labelledby="account-password-heading">
       <h3 id="account-password-heading" className={ui.cardTitle}>パスワードの変更</h3>
       <div className="mb-3"><label htmlFor="account-current-password" className={ui.label}>現在のパスワード</label>
         <input id="account-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className={ui.input} /></div>

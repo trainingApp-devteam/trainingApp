@@ -369,7 +369,6 @@ describe('Claude connector on the account screen', () => {
 
   test('shows when the issued URL was last used and can invalidate it after confirmation', async () => {
     vi.mocked(getConnectorStatus).mockResolvedValue({ issued: true, createdAt: '2026-12-20T00:00:00Z', lastUsedAt: '2026-12-22T10:00:00Z' })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const user = userEvent.setup()
     renderAccount()
     const section = (await screen.findByRole('heading', { name: 'Claudeから記録する' })).closest('section') as HTMLElement
@@ -377,25 +376,22 @@ describe('Claude connector on the account screen', () => {
     expect(await within(section).findByText(/最後に使われた日時/)).toBeInTheDocument()
     expect(within(section).queryByLabelText(/あなた専用のURL/)).not.toBeInTheDocument()
     await user.click(within(section).getByRole('button', { name: 'URLを無効にする' }))
+    await user.click(within(screen.getByRole('dialog', { name: '確認' })).getByRole('button', { name: '無効にする' }))
 
-    expect(confirm).toHaveBeenCalled()
     expect(revokeConnectorUrl).toHaveBeenCalled()
     expect(await within(section).findByRole('status')).toHaveTextContent('URLを無効にしました')
     expect(within(section).getByRole('button', { name: 'URLを発行' })).toBeInTheDocument()
-    confirm.mockRestore()
   })
 
   test('asks before replacing an issued URL', async () => {
     vi.mocked(getConnectorStatus).mockResolvedValue({ issued: true, createdAt: '2026-12-20T00:00:00Z', lastUsedAt: null })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const user = userEvent.setup()
     renderAccount()
     const section = (await screen.findByRole('heading', { name: 'Claudeから記録する' })).closest('section') as HTMLElement
 
     await user.click(await within(section).findByRole('button', { name: 'URLを再発行' }))
 
-    expect(confirm).toHaveBeenCalled()
+    await user.click(within(screen.getByRole('dialog', { name: '確認' })).getByRole('button', { name: 'キャンセル' }))
     expect(issueConnectorUrl).not.toHaveBeenCalled()
-    confirm.mockRestore()
   })
 })

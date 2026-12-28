@@ -24,7 +24,11 @@ describe('SelectRecordMode page', () => {
   test('offers only the two ways to proceed and the saved menus, without radio buttons', () => {
     renderScreen()
 
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['まとめて実行', '1種目ずつ実行', '保存済みメニューから'])
+    const names = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(names).toHaveLength(3)
+    expect(names[0]).toMatch(/^まとめて実行/)
+    expect(names[1]).toMatch(/^1種目ずつ実行/)
+    expect(names[2]).toMatch(/^保存済みメニューから/)
     expect(screen.queryByText('一から作成')).not.toBeInTheDocument()
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   })
@@ -46,7 +50,7 @@ describe('SelectRecordMode page', () => {
     const user = userEvent.setup()
     renderScreen()
 
-    await user.click(screen.getByRole('button', { name: '保存済みメニューから' }))
+    await user.click(screen.getByRole('button', { name: /^保存済みメニューから/ }))
 
     expect(screen.getByTestId('url')).toHaveTextContent('/record/select-menu')
   })

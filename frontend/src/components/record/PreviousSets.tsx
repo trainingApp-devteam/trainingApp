@@ -57,7 +57,7 @@ export default function PreviousSets({ exerciseId, setType, onApply }: Props): J
   // 記録形式が合う前回のセットがなければ、入れるボタンは出さない
   const draft = previousDraftSets(previous.sets, setType)
   return (
-    <section aria-label="前回の記録" className="flex flex-wrap items-center gap-2">
+    <section aria-label="前回の記録" className={`${ui.panel} !p-3 flex flex-wrap items-center gap-2`}>
       <p className={`min-w-0 flex-1 ${ui.muted}`}>
         前回（{shortDate(previous.date)}）: {previous.sets.map(formatPreviousSet).join(' / ')}
       </p>

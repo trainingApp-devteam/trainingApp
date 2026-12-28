@@ -47,12 +47,12 @@ describe('History page', () => {
 
   test('deletes a record after confirmation and reloads from the first page', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.mocked(listRecordPage).mockResolvedValueOnce(page(records)).mockResolvedValueOnce(page([records[1]]))
     render(<MemoryRouter><History /></MemoryRouter>)
 
     const row = (await screen.findByText('2026年10月13日（火）')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: '削除' }))
+    await user.click(within(screen.getByRole('dialog', { name: '確認' })).getByRole('button', { name: '削除する' }))
 
     expect(deleteRecord).toHaveBeenCalledWith('2')
     await waitFor(() => expect(screen.queryByText('2026年10月13日（火）')).not.toBeInTheDocument())
@@ -61,12 +61,13 @@ describe('History page', () => {
 
   test('keeps the record when deletion is cancelled', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<MemoryRouter><History /></MemoryRouter>)
 
     const row = (await screen.findByText('2026年10月13日（火）')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: '削除' }))
+    await user.click(within(screen.getByRole('dialog', { name: '確認' })).getByRole('button', { name: 'キャンセル' }))
 
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(deleteRecord).not.toHaveBeenCalled()
   })
 

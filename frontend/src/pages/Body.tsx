@@ -6,8 +6,10 @@ import { updateAccount } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime, localDateTimeInputValue } from '../utils/date'
 import { movingAverage } from '../utils/movingAverage'
-import { formatMeasurementValue, MEASUREMENT_FIELDS } from '../utils/measurementFields'
+import { MEASUREMENT_FIELDS } from '../utils/measurementFields'
 import { ui } from '../styles/ui'
+import { useConfirm } from '../components/ConfirmDialog'
+import { EmptyNote, PageContainer, PageHeader, SectionCard, StatTile } from '../components/Layout'
 import { useHealthSyncCount } from '../utils/healthSync'
 
 // values は同じ測定日時の測定値（項目ごとに、値と測定ID。修正ではこのIDを上書きする）
@@ -42,13 +44,12 @@ function HeightCard(): JSX.Element {
   }
 
   return (
-    <section className={ui.card} aria-labelledby="body-height-heading">
-      <h3 id="body-height-heading" className={ui.cardTitle}>身長</h3>
+    <SectionCard
+      title="身長"
+      aside={!showForm && <button type="button" onClick={() => { setEditing(true); setHeight(registered ?? ''); setMessage(null) }} className={`${ui.btnSecondary} ${ui.btnSmall}`}>修正</button>}
+    >
       {!showForm && (
-        <div className="flex items-center justify-between">
-          <div className="text-gray-100"><span className="text-2xl font-semibold">{registered}</span> cm</div>
-          <button type="button" onClick={() => { setEditing(true); setHeight(registered ?? ''); setMessage(null) }} className={`${ui.btnSecondary} ${ui.btnSmall}`}>修正</button>
-        </div>
+        <div className="text-gray-100"><span className="text-2xl font-bold tabular-nums">{registered}</span><span className="ml-1 text-sm text-gray-300">cm</span></div>
       )}
       {showForm && (
         <form onSubmit={save}>
@@ -63,7 +64,7 @@ function HeightCard(): JSX.Element {
       )}
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
       {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
-    </section>
+    </SectionCard>
   )
 }
 
@@ -79,28 +80,25 @@ function GoalCard({ latestWeight, loading }: { latestWeight: number | null; load
 
   let bmiMessage = '身長と体重を登録するとBMIを表示します。'
   if (height !== null && latestWeight === null) bmiMessage = '体重を登録するとBMIを表示します。'
-  if (height === null && latestWeight !== null) bmiMessage = '身長を登録するとBMIを表示します（上の「身長」で登録します）。'
+  if (height === null && latestWeight !== null) bmiMessage = '身長を登録するとBMIを表示します（下の「身長」で登録します）。'
 
   return (
-    <section className={ui.card} aria-labelledby="body-goal-heading">
-      <h3 id="body-goal-heading" className={ui.cardTitle}>BMI・目標体重</h3>
+    <SectionCard title="BMI・目標体重">
       {loading ? <div className="text-gray-300">読み込み中...</div> : (
-        <div className="space-y-2 text-gray-100">
-          {bmi !== null ? <div>BMI <span className="text-2xl font-semibold">{bmi.toFixed(1)}</span></div> : <p className={ui.muted}>{bmiMessage}</p>}
+        <div className="space-y-2">
+          <dl className="grid grid-cols-3 gap-2">
+            <StatTile label="BMI" value={bmi !== null ? bmi.toFixed(1) : '—'} />
+            <StatTile label="目標体重" value={target !== null ? String(target) : '—'} unit={target !== null ? 'kg' : undefined} />
+            {diff === 0
+              ? <StatTile label="目標まで" value="目標達成" />
+              : <StatTile label="目標まであと" value={diff === null ? '—' : Math.abs(diff).toFixed(1)} unit={diff === null ? undefined : 'kg'} />}
+          </dl>
+          {bmi === null && <p className={ui.muted}>{bmiMessage}</p>}
           {target === null && <p className={ui.muted}>目標体重は未設定です（アカウント画面で登録できます）。</p>}
-          {target !== null && (
-            <div>
-              目標体重 {target} kg
-              <span className="ml-3">
-                {diff === null && <span className={ui.muted}>体重を登録すると差を表示します。</span>}
-                {diff === 0 && <span className={`font-semibold ${ui.success}`}>目標達成</span>}
-                {diff !== null && diff !== 0 && <span className="font-semibold">{`目標まであと${Math.abs(diff).toFixed(1)}kg`}</span>}
-              </span>
-            </div>
-          )}
+          {target !== null && diff === null && <p className={ui.muted}>体重を登録すると差を表示します。</p>}
         </div>
       )}
-    </section>
+    </SectionCard>
   )
 }
 
@@ -156,7 +154,7 @@ function BodyTrends({ refreshKey }: { refreshKey: string }): JSX.Element {
   const averagePoints = movingAverage(weightPoints, AVERAGE_DAYS).filter(inPeriod)
 
   return (
-    <section className={ui.card} aria-labelledby="body-trend-heading">
+    <section className={`${ui.card} !p-4`} aria-labelledby="body-trend-heading">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 id="body-trend-heading" className="text-lg font-semibold text-gray-100">推移</h3>
         <PeriodSelect value={period} onChange={setPeriod} label="推移の期間" />
@@ -247,32 +245,38 @@ function EditMeasurementForm({ item, onSaved, onCancel }: { item: Measurement; o
         <label htmlFor="body-edit-measured-at" className={ui.label}>測定日時</label>
         <input id="body-edit-measured-at" type="datetime-local" value={measuredAt} onChange={e => setMeasuredAt(e.target.value)} className={ui.input} />
       </div>
-      {MEASUREMENT_FIELDS.map((field) => (
-        <div key={field.type}>
-          <label htmlFor={`body-edit-${field.type}`} className={ui.label}>{`${field.label}(${field.unit})`}</label>
-          <input id={`body-edit-${field.type}`} type="number" step="0.1" value={(inputs[field.type] ?? '') as any}
-            onChange={e => setInputs((current) => ({ ...current, [field.type]: e.target.value ? Number(e.target.value) : '' }))} className={ui.input} />
-        </div>
-      ))}
-      <div className="flex gap-2">
-        <button type="submit" disabled={saving} className={ui.btnSuccess}>{saving ? '保存中...' : '保存'}</button>
+      <div className="grid grid-cols-2 gap-3">
+        {MEASUREMENT_FIELDS.map((field) => (
+          <div key={field.type}>
+            <label htmlFor={`body-edit-${field.type}`} className={ui.label}>{`${field.label}(${field.unit})`}</label>
+            <input id={`body-edit-${field.type}`} type="number" step="0.1" value={(inputs[field.type] ?? '') as any}
+              onChange={e => setInputs((current) => ({ ...current, [field.type]: e.target.value ? Number(e.target.value) : '' }))} className={ui.input} />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={onCancel} className={ui.btnSecondary}>キャンセル</button>
+        <button type="submit" disabled={saving} className={ui.btnSuccess}>{saving ? '保存中...' : '保存'}</button>
       </div>
       {error && <div role="alert" className={ui.error}>{error}</div>}
     </form>
   )
 }
 
-// 履歴の1行の測定値。体重・体脂肪率は未登録でも「-」で出し、ウエスト・腕まわりは登録されているときだけ出す
-function summarize(item: Measurement): string {
-  return MEASUREMENT_FIELDS
-    .filter((field) => field.alwaysShow || item.values[field.type] !== undefined)
-    .map((field) => {
-      const registered = item.values[field.type]
-      return `${field.label} ${registered ? formatMeasurementValue(field, registered.value) : '-'}`
-    })
-    .join(' / ')
+// 履歴の1件の測定値。体重・体脂肪率は未登録でも「—」で出し、ウエスト・腕まわりは登録されているときだけ出す
+function MeasurementTiles({ item }: { item: Measurement }): JSX.Element {
+  return (
+    <dl className="grid grid-cols-2 gap-2">
+      {MEASUREMENT_FIELDS.filter((field) => field.alwaysShow || item.values[field.type] !== undefined).map((field) => {
+        const registered = item.values[field.type]
+        return <StatTile key={field.type} label={field.label} value={registered ? String(registered.value) : '—'} unit={registered ? field.unit : undefined} />
+      })}
+    </dl>
+  )
 }
+
+// 履歴を一度に出す件数
+const HISTORY_PAGE_SIZE = 10
 
 export default function Body(): JSX.Element {
   const [measuredAt, setMeasuredAt] = useState(() => localDateTimeInputValue())
@@ -284,6 +288,7 @@ export default function Body(): JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editMessage, setEditMessage] = useState<string | null>(null)
   const synced = useHealthSyncCount()
+  const [shown, setShown] = useState(HISTORY_PAGE_SIZE)
 
   async function refresh() {
     setLoading(true)
@@ -327,8 +332,10 @@ export default function Body(): JSX.Element {
     }
   }
 
+  const { confirm, dialog } = useConfirm()
+
   async function remove(item: Measurement) {
-    if (!confirm('この測定日時の測定値をすべて削除しますか？')) return
+    if (!await confirm({ message: 'この測定日時の測定値をすべて削除しますか？', actionLabel: '削除する' })) return
     try {
       await Promise.all(item.ids.map((id) => deleteBodyMeasurement(id)))
       await refresh()
@@ -339,45 +346,44 @@ export default function Body(): JSX.Element {
   }
 
   return (
-    <div className="container mx-auto px-4 py-10">
-      <h2 className="text-2xl font-semibold mb-4">身体測定</h2>
-      <div className="max-w-md space-y-4">
-        <HeightCard />
+    <PageContainer>
+      <PageHeader title="身体測定" />
+      <div className="space-y-4">
         <GoalCard latestWeight={latestWeight} loading={loading} />
+        <HeightCard />
 
-        <form onSubmit={add} className={ui.card} aria-labelledby="body-form-heading">
-          <h3 id="body-form-heading" className={ui.cardTitle}>身体測定を登録</h3>
+        <form onSubmit={add} className={`${ui.card} !p-4`} aria-labelledby="body-form-heading">
+          <h3 id="body-form-heading" className="mb-2 text-lg font-semibold text-gray-100">身体測定を登録</h3>
           <div className="mb-3">
             <label htmlFor="body-measured-at" className={ui.label}>測定日時</label>
             <input id="body-measured-at" type="datetime-local" value={measuredAt} onChange={e => setMeasuredAt(e.target.value)} className={ui.input} />
           </div>
-          {MEASUREMENT_FIELDS.map((field) => (
-            <div key={field.type} className="mb-3">
-              <label htmlFor={`body-${field.type}`} className={ui.label}>{`${field.label}(${field.unit})`}</label>
-              <input id={`body-${field.type}`} type="number" step="0.1" value={(inputs[field.type] ?? '') as any}
-                onChange={e => setInputs((current) => ({ ...current, [field.type]: e.target.value ? Number(e.target.value) : '' }))} className={ui.input} />
-            </div>
-          ))}
-          <p className={`mb-4 ${ui.muted}`}>カロリー推定には、最新の体重を使用します。ウエスト・腕まわりは、測るときだけ入力してください。</p>
-          <button type="submit" className={ui.btnSuccess}>保存</button>
+          <div className="mb-3 grid grid-cols-2 gap-3">
+            {MEASUREMENT_FIELDS.map((field) => (
+              <div key={field.type}>
+                <label htmlFor={`body-${field.type}`} className={ui.label}>{`${field.label}(${field.unit})`}</label>
+                <input id={`body-${field.type}`} type="number" step="0.1" value={(inputs[field.type] ?? '') as any}
+                  onChange={e => setInputs((current) => ({ ...current, [field.type]: e.target.value ? Number(e.target.value) : '' }))} className={ui.input} />
+              </div>
+            ))}
+          </div>
+          <p className={`mb-3 ${ui.muted}`}>カロリー推定には、最新の体重を使用します。ウエスト・腕まわりは、測るときだけ入力してください。</p>
+          <button type="submit" className={`w-full ${ui.btnSuccess}`}>保存</button>
           {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
           {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}
         </form>
 
-      </div>
-      <div className="mt-4 max-w-3xl">
         {/* 修正では測定IDが変わらないため、日時と測定値も含めてグラフの再取得の判定に使う */}
         <BodyTrends refreshKey={items.map((item) => [item.ids.join('.'), item.measuredAt, ...MEASUREMENT_FIELDS.map((field) => item.values[field.type]?.value)].join('|')).join(',')} />
-      </div>
-      <div className="mt-4 max-w-md">
-        <section className={ui.card} aria-labelledby="body-history-heading">
-          <h3 id="body-history-heading" className={ui.cardTitle}>履歴</h3>
+
+        <section aria-labelledby="body-history-heading" className="space-y-4">
+          <h3 id="body-history-heading" className="pt-2 text-lg font-semibold text-gray-100">履歴</h3>
           {loading && <div className="text-gray-300">読み込み中...</div>}
-          {!loading && items.length === 0 && <div className="text-gray-300">データがありません</div>}
-          {editMessage && <div role="status" className={`mb-3 ${ui.success}`}>{editMessage}</div>}
-          <ul className="space-y-2">
-            {items.map(i => (
-              <li key={i.id} className="rounded-md bg-black/20 p-3 ring-1 ring-white/10">
+          {!loading && items.length === 0 && <EmptyNote>データがありません</EmptyNote>}
+          {editMessage && <div role="status" className={ui.success}>{editMessage}</div>}
+          <ul className="space-y-4">
+            {items.slice(0, shown).map(i => (
+              <li key={i.id} className={`${ui.card} !p-4`}>
                 {editingId === i.id ? (
                   <EditMeasurementForm
                     item={i}
@@ -389,22 +395,31 @@ export default function Body(): JSX.Element {
                     }}
                   />
                 ) : (
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="font-medium text-gray-100">{formatDateTime(i.measuredAt)}</div>
-                      <div className="text-sm text-gray-300">{summarize(i)}</div>
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-semibold text-gray-100">{formatDateTime(i.measuredAt)}</div>
+                      <div className="ml-auto flex shrink-0 gap-1.5">
+                        <button type="button" onClick={() => { setEditMessage(null); setEditingId(i.id) }} className={`${ui.btnPrimary} ${ui.btnSmall}`}>編集</button>
+                        <button type="button" onClick={() => remove(i)} className={`${ui.btnDanger} ${ui.btnSmall}`}>削除</button>
+                      </div>
                     </div>
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => { setEditMessage(null); setEditingId(i.id) }} className={`${ui.btnSecondary} ${ui.btnSmall}`}>編集</button>
-                      <button type="button" onClick={() => remove(i)} className={`${ui.btnDanger} ${ui.btnSmall}`}>削除</button>
-                    </div>
+                    <MeasurementTiles item={i} />
                   </div>
                 )}
               </li>
             ))}
           </ul>
+          {items.length > HISTORY_PAGE_SIZE && (
+            <div className="flex items-center justify-between gap-3">
+              <div className={ui.muted}>合計 {items.length} 件（{Math.min(shown, items.length)} 件表示中）</div>
+              {shown < items.length && (
+                <button type="button" onClick={() => setShown((n) => n + HISTORY_PAGE_SIZE)} className={`${ui.btnSecondary} ${ui.btnSmall}`}>さらに表示</button>
+              )}
+            </div>
+          )}
         </section>
       </div>
-    </div>
+      {dialog}
+    </PageContainer>
   )
 }

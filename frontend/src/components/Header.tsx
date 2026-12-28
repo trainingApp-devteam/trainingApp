@@ -4,6 +4,7 @@ import { logout } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
 import { getOutboxState } from '../offline/outbox'
 import { APP_COMMIT, APP_VERSION } from '../utils/buildInfo'
+import { useConfirm } from './ConfirmDialog'
 
 // tab が true の項目は、スマホ幅では下部タブバー（BottomTabBar）に出すので、ログイン中のメニューからは外す。
 // phoneOnly が true の項目は、スマホ幅だけメニューに出す（PC幅ではヘッダーのログイン名から開く。スマホ幅はログイン名が省略されて押しにくいため）
@@ -49,9 +50,11 @@ export default function Header(): JSX.Element {
     }
   }, [open])
 
+  const { confirm, dialog } = useConfirm()
+
   async function signOut() {
     const pending = getOutboxState().items.length
-    if (pending > 0 && !window.confirm(`送信待ちの記録が${pending}件あります。ログアウトすると消えます。ログアウトしますか？`)) return
+    if (pending > 0 && !await confirm({ message: `送信待ちの記録が${pending}件あります。ログアウトすると消えます。ログアウトしますか？`, actionLabel: 'ログアウトする' })) return
     setLoggingOut(true)
     try {
       await logout()
@@ -137,6 +140,7 @@ export default function Header(): JSX.Element {
           </div>
         </div>
       </div>
+      {dialog}
     </header>
   )
 }
