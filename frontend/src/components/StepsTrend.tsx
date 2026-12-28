@@ -59,14 +59,13 @@ export default function StepsTrend(): JSX.Element | null {
       {!loading && data && data.days.length > 0 && (
         <div className="space-y-6">
           <p className={ui.muted} data-testid="steps-total">
-            {data.days.length}日分・合計 {data.totalSteps.toLocaleString('ja-JP')}歩
+            合計 {data.totalSteps.toLocaleString('ja-JP')}歩
             {data.totalCaloriesKcal !== null && `・約 ${Math.round(data.totalCaloriesKcal).toLocaleString('ja-JP')} kcal`}
-            {period === 'all' && '（歩数は最大1年分を表示します）'}
+            {period === 'all' && '（最大1年分）'}
           </p>
-          <LineChart title="歩数" unit="歩" digits={0} points={steps} note="Google Healthから取り込んだ、1日ごとの歩数です。" />
+          <LineChart title="歩数" unit="歩" digits={0} points={steps} />
           {kcal.length > 0 ? (
-            <LineChart title="歩数の消費カロリー（目安）" unit="kcal" digits={0} points={kcal}
-              note={`その日までの最新の体重から計算した目安です（歩行 ${data.rate.metValue} METs、1分あたり${data.rate.stepsPerMinute}歩として、安静時のエネルギーを含みます）。`} />
+            <LineChart title="歩数の消費カロリー（目安）" unit="kcal" digits={0} points={kcal} />
           ) : (
             <p className={ui.muted}>体重の測定がないため、消費カロリーは計算できません。身体測定で体重を登録してください。</p>
           )}

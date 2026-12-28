@@ -51,7 +51,6 @@ describe('Progress page', () => {
     expect(screen.getByRole('img', { name: /推定消費カロリーの推移（1件）/ })).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /合計時間/ })).not.toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: '推定1RM(kg)' })).toBeInTheDocument()
-    expect(screen.getByText(/時間で記録したセットと重量のないセットは含みません/)).toBeInTheDocument()
     const [id, from] = vi.mocked(getExerciseProgress).mock.calls[0]
     expect(id).toBe(6)
     expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/)

@@ -48,23 +48,19 @@ export default function CategoryStats(): JSX.Element {
 
   return (
     <section className={`${ui.card} !p-4`} aria-label="部位別">
-      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="text-lg font-semibold text-gray-100">部位別</h3>
-        <div>
-          <label htmlFor="category-period" className={ui.label}>集計期間</label>
-          <select
-            id="category-period"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as CategoryPeriod)}
-            className={ui.field}
-          >
-            {PERIODS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </div>
+        <select
+          aria-label="集計期間"
+          value={period}
+          onChange={(e) => setPeriod(e.target.value as CategoryPeriod)}
+          className={ui.field}
+        >
+          {PERIODS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
       </div>
-      <p className={`mb-4 ${ui.muted}`}>セット数の多い順。トレーニング量は重量と回数の両方を入力したセットの合計です。有酸素は時間（分）を表示します。</p>
 
       {error && <div role="alert" className={ui.error}>{error}</div>}
       {loading && <div className="text-gray-300">読み込み中...</div>}
