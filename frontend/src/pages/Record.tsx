@@ -19,6 +19,7 @@ import { REST_EXTEND_SECONDS } from '../components/record/RestTimer'
 import { useRestTimer } from '../components/record/useRestTimer'
 import { alertRestEnd } from '../components/record/restAlert'
 import NoteField from '../components/record/NoteField'
+import { PageContainer, PageHeader } from '../components/Layout'
 import {
   DraftSet, Flow, MAX_SETS_PER_EXERCISE, fillSetNames, groupSets, loadPlaylistUrl, loadRestSeconds, playBeep, plannedKcalText,
   savePlaylistUrl, saveRestSeconds, splitFirstExercise,
@@ -367,16 +368,15 @@ export default function Record(): JSX.Element {
   const hasCompleted = flow === 'step' && completedSets.length > 0
 
   return (
-    <div className="container mx-auto px-4 py-10">
-      <div className="mb-4 flex max-w-2xl flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold">{inSession ? 'メニュー実行' : 'メニュー作成'}</h2>
+    <PageContainer>
+      <PageHeader title={inSession ? 'メニュー実行' : 'メニュー作成'}>
         {!inSession && (
           <label className="flex items-center gap-2 text-sm text-gray-200">
             日付
             <input type="date" aria-label="日付" value={date} onChange={(e) => setDate(e.target.value)} className={`${ui.field} py-1`} />
           </label>
         )}
-      </div>
+      </PageHeader>
 
       {!inSession && (
         <PlanForm
@@ -465,10 +465,10 @@ export default function Record(): JSX.Element {
 
       {/* 音楽は実行中だけ表示する。1種目ずつ実行で次の種目を設定する間は隠して一時停止し、次の実行で再開する */}
       {musicPlaylistId && (
-        <div className={inSession ? 'mt-4 max-w-2xl' : 'hidden'}>
+        <div className={inSession ? 'mt-4' : 'hidden'}>
           <MusicPlayer key={musicPlaylistId} playlistId={musicPlaylistId} autoPlay suspended={!inSession} duckSignal={duckSignal} />
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }
