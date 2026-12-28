@@ -50,7 +50,7 @@ test('login, body weight, menu auto-start, calorie estimate, and record editing'
 
   // menu selection starts the session automatically
   await page.goto('/record/select-menu')
-  await page.getByRole('button', { name: '選択して記録へ' }).first().click()
+  await page.getByRole('button', { name: '記録開始' }).first().click()
   await expect(page.getByRole('heading', { name: 'メニュー実行' })).toBeVisible()
   await page.getByRole('button', { name: '完了して記録' }).click()
   await expect(page).toHaveURL(/\/history$/)

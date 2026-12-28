@@ -3,6 +3,18 @@ import type { Routine } from '../api/routines'
 import { ui } from '../styles/ui'
 import { ExerciseSummaryList } from './record/RecordSummaryView'
 
+// メニューのセットを取り込んで、すぐに実行を始める記録画面のURL
+export function recordFromMenuPath(menuId: string): string {
+  return `/record?menuId=${encodeURIComponent(menuId)}&autoStart=1`
+}
+
+// カードの「記録開始」（メニュー管理・メニュー選択で同じ見た目と言葉にする）
+export function StartRecordButton({ menu, onClick }: { menu: Routine; onClick: () => void }): JSX.Element {
+  return (
+    <button type="button" onClick={onClick} disabled={menu.exercises.length === 0} className={`${ui.btnPrimary} ${ui.btnSmall}`}>記録開始</button>
+  )
+}
+
 // 保存済みメニュー1件。履歴の記録と同じ形で、操作は見出しの右に置く（メニュー管理・メニュー選択）
 export default function MenuCard({ menu, children }: { menu: Routine; children: React.ReactNode }): JSX.Element {
   return (
