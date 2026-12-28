@@ -80,7 +80,7 @@ function GoalCard({ latestWeight, loading }: { latestWeight: number | null; load
 
   let bmiMessage = '身長と体重を登録するとBMIを表示します。'
   if (height !== null && latestWeight === null) bmiMessage = '体重を登録するとBMIを表示します。'
-  if (height === null && latestWeight !== null) bmiMessage = '身長を登録するとBMIを表示します（上の「身長」で登録します）。'
+  if (height === null && latestWeight !== null) bmiMessage = '身長を登録するとBMIを表示します（下の「身長」で登録します）。'
 
   return (
     <SectionCard title="BMI・目標体重">

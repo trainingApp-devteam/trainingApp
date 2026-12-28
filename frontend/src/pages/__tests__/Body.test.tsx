@@ -374,7 +374,7 @@ describe('Body page', () => {
     vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
     const { unmount } = render(<Body />)
     const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
-    expect(await within(goal).findByText('身長を登録するとBMIを表示します（上の「身長」で登録します）。')).toBeInTheDocument()
+    expect(await within(goal).findByText('身長を登録するとBMIを表示します（下の「身長」で登録します）。')).toBeInTheDocument()
     expect(within(goal).getByText('目標体重は未設定です（アカウント画面で登録できます）。')).toBeInTheDocument()
     unmount()
 
