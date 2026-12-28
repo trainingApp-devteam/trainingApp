@@ -26,7 +26,7 @@ export default function Menu(): JSX.Element {
   const navigate = useNavigate()
 
   useEffect(() => {
-    listRoutines().then(setItems).catch((e) => setError(e instanceof Error ? e.message : 'メニューを取得できませんでした'))
+    listRoutines().then(setItems).catch((e) => setError(e instanceof Error ? e.message : 'トレーニングメニューを取得できませんでした'))
   }, [])
 
   useEffect(() => {
@@ -102,7 +102,7 @@ export default function Menu(): JSX.Element {
   const { confirm, dialog } = useConfirm()
 
   async function handleDelete(id: string) {
-    if (!await confirm({ message: 'このメニューを削除しますか？', actionLabel: '削除する' })) return
+    if (!await confirm({ message: 'このトレーニングメニューを削除しますか？', actionLabel: '削除する' })) return
     try {
       await deleteRoutine(id)
       setItems((current) => current.filter((item) => item.id !== id))
@@ -114,14 +114,14 @@ export default function Menu(): JSX.Element {
 
   return (
     <PageContainer>
-      <PageHeader title="メニュー管理">
+      <PageHeader title="トレーニングメニュー">
         {!isFormOpen && <button type="button" onClick={() => openForm(null)} className={`${ui.btnPrimary} ${ui.btnSmall}`}>新規作成</button>}
       </PageHeader>
       <div className="space-y-4">
         {error && <div role="alert" className={ui.error}>{error}</div>}
 
         {isFormOpen && (
-          <section aria-label={editing ? 'メニューを編集' : 'メニューを作成'} className="space-y-4">
+          <section aria-label={editing ? 'トレーニングメニューを編集' : 'トレーニングメニューを作成'} className="space-y-4">
             <div className={`${ui.card} !p-4 space-y-3`}>
               <label className="block">
                 <span className={ui.label}>名前</span>
@@ -159,7 +159,7 @@ export default function Menu(): JSX.Element {
               </div>
             </div>
 
-            <SectionCard title="メニューの種目" aside={`${exercises.length}件`}>
+            <SectionCard title="追加した種目" aside={`${exercises.length}件`}>
               {exercises.length === 0 && <div className={ui.muted}>まだ種目がありません</div>}
               {exercises.length > 0 && (
                 <ul className="space-y-2">
@@ -209,7 +209,7 @@ export default function Menu(): JSX.Element {
         )}
 
         {items.length > 0 && (
-          <ul className="space-y-4" aria-label="メニュー一覧">
+          <ul className="space-y-4" aria-label="トレーニングメニュー一覧">
             {items.map((it, index) => (
               <li key={it.id}>
                 <MenuCard
@@ -226,7 +226,7 @@ export default function Menu(): JSX.Element {
           </ul>
         )}
 
-        {items.length === 0 && <EmptyNote>メニューはまだ作成されていません。</EmptyNote>}
+        {items.length === 0 && <EmptyNote>トレーニングメニューはまだありません。</EmptyNote>}
       </div>
       {dialog}
     </PageContainer>

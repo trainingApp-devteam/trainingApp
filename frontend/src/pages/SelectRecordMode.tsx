@@ -6,7 +6,7 @@ import { ui } from "../styles/ui"
 const MODES = [
   { title: 'まとめて実行', description: '全種目のセットを組んでから、続けて実行します', to: '/record?mode=create' },
   { title: '1種目ずつ実行', description: '1種目を組んで実行し、終わったら次の種目を設定します', to: '/record?mode=create&flow=step' },
-  { title: '保存済みメニューから', description: '登録したメニューを選んで、すぐに始めます', to: '/record/select-menu' },
+  { title: 'トレーニングメニューから', description: '保存した内容を選んで、すぐに始めます', to: '/record/select-menu' },
 ]
 
 export default function SelectRecordMode(): JSX.Element {

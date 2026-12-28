@@ -51,7 +51,7 @@ test('login, body weight, menu auto-start, calorie estimate, and record editing'
   // menu selection starts the session automatically
   await page.goto('/record/select-menu')
   await page.getByRole('button', { name: '記録開始' }).first().click()
-  await expect(page.getByRole('heading', { name: 'メニュー実行' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'トレーニングメニュー実行' })).toBeVisible()
   await page.getByRole('button', { name: '完了して記録' }).click()
   await expect(page).toHaveURL(/\/history$/)
 
@@ -74,10 +74,12 @@ test('login, body weight, menu auto-start, calorie estimate, and record editing'
   await page.getByRole('tab', { name: '種目別' }).click()
   await expect(page.getByLabel('種目', { exact: true })).toHaveValue(String(bench.id))
   await expect(page.getByRole('img', { name: /最大重量の推移/ })).toBeVisible()
+  await page.getByRole('tab', { name: '量', exact: true }).click()
   await expect(page.getByRole('figure', { name: 'トレーニング量の推移グラフ' })).toContainText('最新 480 kg')
 
   // 体重の推移グラフ
   await page.goto('/body')
+  await page.getByRole('tab', { name: '推移' }).click()
   await expect(page.getByRole('figure', { name: '体重の推移グラフ' })).toContainText('最新 63.5 kg')
 
   // header logout returns to the login screen and ends the server session

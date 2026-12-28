@@ -50,10 +50,14 @@ describe('Progress page', () => {
     await openTab('種目別')
 
     expect(await screen.findByRole('img', { name: /最大重量の推移（2件）/ })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /トレーニング量の推移（2件）/ })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /推定消費カロリーの推移（1件）/ })).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: /合計時間/ })).not.toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: '推定1RM(kg)' })).toBeInTheDocument()
+    // グラフはタブで1つずつ見る
+    expect(screen.queryByRole('img', { name: /トレーニング量/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: '時間' })).not.toBeInTheDocument()
+    await openTab('量')
+    expect(screen.getByRole('img', { name: /トレーニング量の推移（2件）/ })).toBeInTheDocument()
+    await openTab('kcal')
+    expect(screen.getByRole('img', { name: /推定消費カロリーの推移（1件）/ })).toBeInTheDocument()
     const [id, from] = vi.mocked(getExerciseProgress).mock.calls[0]
     expect(id).toBe(6)
     expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/)

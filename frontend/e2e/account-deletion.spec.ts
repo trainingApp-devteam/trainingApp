@@ -16,6 +16,7 @@ test('利用者はアカウントを削除でき、同じ資格情報ではロ�
   await api(page, 'POST', '/body-measurements', { measurementTypeCode: 'weight_kg', measuredAt: new Date().toISOString(), value: 70 })
 
   await page.goto('/account')
+  await page.getByRole('tab', { name: '安全' }).click()
   const deleteForm = page.getByRole('form', { name: 'アカウントを削除' })
   const deleteButton = deleteForm.getByRole('button', { name: 'アカウントを削除', exact: true })
 
@@ -42,6 +43,7 @@ test('利用者はアカウントを削除でき、同じ資格情報ではロ�
 test('管理者アカウントは削除できない', async ({ page }) => {
   await loginThroughForm(page, { username: adminUsername, password: adminPassword })
   await page.goto('/account')
+  await page.getByRole('tab', { name: '安全' }).click()
 
   const deleteForm = page.getByRole('form', { name: 'アカウントを削除' })
   await deleteForm.getByLabel('現在のパスワード（本人確認）').fill(adminPassword)

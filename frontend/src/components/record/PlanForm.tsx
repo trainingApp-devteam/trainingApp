@@ -58,7 +58,7 @@ export default function PlanForm(props: Props): JSX.Element {
   }
   return (
     <form
-      aria-label="メニュー作成"
+      aria-label="トレーニングメニュー作成"
       className={`space-y-3 ${ui.card} !p-4`}
       onSubmit={(e) => { e.preventDefault(); if (props.canAdd) props.onAdd() }}
     >

@@ -44,6 +44,9 @@ function renderAccount(entry: string | { pathname: string; state: unknown } = '/
   )
 }
 
+// ログイン後の設定はタブに分かれている。最初は「プロフィール」
+const openTab = async (name: 'プロフィール' | '連携' | 'データ' | '安全') => userEvent.click(await screen.findByRole('tab', { name }))
+
 describe('Account screen when logged out', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -251,6 +254,7 @@ describe('Account screen when logged in', () => {
     vi.mocked(downloadExport).mockReset().mockResolvedValue(undefined)
     renderAccount()
 
+    await openTab('データ')
     await user.click(await screen.findByRole('button', { name: 'トレーニング記録CSV' }))
     expect(downloadExport).toHaveBeenLastCalledWith('training-sessions')
     await user.click(screen.getByRole('button', { name: '身体測定CSV' }))
@@ -265,6 +269,7 @@ describe('Account screen when logged in', () => {
     vi.mocked(downloadExport).mockReset().mockRejectedValue(new Error('APIエラー (500)'))
     renderAccount()
 
+    await openTab('データ')
     await user.click(await screen.findByRole('button', { name: 'トレーニング記録CSV' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('APIエラー (500)')
@@ -274,6 +279,7 @@ describe('Account screen when logged in', () => {
     const user = userEvent.setup()
     vi.mocked(deleteAccount).mockReset().mockResolvedValue(undefined)
     renderAccount()
+    await openTab('安全')
     const form = await screen.findByRole('form', { name: 'アカウントを削除' })
     const button = within(form).getByRole('button', { name: 'アカウントを削除' })
 
@@ -292,6 +298,7 @@ describe('Account screen when logged in', () => {
     const user = userEvent.setup()
     vi.mocked(deleteAccount).mockReset().mockRejectedValue(new Error('現在のパスワードが正しくありません。'))
     renderAccount()
+    await openTab('安全')
     const form = await screen.findByRole('form', { name: 'アカウントを削除' })
 
     await user.type(within(form).getByLabelText('現在のパスワード（本人確認）'), 'wrong-password')
@@ -307,6 +314,7 @@ describe('Account screen when logged in', () => {
     const user = userEvent.setup()
     vi.mocked(changePassword).mockReset().mockResolvedValue(undefined)
     renderAccount()
+    await openTab('安全')
     const form = await screen.findByRole('form', { name: 'パスワードの変更' })
 
     await user.type(within(form).getByLabelText('現在のパスワード'), 'old-password-123')
@@ -323,6 +331,7 @@ describe('Account screen when logged in', () => {
     const user = userEvent.setup()
     vi.mocked(changePassword).mockReset().mockRejectedValue(new Error('現在のパスワードが正しくありません。'))
     renderAccount()
+    await openTab('安全')
     const form = await screen.findByRole('form', { name: 'パスワードの変更' })
     const newPassword = within(form).getByLabelText('新しいパスワード（12文字以上）')
     const confirmation = within(form).getByLabelText('新しいパスワード（確認）')
@@ -357,6 +366,7 @@ describe('Claude connector on the account screen', () => {
   test('issues a secret URL and shows it once with how to register it', async () => {
     const user = userEvent.setup()
     renderAccount()
+    await openTab('連携')
     const section = (await screen.findByRole('heading', { name: 'Claudeから記録する' })).closest('section') as HTMLElement
 
     await user.click(await within(section).findByRole('button', { name: 'URLを発行' }))
@@ -371,6 +381,7 @@ describe('Claude connector on the account screen', () => {
     vi.mocked(getConnectorStatus).mockResolvedValue({ issued: true, createdAt: '2026-12-20T00:00:00Z', lastUsedAt: '2026-12-22T10:00:00Z' })
     const user = userEvent.setup()
     renderAccount()
+    await openTab('連携')
     const section = (await screen.findByRole('heading', { name: 'Claudeから記録する' })).closest('section') as HTMLElement
 
     expect(await within(section).findByText(/最後に使われた日時/)).toBeInTheDocument()
@@ -387,6 +398,7 @@ describe('Claude connector on the account screen', () => {
     vi.mocked(getConnectorStatus).mockResolvedValue({ issued: true, createdAt: '2026-12-20T00:00:00Z', lastUsedAt: null })
     const user = userEvent.setup()
     renderAccount()
+    await openTab('連携')
     const section = (await screen.findByRole('heading', { name: 'Claudeから記録する' })).closest('section') as HTMLElement
 
     await user.click(await within(section).findByRole('button', { name: 'URLを再発行' }))

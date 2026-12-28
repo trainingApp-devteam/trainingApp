@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { getStepStatistics, StepStatistics } from '../api/statistics'
+import ChartTabs from './ChartTabs'
 import LineChart from './LineChart'
 import PeriodSelect, { Period, periodStart } from './PeriodSelect'
 import { localDateString } from '../utils/date'
@@ -59,16 +60,21 @@ export default function StepsTrend({ onAvailableChange }: { onAvailableChange?: 
         <div className="rounded-lg bg-black/20 p-4 text-sm text-gray-300">この期間の歩数はありません。期間を広げてください。</div>
       )}
       {!loading && data && data.days.length > 0 && (
-        <div className="space-y-6">
+        <div className="space-y-3">
           <p className={ui.muted} data-testid="steps-total">
             合計 {data.totalSteps.toLocaleString('ja-JP')}歩
             {data.totalCaloriesKcal !== null && `・約 ${Math.round(data.totalCaloriesKcal).toLocaleString('ja-JP')} kcal`}
             {period === 'all' && '（最大1年分）'}
           </p>
-          <LineChart title="歩数" unit="歩" digits={0} points={steps} />
-          {kcal.length > 0 ? (
-            <LineChart title="歩数の消費カロリー（目安）" unit="kcal" digits={0} points={kcal} />
-          ) : (
+          <ChartTabs
+            idPrefix="steps-chart"
+            label="歩数のグラフの項目"
+            items={[
+              { value: 'steps', label: '歩数', chart: <LineChart title="歩数" unit="歩" digits={0} points={steps} /> },
+              ...(kcal.length > 0 ? [{ value: 'kcal', label: 'kcal', chart: <LineChart title="歩数の消費カロリー（目安）" unit="kcal" digits={0} points={kcal} /> }] : []),
+            ]}
+          />
+          {kcal.length === 0 && (
             <p className={ui.muted}>体重の測定がないため、消費カロリーは計算できません。身体測定で体重を登録してください。</p>
           )}
         </div>

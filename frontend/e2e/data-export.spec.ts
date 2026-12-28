@@ -36,6 +36,7 @@ test('アカウント画面からトレーニング記録CSVと身体測定CSV�
   await page.goto('/account')
   await expect(page.locator('main').getByText('ログイン中')).toBeVisible()
 
+  await page.getByRole('tab', { name: 'データ' }).click()
   const training = await downloadCsv(page, 'トレーニング記録CSV')
   expect(training.filename).toBe('training-sessions.csv')
   // 先頭3バイトがUTF-8のBOM（EF BB BF）

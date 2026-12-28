@@ -11,12 +11,24 @@ import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
 import { useConfirm } from '../components/ConfirmDialog'
 import { PageContainer, PageHeader } from '../components/Layout'
+import { TabItem, TabPanel, Tabs } from '../components/Tabs'
 import PasswordInput from '../components/PasswordInput'
+
+type SettingTab = 'profile' | 'connections' | 'data' | 'security'
+
+const SETTING_TABS: Array<TabItem<SettingTab>> = [
+  { value: 'profile', label: 'プロフィール' },
+  { value: 'connections', label: '連携' },
+  { value: 'data', label: 'データ' },
+  { value: 'security', label: '安全' },
+]
 
 export default function Account(): JSX.Element {
   const navigate = useNavigate()
   const location = useLocation()
   const returnTo = (location.state as { from?: string } | null)?.from
+  // Google Healthの許可画面から戻ったときは、結果が見えるように「連携」を開く
+  const [tab, setTab] = useState<SettingTab>(() => new URLSearchParams(location.search).has('health') ? 'connections' : 'profile')
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -125,48 +137,28 @@ export default function Account(): JSX.Element {
 
         {current && (
           <>
-            {/* 項目が多いので種類ごとにまとめ、上から直接移れるようにする */}
-            <nav aria-label="設定の目次" className="flex flex-wrap gap-2">
-              {SETTING_GROUPS.map((group) => (
-                <a key={group.id} href={`#${group.id}`} className="rounded-full bg-gray-700 px-3 py-1 text-sm text-gray-100 hover:bg-gray-600">{group.title}</a>
-              ))}
-            </nav>
+            {/* 項目が多いので種類ごとにタブで分ける */}
+            <Tabs idPrefix="account" label="設定の種類" items={SETTING_TABS} value={tab} onChange={setTab} />
 
-            <SettingGroup group={SETTING_GROUPS[0]}>
+            <TabPanel idPrefix="account" value="profile" active={tab === 'profile'}>
               <DisplayNameForm current={current} onChanged={setCurrent} />
               <TargetWeightForm current={current} onChanged={setCurrent} />
-            </SettingGroup>
-            <SettingGroup group={SETTING_GROUPS[1]}>
+            </TabPanel>
+            <TabPanel idPrefix="account" value="connections" active={tab === 'connections'}>
               <GoogleHealthCard />
               <ClaudeConnectorForm />
-            </SettingGroup>
-            <SettingGroup group={SETTING_GROUPS[2]}>
+            </TabPanel>
+            <TabPanel idPrefix="account" value="data" active={tab === 'data'}>
               <DataExportForm />
-            </SettingGroup>
-            <SettingGroup group={SETTING_GROUPS[3]}>
+            </TabPanel>
+            <TabPanel idPrefix="account" value="security" active={tab === 'security'}>
               <PasswordForm />
               <DeleteAccountForm />
-            </SettingGroup>
+            </TabPanel>
           </>
         )}
       </div>
     </PageContainer>
-  )
-}
-
-const SETTING_GROUPS = [
-  { id: 'account-profile', title: 'プロフィール' },
-  { id: 'account-connections', title: '連携' },
-  { id: 'account-data', title: 'データ' },
-  { id: 'account-security', title: 'パスワードと削除' },
-]
-
-function SettingGroup({ group, children }: { group: { id: string; title: string }; children: React.ReactNode }): JSX.Element {
-  return (
-    <div id={group.id} className="scroll-mt-20 space-y-4">
-      <p className="pt-2 text-sm font-semibold text-gray-300">{group.title}</p>
-      {children}
-    </div>
   )
 }
 
@@ -403,7 +395,7 @@ function DeleteAccountForm(): JSX.Element {
   return (
     <form onSubmit={submit} className={`${ui.dangerCard} !p-4`} aria-labelledby="account-delete-heading">
       <h3 id="account-delete-heading" className={ui.cardTitle}>アカウントを削除</h3>
-      <p className={`mb-3 ${ui.muted}`}>アカウントと、記録・身体測定・メニューなど本人のデータをすべて削除します。削除したデータは元に戻せません。</p>
+      <p className={`mb-3 ${ui.muted}`}>アカウントと、記録・身体測定・トレーニングメニューなど本人のデータをすべて削除します。削除したデータは元に戻せません。</p>
       <div className="mb-3"><label htmlFor="account-delete-password" className={ui.label}>現在のパスワード（本人確認）</label>
         <PasswordInput id="account-delete-password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></div>
       <label className={`mb-4 flex items-start gap-2 ${ui.muted}`}>
