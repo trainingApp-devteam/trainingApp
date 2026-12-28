@@ -12,24 +12,37 @@ import { summarizeRecord } from '../utils/recordSummary'
 
 const pageSize = 20
 
-// 1件分の記録。記録詳細と同じ部品（部位のタグ、3つのまとめ）を使い、セットは種目ごとに短くまとめる
-function RecordCard({ record, onDelete }: { record: RecordItem; onDelete: () => void }): JSX.Element {
+// 1件分の記録。記録詳細と同じ部品（部位のタグ、3つのまとめ）を使い、セットは種目ごとに短くまとめる。
+// 一覧が縦に長くならないように折りたためる。見出しのどこを押しても開閉し、閉じている間は部位と件数だけを出す
+function RecordCard({ record, open, onToggle, onDelete }: { record: RecordItem; open: boolean; onToggle: () => void; onDelete: () => void }): JSX.Element {
   const summary = summarizeRecord(record)
   const date = formatRecordDate(record.date)
+  const bodyId = `record-body-${record.id}`
   return (
     <article className={`${ui.card} !p-4 space-y-3`} aria-label={`${date}の記録`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="whitespace-nowrap text-base font-semibold text-gray-100 sm:text-lg">
-          <Link className="hover:underline" to={`/history/${record.id}`}><time dateTime={record.date}>{date}</time></Link>
+      <div className="relative space-y-2">
+        <h3 className="text-base font-semibold text-gray-100 sm:text-lg">
+          <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}
+            className="flex w-full items-center justify-between gap-2 rounded-md text-left after:absolute after:inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
+            <time dateTime={record.date}>{date}</time>
+            <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-gray-300 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
         </h3>
-        <div className="ml-auto flex shrink-0 gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <GroupTags groups={summary.groups} />
+          {!open && <span className="ml-auto text-sm text-gray-300">{summary.exerciseCount}種目・{summary.setCount}セット</span>}
+        </div>
+      </div>
+      <div id={bodyId} hidden={!open} className="space-y-3">
+        <SummaryTiles summary={summary} volumeKg={bestsOfSets(record.sets).volumeKg} />
+        <ExerciseSummaryList sets={record.sets} />
+        <div className="flex justify-end gap-1.5">
           <Link to={`/history/${record.id}`} className={`${ui.btnPrimary} ${ui.btnSmall}`}>詳細</Link>
           <button type="button" onClick={onDelete} className={`${ui.btnDanger} ${ui.btnSmall}`}>削除</button>
         </div>
       </div>
-      <GroupTags groups={summary.groups} />
-      <SummaryTiles summary={summary} volumeKg={bestsOfSets(record.sets).volumeKg} />
-      <ExerciseSummaryList sets={record.sets} />
     </article>
   )
 }
@@ -38,6 +51,8 @@ export default function History(): JSX.Element {
   // 記録を保存した直後だけ、記録画面から自己ベストが渡される
   const personalBests = (useLocation().state as { personalBests?: PersonalBest[] } | null)?.personalBests || []
   const [items, setItems] = useState<RecordItem[]>([])
+  // 開閉を切り替えた記録。何もしていなければ、いちばん新しい1件だけを開く
+  const [openState, setOpenState] = useState<Record<string, boolean>>({})
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [filter, setFilter] = useState<RecordFilter>({ from: '', to: '', exerciseId: '' })
   const [page, setPage] = useState(0)
@@ -160,9 +175,14 @@ export default function History(): JSX.Element {
         {!loading && items.length > 0 && (
           <>
             <ul className="space-y-4" aria-label="記録一覧">
-              {items.map((it) => (
-                <li key={it.id}><RecordCard record={it} onDelete={() => handleDelete(it.id)} /></li>
-              ))}
+              {items.map((it, index) => {
+                const open = openState[it.id] ?? index === 0
+                return (
+                  <li key={it.id}>
+                    <RecordCard record={it} open={open} onToggle={() => setOpenState((s) => ({ ...s, [it.id]: !open }))} onDelete={() => handleDelete(it.id)} />
+                  </li>
+                )
+              })}
             </ul>
 
             <div className="flex items-center justify-between gap-3">
