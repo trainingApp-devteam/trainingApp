@@ -210,11 +210,14 @@ export default function Menu(): JSX.Element {
 
         {items.length > 0 && (
           <ul className="space-y-4" aria-label="メニュー一覧">
-            {items.map((it) => (
+            {items.map((it, index) => (
               <li key={it.id}>
-                <MenuCard menu={it}>
-                  {/* 入力中の内容が消えないよう、作成・編集中は出さない */}
-                  {!isFormOpen && <StartRecordButton menu={it} onClick={() => navigate(recordFromMenuPath(it.id))} />}
+                <MenuCard
+                  menu={it}
+                  defaultOpen={index === 0}
+                  // 入力中の内容が消えないよう、作成・編集中は出さない
+                  start={!isFormOpen && <StartRecordButton menu={it} onClick={() => navigate(recordFromMenuPath(it.id))} />}
+                >
                   <button type="button" onClick={() => openForm(it)} className={`${ui.btnSecondary} ${ui.btnSmall}`}>編集</button>
                   <button type="button" onClick={() => handleDelete(it.id)} className={`${ui.btnDanger} ${ui.btnSmall}`}>削除</button>
                 </MenuCard>

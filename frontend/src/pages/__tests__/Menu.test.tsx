@@ -152,4 +152,28 @@ describe('Menu page', () => {
 
     expect(screen.queryByRole('button', { name: '記録開始' })).not.toBeInTheDocument()
   })
+
+  test('collapses menu cards, opening only the first one at the start', async () => {
+    vi.mocked(listRoutines).mockResolvedValue([
+      { id: 'm1', name: '胸の日', exercises: [{ exerciseId: 'e1', exerciseName: 'ベンチプレス', type: 'reps', reps: 8 }] },
+      { id: 'm2', name: '脚の日', exercises: [{ exerciseId: 'e2', exerciseName: 'スクワット', type: 'reps', reps: 8 }] },
+    ])
+    const user = userEvent.setup()
+    renderMenu()
+
+    const legs = await screen.findByRole('article', { name: '脚の日' })
+    const toggle = within(legs).getByRole('button', { name: '脚の日' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(screen.getByRole('article', { name: '胸の日' })).getByRole('button', { name: '胸の日' })).toHaveAttribute('aria-expanded', 'true')
+    // 閉じていても始められ、編集と削除は開いてから
+    expect(within(legs).getByText('1種目・1セット')).toBeInTheDocument()
+    expect(within(legs).getByRole('button', { name: '記録開始' })).toBeInTheDocument()
+    expect(within(legs).queryByRole('button', { name: '編集' })).not.toBeInTheDocument()
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(legs).getByRole('button', { name: '編集' })).toBeInTheDocument()
+    expect(within(legs).getByRole('button', { name: '削除' })).toBeInTheDocument()
+  })
 })
