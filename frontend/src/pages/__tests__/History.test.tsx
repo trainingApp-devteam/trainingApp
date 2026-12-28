@@ -45,6 +45,24 @@ describe('History page', () => {
     expect(within(second).getByText('—')).toBeInTheDocument()
   })
 
+  test('opens only the newest record and lets each one be folded or unfolded', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><History /></MemoryRouter>)
+
+    const newest = await screen.findByRole('button', { name: '2026年10月13日（火）' })
+    const older = screen.getByRole('button', { name: '2026年10月12日（月）' })
+    expect(newest).toHaveAttribute('aria-expanded', 'true')
+    expect(older).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('600秒')).not.toBeVisible()
+    expect(screen.getByText('1種目・1セット')).toBeInTheDocument()
+
+    await user.click(older)
+    expect(screen.getByText('600秒')).toBeVisible()
+    await user.click(newest)
+    expect(newest).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('40kg × 10回')).not.toBeVisible()
+  })
+
   test('deletes a record after confirmation and reloads from the first page', async () => {
     const user = userEvent.setup()
     vi.mocked(listRecordPage).mockResolvedValueOnce(page(records)).mockResolvedValueOnce(page([records[1]]))

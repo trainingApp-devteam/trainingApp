@@ -15,7 +15,7 @@ function rangeFor(period: Period, now: Date = new Date()): { from: string; to: s
 }
 
 // 歩数の推移（Google Healthから取り込んだ歩数と、消費カロリーの目安）。歩数を取り込んでいない人には表示しない
-export default function StepsTrend(): JSX.Element | null {
+export default function StepsTrend({ onAvailableChange }: { onAvailableChange?: (available: boolean) => void }): JSX.Element | null {
   const [period, setPeriod] = useState<Period>('1m')
   const [data, setData] = useState<StepStatistics | null>(null)
   const [everHadSteps, setEverHadSteps] = useState(false)
@@ -40,7 +40,9 @@ export default function StepsTrend(): JSX.Element | null {
   }, [period, synced])
 
   // 一度も歩数が見つからず、エラーもないときは、何も出さない（連携していない人の画面を散らかさない）
-  if (!everHadSteps && !error && (loading || (data !== null && data.days.length === 0))) return null
+  const hidden = !everHadSteps && !error && (loading || (data !== null && data.days.length === 0))
+  useEffect(() => { onAvailableChange?.(!hidden) }, [hidden, onAvailableChange])
+  if (hidden) return null
 
   const steps = (data?.days ?? []).map((day) => ({ x: day.date, y: day.steps }))
   const kcal = (data?.days ?? []).flatMap((day) => (day.estimatedCaloriesKcal === null ? [] : [{ x: day.date, y: day.estimatedCaloriesKcal }]))
@@ -59,14 +61,13 @@ export default function StepsTrend(): JSX.Element | null {
       {!loading && data && data.days.length > 0 && (
         <div className="space-y-6">
           <p className={ui.muted} data-testid="steps-total">
-            {data.days.length}日分・合計 {data.totalSteps.toLocaleString('ja-JP')}歩
+            合計 {data.totalSteps.toLocaleString('ja-JP')}歩
             {data.totalCaloriesKcal !== null && `・約 ${Math.round(data.totalCaloriesKcal).toLocaleString('ja-JP')} kcal`}
-            {period === 'all' && '（歩数は最大1年分を表示します）'}
+            {period === 'all' && '（最大1年分）'}
           </p>
-          <LineChart title="歩数" unit="歩" digits={0} points={steps} note="Google Healthから取り込んだ、1日ごとの歩数です。" />
+          <LineChart title="歩数" unit="歩" digits={0} points={steps} />
           {kcal.length > 0 ? (
-            <LineChart title="歩数の消費カロリー（目安）" unit="kcal" digits={0} points={kcal}
-              note={`その日までの最新の体重から計算した目安です（歩行 ${data.rate.metValue} METs、1分あたり${data.rate.stepsPerMinute}歩として、安静時のエネルギーを含みます）。`} />
+            <LineChart title="歩数の消費カロリー（目安）" unit="kcal" digits={0} points={kcal} />
           ) : (
             <p className={ui.muted}>体重の測定がないため、消費カロリーは計算できません。身体測定で体重を登録してください。</p>
           )}

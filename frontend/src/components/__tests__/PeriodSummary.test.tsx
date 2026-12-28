@@ -33,12 +33,12 @@ describe('PeriodSummary', () => {
 
     const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
     await waitFor(() => expect(within(region).getByText('3回')).toBeInTheDocument())
-    expect(within(region).getByText('先週比 ▲ +1回')).toBeInTheDocument()
+    expect(within(region).getByText('▲ +1回')).toBeInTheDocument()
     expect(within(region).getByText('24セット')).toBeInTheDocument()
-    expect(within(region).getByText('先週比 ▼ -6セット')).toBeInTheDocument()
+    expect(within(region).getByText('▼ -6セット')).toBeInTheDocument()
     // 同じ値は「同じ」と出し、符号を付けない
     expect(within(region).getByText('8,200.5 kg')).toBeInTheDocument()
-    expect(within(region).getByText('先週と同じ')).toBeInTheDocument()
+    expect(within(region).getByText('±0')).toBeInTheDocument()
     expect(within(region).getByText('420 kcal')).toBeInTheDocument()
     expect(getPeriodSummary).toHaveBeenCalledWith('2026-12-21', '2026-12-27')
     expect(getPeriodSummary).toHaveBeenCalledWith('2026-12-14', '2026-12-20')
@@ -53,7 +53,7 @@ describe('PeriodSummary', () => {
     await user.selectOptions(within(region).getByLabelText('まとめる期間'), '今月')
 
     await waitFor(() => expect(within(region).getByText('9回')).toBeInTheDocument())
-    expect(within(region).getByText('先月比 ▼ -3回')).toBeInTheDocument()
+    expect(within(region).getByText('▼ -3回')).toBeInTheDocument()
     const { current, previous } = summaryRanges('thisMonth', new Date(2026, 11, 23))
     expect(getPeriodSummary).toHaveBeenCalledWith(current.from, current.to)
     expect(getPeriodSummary).toHaveBeenCalledWith(previous.from, previous.to)
@@ -79,7 +79,7 @@ describe('PeriodSummary', () => {
 
     const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
     expect(await within(region).findByText('この期間の記録はありません。')).toBeInTheDocument()
-    expect(within(region).getByText('期間内に体重を2回以上測ると表示します')).toBeInTheDocument()
+    expect(within(region).getByText('2回測ると表示')).toBeInTheDocument()
     expect(within(region).getByText('未計算')).toBeInTheDocument()
   })
 
@@ -98,11 +98,10 @@ describe('PeriodSummary', () => {
 
     const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
     expect(await within(region).findByText('52,000歩')).toBeInTheDocument()
-    expect(within(region).getByText('先週比 ▲ +12,000歩')).toBeInTheDocument()
+    expect(within(region).getByText('▲ +12,000歩')).toBeInTheDocument()
     expect(within(region).getByText('2,230 kcal')).toBeInTheDocument()
-    // 先週は体重がなくて計算できなかったので、歩数の消費カロリーは比べない（トレーニングの推定kcalも両期間とも未計算）
-    expect(within(region).getAllByText('先週との比較はありません')).toHaveLength(2)
-    expect(within(region).getByText(/歩数の消費カロリーは、体重と歩数から求めた目安です/)).toBeInTheDocument()
+    // 先週は体重がなくて計算できなかったので、歩数の消費カロリーは比較を出さない（比較が出るのは回数・歩数などの比べられる値だけ）
+    expect(within(region).getByText('歩数の消費').parentElement).not.toHaveTextContent(/▲|▼|±/)
   })
 
   test('leaves out the steps when none were imported in either period', async () => {
@@ -111,13 +110,13 @@ describe('PeriodSummary', () => {
 
     const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
     await within(region).findByText('1回')
-    expect(within(region).queryByText('歩数（Google Health）')).not.toBeInTheDocument()
+    expect(within(region).queryByText('歩数')).not.toBeInTheDocument()
   })
 
   test('notes that the calories only count the sets that could be estimated', async () => {
     vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from, to, { sessionCount: 1, estimatedCaloriesKcal: 100, hasUnestimatedSets: true }))
     render(<PeriodSummary />)
 
-    expect(await screen.findByText('消費カロリーは、推定できたセットだけの合計です。')).toBeInTheDocument()
+    expect(await screen.findByText('消費は推定できたセットの合計です。')).toBeInTheDocument()
   })
 })

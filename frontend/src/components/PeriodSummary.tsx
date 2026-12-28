@@ -8,13 +8,19 @@ import { useHealthSyncCount } from '../utils/healthSync'
 
 type Loaded = { current: Summary; previous: Summary; weight: WeightChange | null }
 
-// 直前の期間との差。増減がなければ「同じ」。符号と矢印で示し、色だけに頼らない
-function difference(current: number | null, previous: number | null, previousLabel: string, unit: string, digits = 0): string {
-  if (current === null || previous === null) return `${previousLabel}との比較はありません`
+// 直前の期間との差。符号と矢印で示し、色だけに頼らない。比べられないときは何も出さない
+function difference(current: number | null, previous: number | null, unit: string, digits = 0): string | undefined {
+  if (current === null || previous === null) return undefined
   const diff = Math.round((current - previous) * 10 ** digits) / 10 ** digits
-  if (diff === 0) return `${previousLabel}と同じ`
+  if (diff === 0) return '±0'
   const text = Math.abs(diff).toLocaleString('ja-JP', { maximumFractionDigits: digits })
-  return `${previousLabel}比 ${diff > 0 ? '▲ +' : '▼ -'}${text}${unit}`
+  return `${diff > 0 ? '▲ +' : '▼ -'}${text}${unit}`
+}
+
+// 「2026-12-28」を「12/28」にする
+function monthDay(date: string): string {
+  const [, month, day] = date.split('-')
+  return `${Number(month)}/${Number(day)}`
 }
 
 // 週次・月次のまとめ。回数・セット数・総ボリューム・推定消費kcal・体重の変化を、直前の同じ種類の期間と並べて見る
@@ -55,54 +61,50 @@ export default function PeriodSummary(): JSX.Element {
 
   return (
     <section className={`${ui.card} !p-4`} aria-label="週次・月次のまとめ">
-      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h3 className="text-lg font-semibold text-gray-100">週次・月次のまとめ</h3>
-        <div>
-          <label htmlFor="summary-period" className={ui.label}>まとめる期間</label>
-          <select id="summary-period" value={period} onChange={(e) => setPeriod(e.target.value as SummaryPeriod)} className={ui.field}>
-            {SUMMARY_PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-        </div>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="text-lg font-semibold text-gray-100">まとめ</h3>
+        <select aria-label="まとめる期間" value={period} onChange={(e) => setPeriod(e.target.value as SummaryPeriod)} className={ui.field}>
+          {SUMMARY_PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </select>
       </div>
       {error && <div role="alert" className={`mb-3 ${ui.error}`}>{error}</div>}
       {loading && <div className="text-gray-300">読み込み中...</div>}
       {!loading && data && (
         <>
-          <p className={`mb-3 ${ui.muted}`}>{data.current.from} 〜 {data.current.to}（週は月曜日始まり。{previousLabel}は{data.previous.from} 〜 {data.previous.to}）</p>
+          <p className={`mb-3 ${ui.muted}`}>{monthDay(data.current.from)}〜{monthDay(data.current.to)}（▲▼は{previousLabel}比）</p>
           {empty && <p className="mb-3 text-gray-300">この期間の記録はありません。</p>}
           <dl className="grid grid-cols-2 gap-2">
-            <StatTile label="トレーニング回数" value={`${data.current.sessionCount}回`}
-              note={difference(data.current.sessionCount, data.previous.sessionCount, previousLabel, '回')} />
-            <StatTile label="トレーニング日数" value={`${data.current.trainingDays}日`}
-              note={difference(data.current.trainingDays, data.previous.trainingDays, previousLabel, '日')} />
-            <StatTile label="セット数（ウォームアップを除く）" value={`${data.current.setCount}セット`}
-              note={difference(data.current.setCount, data.previous.setCount, previousLabel, 'セット')} />
-            <StatTile label="総ボリューム（ウォームアップを除く）" value={`${data.current.volumeKg.toLocaleString('ja-JP', { maximumFractionDigits: 1 })} kg`}
-              note={difference(data.current.volumeKg, data.previous.volumeKg, previousLabel, ' kg', 1)} />
-            <StatTile label="推定消費カロリー"
+            <StatTile label="回数" value={`${data.current.sessionCount}回`}
+              note={difference(data.current.sessionCount, data.previous.sessionCount, '回')} />
+            <StatTile label="日数" value={`${data.current.trainingDays}日`}
+              note={difference(data.current.trainingDays, data.previous.trainingDays, '日')} />
+            <StatTile label="セット数" value={`${data.current.setCount}セット`}
+              note={difference(data.current.setCount, data.previous.setCount, 'セット')} />
+            <StatTile label="総重量" value={`${data.current.volumeKg.toLocaleString('ja-JP', { maximumFractionDigits: 1 })} kg`}
+              note={difference(data.current.volumeKg, data.previous.volumeKg, ' kg', 1)} />
+            <StatTile label="消費（推定）"
               value={data.current.estimatedCaloriesKcal === null ? '未計算' : `${Math.round(data.current.estimatedCaloriesKcal).toLocaleString('ja-JP')} kcal`}
               note={difference(
                 data.current.estimatedCaloriesKcal === null ? null : Math.round(data.current.estimatedCaloriesKcal),
                 data.previous.estimatedCaloriesKcal === null ? null : Math.round(data.previous.estimatedCaloriesKcal),
-                previousLabel, ' kcal')} />
+                ' kcal')} />
             {hasSteps && (
               <>
-                <StatTile label="歩数（Google Health）" value={`${(data.current.stepCount ?? 0).toLocaleString('ja-JP')}歩`}
-                  note={difference(data.current.stepCount ?? 0, data.previous.stepCount ?? 0, previousLabel, '歩')} />
-                <StatTile label="歩数の消費カロリー（目安）"
+                <StatTile label="歩数" value={`${(data.current.stepCount ?? 0).toLocaleString('ja-JP')}歩`}
+                  note={difference(data.current.stepCount ?? 0, data.previous.stepCount ?? 0, '歩')} />
+                <StatTile label="歩数の消費"
                   value={data.current.stepCaloriesKcal == null ? '未計算' : `${Math.round(data.current.stepCaloriesKcal).toLocaleString('ja-JP')} kcal`}
                   note={difference(
                     data.current.stepCaloriesKcal == null ? null : Math.round(data.current.stepCaloriesKcal),
                     data.previous.stepCaloriesKcal == null ? null : Math.round(data.previous.stepCaloriesKcal),
-                    previousLabel, ' kcal')} />
+                    ' kcal')} />
               </>
             )}
             <StatTile label="体重の変化"
               value={data.weight === null ? '-' : `${data.weight.changeKg > 0 ? '+' : ''}${data.weight.changeKg} kg`}
-              note={data.weight === null ? '期間内に体重を2回以上測ると表示します' : `${data.weight.startKg} kg → ${data.weight.endKg} kg`} />
+              note={data.weight === null ? '2回測ると表示' : `${data.weight.startKg} kg → ${data.weight.endKg} kg`} />
           </dl>
-          {data.current.hasUnestimatedSets && <p className={`mt-3 ${ui.muted}`}>消費カロリーは、推定できたセットだけの合計です。</p>}
-          {hasSteps && <p className={`mt-3 ${ui.muted}`}>歩数の消費カロリーは、体重と歩数から求めた目安です（安静時のエネルギーを含みます）。トレーニングの推定とは別に数えるため、重なる場合があります。</p>}
+          {data.current.hasUnestimatedSets && <p className={`mt-3 ${ui.muted}`}>消費は推定できたセットの合計です。</p>}
         </>
       )}
     </section>
