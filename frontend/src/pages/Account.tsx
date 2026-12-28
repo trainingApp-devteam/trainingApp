@@ -11,6 +11,7 @@ import { formatDateTime } from '../utils/date'
 import { ui } from '../styles/ui'
 import { useConfirm } from '../components/ConfirmDialog'
 import { PageContainer, PageHeader } from '../components/Layout'
+import PasswordInput from '../components/PasswordInput'
 
 export default function Account(): JSX.Element {
   const navigate = useNavigate()
@@ -100,7 +101,7 @@ export default function Account(): JSX.Element {
             <div className="mb-3"><label htmlFor="account-username" className={ui.label}>ユーザー名</label>
               <input id="account-username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} className={ui.input} /></div>
             <div className="mb-4"><label htmlFor="account-password" className={ui.label}>パスワード</label>
-              <input id="account-password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} className={ui.input} /></div>
+              <PasswordInput key={mode} id="account-password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} /></div>
             <button type="submit" disabled={busy} className={`w-full py-2.5 ${ui.btnPrimary}`}>
               {busy ? '処理中...' : mode === 'login' ? 'ログイン' : '登録申請'}
             </button>
@@ -404,7 +405,7 @@ function DeleteAccountForm(): JSX.Element {
       <h3 id="account-delete-heading" className={ui.cardTitle}>アカウントを削除</h3>
       <p className={`mb-3 ${ui.muted}`}>アカウントと、記録・身体測定・メニューなど本人のデータをすべて削除します。削除したデータは元に戻せません。</p>
       <div className="mb-3"><label htmlFor="account-delete-password" className={ui.label}>現在のパスワード（本人確認）</label>
-        <input id="account-delete-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className={ui.input} /></div>
+        <PasswordInput id="account-delete-password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></div>
       <label className={`mb-4 flex items-start gap-2 ${ui.muted}`}>
         <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} className="mt-1" />
         <span>元に戻せないことを理解したうえで、このアカウントと本人のデータを削除します</span>
@@ -445,11 +446,11 @@ function PasswordForm(): JSX.Element {
     <form onSubmit={submit} className={`${ui.card} !p-4`} aria-labelledby="account-password-heading">
       <h3 id="account-password-heading" className={ui.cardTitle}>パスワードの変更</h3>
       <div className="mb-3"><label htmlFor="account-current-password" className={ui.label}>現在のパスワード</label>
-        <input id="account-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className={ui.input} /></div>
+        <PasswordInput id="account-current-password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></div>
       <div className="mb-3"><label htmlFor="account-new-password" className={ui.label}>新しいパスワード（12文字以上）</label>
-        <input id="account-new-password" type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className={ui.input} /></div>
+        <PasswordInput id="account-new-password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} /></div>
       <div className="mb-4"><label htmlFor="account-confirm-password" className={ui.label}>新しいパスワード（確認）</label>
-        <input id="account-confirm-password" type="password" autoComplete="new-password" value={confirmation} onChange={e => setConfirmation(e.target.value)} className={ui.input} /></div>
+        <PasswordInput id="account-confirm-password" autoComplete="new-password" value={confirmation} onChange={e => setConfirmation(e.target.value)} /></div>
       <button type="submit" disabled={busy} className={ui.btnSuccess}>{busy ? '処理中...' : 'パスワードを変更'}</button>
       {error && <div role="alert" className={`mt-3 ${ui.error}`}>{error}</div>}
       {message && <div role="status" className={`mt-3 ${ui.success}`}>{message}</div>}

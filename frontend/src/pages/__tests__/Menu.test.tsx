@@ -1,6 +1,7 @@
 import React from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Menu from '../Menu'
 import { listRoutines, saveRoutine } from '../../api/routines'
 
@@ -19,9 +20,25 @@ vi.mock('../../api/routines', () => ({
   deleteRoutine: vi.fn(async () => undefined),
 }))
 
+function RecordProbe() {
+  const location = useLocation()
+  return <div>moved to {location.pathname}{location.search}</div>
+}
+
+function renderMenu() {
+  return render(
+    <MemoryRouter initialEntries={['/menu']}>
+      <Routes>
+        <Route path="/menu" element={<Menu />} />
+        <Route path="/record" element={<RecordProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
 async function openForm() {
   const user = userEvent.setup()
-  render(<Menu />)
+  renderMenu()
   await user.click(screen.getByRole('button', { name: '新規作成' }))
   await user.click(await screen.findByRole('button', { name: '胸' }))
   return user
@@ -109,5 +126,30 @@ describe('Menu page', () => {
 
     await user.click(screen.getByRole('button', { name: 'ベンチプレスを削除' }))
     expect(screen.queryByLabelText('ベンチプレスの回数')).not.toBeInTheDocument()
+  })
+
+  test('starts recording from a menu card', async () => {
+    vi.mocked(listRoutines).mockResolvedValue([
+      { id: 'm1', name: '胸の日', exercises: [{ exerciseId: 'e1', exerciseName: 'ベンチプレス', type: 'reps', reps: 8 }] },
+    ])
+    const user = userEvent.setup()
+    renderMenu()
+
+    await user.click(await screen.findByRole('button', { name: '記録開始' }))
+
+    expect(screen.getByText('moved to /record?menuId=m1&autoStart=1')).toBeInTheDocument()
+  })
+
+  test('hides the start button while the form is open so the input is not lost', async () => {
+    vi.mocked(listRoutines).mockResolvedValue([
+      { id: 'm1', name: '胸の日', exercises: [{ exerciseId: 'e1', exerciseName: 'ベンチプレス', type: 'reps', reps: 8 }] },
+    ])
+    const user = userEvent.setup()
+    renderMenu()
+    await screen.findByRole('button', { name: '記録開始' })
+
+    await user.click(screen.getByRole('button', { name: '新規作成' }))
+
+    expect(screen.queryByRole('button', { name: '記録開始' })).not.toBeInTheDocument()
   })
 })

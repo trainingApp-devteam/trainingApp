@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from 'react-router-dom'
 import { recordTypeOf, searchExercises } from '../api/exercises'
 import type { Exercise } from '../api/exercises'
 import { deleteRoutine, listRoutines, Routine, RoutineExercise, saveRoutine } from '../api/routines'
 import { ui } from '../styles/ui'
 import { useConfirm } from '../components/ConfirmDialog'
 import { ActionBar, EmptyNote, PageContainer, PageHeader, RowButtons, SectionCard, UnitInput } from '../components/Layout'
-import MenuCard from '../components/MenuCard'
+import MenuCard, { recordFromMenuPath, StartRecordButton } from '../components/MenuCard'
 
 type MenuExercise = RoutineExercise
 type MenuItem = Routine
@@ -22,6 +23,7 @@ export default function Menu(): JSX.Element {
   const [catalog, setCatalog] = useState<Exercise[]>([])
   const [group, setGroup] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     listRoutines().then(setItems).catch((e) => setError(e instanceof Error ? e.message : 'メニューを取得できませんでした'))
@@ -211,7 +213,9 @@ export default function Menu(): JSX.Element {
             {items.map((it) => (
               <li key={it.id}>
                 <MenuCard menu={it}>
-                  <button type="button" onClick={() => openForm(it)} className={`${ui.btnPrimary} ${ui.btnSmall}`}>編集</button>
+                  {/* 入力中の内容が消えないよう、作成・編集中は出さない */}
+                  {!isFormOpen && <StartRecordButton menu={it} onClick={() => navigate(recordFromMenuPath(it.id))} />}
+                  <button type="button" onClick={() => openForm(it)} className={`${ui.btnSecondary} ${ui.btnSmall}`}>編集</button>
                   <button type="button" onClick={() => handleDelete(it.id)} className={`${ui.btnDanger} ${ui.btnSmall}`}>削除</button>
                 </MenuCard>
               </li>

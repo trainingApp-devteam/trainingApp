@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { listRoutines, Routine } from '../api/routines'
 import { EmptyNote, PageContainer, PageHeader } from '../components/Layout'
-import MenuCard from '../components/MenuCard'
+import MenuCard, { recordFromMenuPath, StartRecordButton } from '../components/MenuCard'
 import { ui } from '../styles/ui'
 
 export default function SelectMenu(): JSX.Element {
@@ -25,8 +25,7 @@ export default function SelectMenu(): JSX.Element {
         {savedMenus.length === 0 && <EmptyNote>保存されたメニューがありません。</EmptyNote>}
         {savedMenus.map((m) => (
           <MenuCard key={m.id} menu={m}>
-            <button type="button" onClick={() => { navigator.clipboard?.writeText(m.id) }} className={`${ui.btnSecondary} ${ui.btnSmall}`}>IDコピー</button>
-            <button type="button" onClick={() => navigate(`/record?menuId=${encodeURIComponent(m.id)}&autoStart=1${flowQuery}`)} className={`${ui.btnPrimary} ${ui.btnSmall}`}>選択して記録へ</button>
+            <StartRecordButton menu={m} onClick={() => navigate(`${recordFromMenuPath(m.id)}${flowQuery}`)} />
           </MenuCard>
         ))}
       </div>
