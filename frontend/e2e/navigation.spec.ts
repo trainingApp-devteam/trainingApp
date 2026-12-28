@@ -51,7 +51,7 @@ test('hamburger menu replaces header nav and quick links', async ({ page }) => {
   await page.getByRole('button', { name: 'メニュー' }).click()
   const nav = page.getByRole('navigation', { name: 'メインメニュー' })
   // E2Eの利用者は管理者（ADMIN）なので、末尾に「管理」も出る
-  await expect(nav.getByRole('link')).toHaveText(['記録', '履歴', 'メニュー', '推移', '身体測定', '管理'])
+  await expect(nav.getByRole('link')).toHaveText(['記録', '履歴', 'トレーニングメニュー', '推移', '身体測定', '管理'])
   await expect(page.locator('header time')).toHaveCount(0)
   await page.waitForTimeout(400)
   await page.screenshot({ path: 'test-results/hamburger-open.png' })
@@ -71,11 +71,11 @@ test('hamburger menu replaces header nav and quick links', async ({ page }) => {
 
 test('record screen fits menu creation in one compact form and shows the sets in a dialog', async ({ page }) => {
   await loginThroughForm(page)
-  await page.goto('/record')
+  await page.goto('/record?mode=create')
 
-  await expect(page.getByRole('heading', { name: 'メニュー作成' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'トレーニングメニュー作成' })).toBeVisible()
   await expect(page.getByLabel('日付')).toBeVisible()
-  const form = page.getByRole('form', { name: 'メニュー作成' })
+  const form = page.getByRole('form', { name: 'トレーニングメニュー作成' })
   await expect(form.getByRole('button', { name: '実行開始' })).toBeVisible()
   await expect(page.getByText('推定用体重')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'メニューを適用' })).toHaveCount(0)

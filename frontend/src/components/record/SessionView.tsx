@@ -112,12 +112,12 @@ export default function SessionView(props: Props): JSX.Element {
               {props.isTimerRunning ? '一時停止' : '開始'}
             </button>
           )}
-          <button type="button" onClick={props.onNext} className={`flex-1 ${ui.btnPrimary}`}>{currentIndex + 1 < sets.length ? '次のメニューへ' : props.finishLabel}</button>
+          <button type="button" onClick={props.onNext} className={`flex-1 ${ui.btnPrimary}`}>{currentIndex + 1 < sets.length ? '次のセットへ' : props.finishLabel}</button>
         </div>
       </ActionBar>
 
       <SectionCard
-        title="全メニュー一覧"
+        title="全セット一覧"
         aside={
           <button
             type="button"

@@ -33,6 +33,7 @@ describe('StepsTrend', () => {
     const region = await screen.findByRole('region', { name: '歩数の推移' })
     expect(await within(region).findByTestId('steps-total')).toHaveTextContent('合計 18,000歩・約 772 kcal')
     expect(within(region).getByRole('img', { name: /歩数の推移/ })).toBeInTheDocument()
+    await userEvent.click(within(region).getByRole('tab', { name: 'kcal' }))
     expect(within(region).getByRole('img', { name: /歩数の消費カロリー（目安）の推移/ })).toBeInTheDocument()
     expect(getStepStatistics).toHaveBeenCalledWith('2026-11-27', '2026-12-27')
   })

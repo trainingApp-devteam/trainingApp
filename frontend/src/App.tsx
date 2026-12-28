@@ -1,7 +1,7 @@
 import React from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "./pages/Home";
-import Record from "./pages/Record";
+import RecordEntry from "./pages/RecordEntry";
 import SelectRecordMode from "./pages/SelectRecordMode";
 import SelectMenu from "./pages/SelectMenu";
 import History from "./pages/History";
@@ -33,7 +33,7 @@ export default function App(): JSX.Element {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/account" element={<Account />} />
-              <Route path="/record" element={<RequireAuth><Record /></RequireAuth>} />
+              <Route path="/record" element={<RequireAuth><RecordEntry /></RequireAuth>} />
               <Route path="/record/select" element={<RequireAuth><SelectRecordMode /></RequireAuth>} />
               <Route path="/record/select-menu" element={<RequireAuth><SelectMenu /></RequireAuth>} />
               <Route path="/history" element={<RequireAuth><History /></RequireAuth>} />

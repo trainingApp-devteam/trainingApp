@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExerciseProgress, getExerciseProgress, listRecordedExercises, RecordedExercise } from '../api/statistics'
 import CategoryStats from '../components/CategoryStats'
+import ChartTabs from '../components/ChartTabs'
 import PeriodSummary from '../components/PeriodSummary'
 import StepsTrend from '../components/StepsTrend'
 import LineChart, { ChartPoint } from '../components/LineChart'
@@ -115,17 +116,17 @@ export default function Progress(): JSX.Element {
                   <div className={`${ui.panel} text-sm text-gray-300`}>この期間に「{progress.exerciseName}」の記録はありません。期間を広げてください。</div>
                 )}
                 {!loading && progress && points.length > 0 && (
-                  <div className="space-y-6">
-                    {hasWeight && (
-                      <LineChart title="最大重量" unit="kg" points={maxWeight} seriesLabel="最大重量" secondary={oneRm.length > 0 ? { label: '推定1RM', points: oneRm } : undefined} />
-                    )}
-                    {volume.length > 0 && (
-                      <LineChart title="トレーニング量" unit="kg" digits={0} points={volume} />
-                    )}
-                    {reps.length > 0 && !hasWeight && <LineChart title="合計回数" unit="回" digits={0} points={reps} />}
-                    {minutes.length > 0 && <LineChart title="合計時間" unit="分" points={minutes} />}
-                    {kcal.length > 0 && <LineChart title="推定消費カロリー" unit="kcal" points={kcal} />}
-                  </div>
+                  <ChartTabs
+                    idPrefix="progress-chart"
+                    label="グラフの項目"
+                    items={[
+                      ...(hasWeight ? [{ value: 'weight', label: '重量', chart: <LineChart title="最大重量" unit="kg" points={maxWeight} seriesLabel="最大重量" secondary={oneRm.length > 0 ? { label: '推定1RM', points: oneRm } : undefined} /> }] : []),
+                      ...(volume.length > 0 ? [{ value: 'volume', label: '量', chart: <LineChart title="トレーニング量" unit="kg" digits={0} points={volume} /> }] : []),
+                      ...(reps.length > 0 && !hasWeight ? [{ value: 'reps', label: '回数', chart: <LineChart title="合計回数" unit="回" digits={0} points={reps} /> }] : []),
+                      ...(minutes.length > 0 ? [{ value: 'minutes', label: '時間', chart: <LineChart title="合計時間" unit="分" points={minutes} /> }] : []),
+                      ...(kcal.length > 0 ? [{ value: 'kcal', label: 'kcal', chart: <LineChart title="推定消費カロリー" unit="kcal" points={kcal} /> }] : []),
+                    ]}
+                  />
                 )}
               </section>
             </>

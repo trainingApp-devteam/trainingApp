@@ -49,14 +49,6 @@ describe('Home page when logged in', () => {
     vi.mocked(listBodyMeasurements).mockReset().mockResolvedValue([])
   })
 
-  test('quick action links exist and point to correct routes', async () => {
-    renderHome()
-    const recordLink = (await screen.findByText('今すぐ記録')).closest('a')
-    const menuLink = screen.getByText('メニューを作成').closest('a')
-    expect(recordLink).toHaveAttribute('href', '/record/select')
-    expect(menuLink).toHaveAttribute('href', '/menu')
-  })
-
   test('shows placeholder when no recent records', async () => {
     renderHome()
     expect(await screen.findByText(/まだ記録がありません/)).toBeInTheDocument()
@@ -64,7 +56,7 @@ describe('Home page when logged in', () => {
 
   test('does not duplicate the global navigation or the date shown in the header', async () => {
     renderHome()
-    await screen.findByText('今すぐ記録')
+    await screen.findByText(/まだ記録がありません/)
     expect(screen.queryByText('クイックリンク')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /アカウント/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '履歴' })).not.toBeInTheDocument()
@@ -103,10 +95,12 @@ describe('Home page body data', () => {
     expect(screen.queryByText(/まだ登録されていません/)).not.toBeInTheDocument()
     expect(screen.queryByText('未登録')).not.toBeInTheDocument()
 
-    // the body data comes before the record actions
+    // the body data comes first, and the home screen has no record buttons
     const heading = screen.getByRole('heading', { name: '現在の身体データ' })
-    const actions = screen.getByRole('heading', { name: 'トレーニングを記録' })
-    expect(heading.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const calendar = screen.getByRole('heading', { name: 'カレンダー' })
+    expect(heading.compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText('今すぐ記録')).not.toBeInTheDocument()
+    expect(screen.queryByText('メニューを作成')).not.toBeInTheDocument()
   })
 
   test('asks the user to register when nothing has been measured', async () => {
@@ -260,12 +254,12 @@ describe('Home page recent records', () => {
 
   test('shows nothing about steps when none were imported or the request fails', async () => {
     renderHome()
-    await screen.findByText('今すぐ記録')
+    await screen.findByText(/まだ記録がありません/)
     expect(screen.queryByTestId('recent-steps')).not.toBeInTheDocument()
 
     vi.mocked(getStepStatistics).mockRejectedValue(new Error('APIエラー (500)'))
     renderHome()
-    await screen.findAllByText('今すぐ記録')
+    await screen.findAllByText(/まだ記録がありません/)
     expect(screen.queryByTestId('recent-steps')).not.toBeInTheDocument()
   })
 })

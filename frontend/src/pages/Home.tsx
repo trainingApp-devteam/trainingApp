@@ -92,7 +92,7 @@ export default function Home(): JSX.Element {
       <PageContainer>
         <section className={`${ui.card} !p-6 text-center`}>
           <h2 className="mb-3 text-2xl font-semibold text-gray-100">ログインしてください</h2>
-          <p className="mb-6 text-gray-300">トレーニングの記録やメニューの作成には、ログインが必要です。</p>
+          <p className="mb-6 text-gray-300">トレーニングの記録には、ログインが必要です。</p>
           <Link to="/account" className={`inline-block px-8 py-3 ${ui.btnPrimary}`}>
             ログイン画面へ
           </Link>
@@ -107,14 +107,6 @@ export default function Home(): JSX.Element {
         {measurementsLoaded && <BodyStats measurements={measurements} heightCm={account?.heightCm ?? null} />}
         <RecentSteps />
 
-        <section aria-labelledby="record-heading">
-          <h2 id="record-heading" className="mb-2 text-lg font-semibold text-gray-100">トレーニングを記録</h2>
-          <div className="flex gap-3">
-            <Link to="/record/select" className={`flex-1 py-3 text-center ${ui.btnPrimary}`}>今すぐ記録</Link>
-            <Link to="/menu" className={`flex-1 py-3 text-center ${ui.btnSecondary}`}>メニューを作成</Link>
-          </div>
-        </section>
-
         <section aria-labelledby="calendar-heading">
           <h2 id="calendar-heading" className="mb-2 text-lg font-semibold text-gray-100">カレンダー</h2>
           <TrainingCalendar compact initialView="week" />
@@ -123,7 +115,7 @@ export default function Home(): JSX.Element {
         <section aria-labelledby="recent-heading">
           <h2 id="recent-heading" className="mb-2 text-lg font-semibold text-gray-100">直近の記録</h2>
           {records.length === 0 ? <EmptyNote>まだ記録がありません。最初の記録を追加しましょう。</EmptyNote> : (
-            <ul className="space-y-4">
+            <ul className="space-y-2">
               {records.slice(0, 3).map((record) => <li key={record.id}><RecordLinkCard record={record} /></li>)}
             </ul>
           )}

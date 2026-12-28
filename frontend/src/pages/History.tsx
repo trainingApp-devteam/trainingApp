@@ -147,7 +147,7 @@ export default function History(): JSX.Element {
         </div>
       )}
       <div className="space-y-4">
-        <div className={`${ui.card} !p-4 grid gap-3 sm:grid-cols-3`}>
+        <div className={`${ui.card} !p-4 grid grid-cols-2 gap-3 sm:grid-cols-3`}>
           <div>
             <label htmlFor="history-from" className={ui.label}>開始日</label>
             <input id="history-from" type="date" value={filter.from} onChange={(e) => setFilter({ ...filter, from: e.target.value })} className={ui.input} />
@@ -156,7 +156,7 @@ export default function History(): JSX.Element {
             <label htmlFor="history-to" className={ui.label}>終了日</label>
             <input id="history-to" type="date" value={filter.to} onChange={(e) => setFilter({ ...filter, to: e.target.value })} className={ui.input} />
           </div>
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="history-exercise" className={ui.label}>種目</label>
             <select id="history-exercise" value={filter.exerciseId} onChange={(e) => setFilter({ ...filter, exerciseId: e.target.value })} className={ui.input}>
               <option value="">すべての種目</option>

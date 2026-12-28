@@ -170,13 +170,17 @@ test('every screen keeps text readable against the dark background', async ({ pa
   await page.goto('/account')
   await expect(page.locator('main').getByText('ログイン中')).toBeVisible()
   await expectReadable(page, 'アカウント(ログイン中)')
+  for (const tab of ['連携', 'データ', '安全']) {
+    await page.getByRole('tab', { name: tab }).click()
+    await expectReadable(page, `アカウント(${tab})`)
+  }
 
   await page.getByRole('button', { name: 'メニュー' }).click()
   await expectReadable(page, 'ハンバーガーメニュー')
   await page.keyboard.press('Escape')
 
   // 記録(メニュー作成)
-  await page.goto('/record')
+  await page.goto('/record?mode=create')
   await expectReadable(page, 'メニュー作成(空)')
   await page.getByRole('button', { name: '実行開始' }).click()
   await expect(page.getByRole('alert')).toBeVisible()
@@ -194,7 +198,7 @@ test('every screen keeps text readable against the dark background', async ({ pa
   await page.getByRole('button', { name: 'RPEの目安' }).focus()
   await expectReadable(page, 'メニュー作成(RPEの説明)')
   await page.getByRole('button', { name: '実行開始' }).click()
-  await expect(page.getByRole('heading', { name: 'メニュー実行' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'トレーニングメニュー実行' })).toBeVisible()
   await expectReadable(page, 'メニュー実行')
   await page.getByRole('button', { name: /展開する/ }).click()
   await expectReadable(page, 'メニュー実行(一覧展開)')
@@ -237,10 +241,15 @@ test('every screen keeps text readable against the dark background', async ({ pa
 
   // 身体測定
   await page.goto('/body')
+  await expectReadable(page, '身体測定(登録)')
+  await page.getByRole('tab', { name: '表示' }).click()
   await expect(page.getByRole('region', { name: '履歴' }).getByRole('listitem').first()).toBeVisible()
+  await expectReadable(page, '身体測定(表示)')
+  await page.getByRole('tab', { name: '推移' }).click()
   await expect(page.getByRole('figure', { name: '体重の推移グラフ' })).toBeVisible()
-  await expectReadable(page, '身体測定')
+  await expectReadable(page, '身体測定(推移)')
 
+  await page.getByRole('tab', { name: '登録' }).click()
   await page.getByRole('button', { name: '保存' }).click()
   await expect(page.getByRole('alert')).toBeVisible()
   await expectReadable(page, '身体測定(エラー)')

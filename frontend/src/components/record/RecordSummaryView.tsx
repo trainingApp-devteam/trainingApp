@@ -6,7 +6,6 @@ import { SET_KIND_LABELS } from './recordUtils'
 import { formatMonthDayWithWeekday } from '../../utils/weeklySummary'
 import { summarizeRecord } from '../../utils/recordSummary'
 import type { RecordSummary } from '../../utils/recordSummary'
-import { bestsOfSets } from '../../utils/personalBest'
 import { ui } from '../../styles/ui'
 
 // 履歴一覧と記録詳細で共通の表示部品。見た目をそろえるため、ここだけを直せば両方に反映される
@@ -145,17 +144,17 @@ export function ExerciseSummaryList({ sets }: { sets: SetItem[] }): JSX.Element 
   )
 }
 
-// 押すと記録詳細へ移る1件分のカード（ホームの直近の記録・カレンダーの日別一覧）。種目名は出さず、部位とまとめだけにする
+// 押すと記録詳細へ移る1件分のカード（ホームの直近の記録・カレンダーの日別一覧）。
+// 縦に長くならないよう、日付・件数と消費カロリー・部位だけにする（総重量などは記録詳細で見る）
 export function RecordLinkCard({ record }: { record: RecordItem }): JSX.Element {
   const summary = summarizeRecord(record)
   return (
-    <Link to={`/history/${record.id}`} className={`${ui.card} !p-4 block space-y-3 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-300`}>
+    <Link to={`/history/${record.id}`} className={`${ui.card} !p-4 block space-y-2 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-300`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <time dateTime={record.date} className="text-base font-semibold text-gray-100">{formatRecordDate(record.date)}</time>
-        <span className="text-sm text-gray-300">{summary.exerciseCount}種目・{summary.setCount}セット</span>
+        <span className="text-sm text-gray-300">{summary.exerciseCount}種目・{summary.setCount}セット{summary.estimatedCaloriesKcal !== null && `・${summary.estimatedCaloriesKcal.toLocaleString('ja-JP')}kcal`}</span>
       </div>
       <GroupTags groups={summary.groups} />
-      <SummaryTiles summary={summary} volumeKg={bestsOfSets(record.sets).volumeKg} />
     </Link>
   )
 }

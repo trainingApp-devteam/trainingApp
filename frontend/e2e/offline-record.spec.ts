@@ -7,7 +7,7 @@ test('圏外で保存した記録が、復帰後に1回だけ保存される', a
   await loginThroughForm(page, user)
   await api(page, 'POST', '/body-measurements', { measurementTypeCode: 'weight_kg', measuredAt: new Date().toISOString(), value: 70 })
 
-  await page.goto('/record')
+  await page.goto('/record?mode=create')
   await page.getByRole('button', { name: /追加/ }).first().click()
   await context.setOffline(true)
   await page.getByRole('button', { name: '実行開始' }).click()

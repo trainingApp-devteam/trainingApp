@@ -29,6 +29,7 @@ test('身長と目標体重を登録すると、身体測定画面にBMIと目�
 
   // 身体測定画面: BMI = 72 ÷ 1.70² = 24.9、目標まで 72 − 65 = 7.0kg
   await page.goto('/body')
+  await page.getByRole('tab', { name: '表示' }).click()
   const goal = page.getByRole('region', { name: 'BMI・目標体重' })
   await expect(goal).toContainText(/BMI\s*24\.9/)
   await expect(goal).toContainText(/目標体重\s*65\s*kg/)

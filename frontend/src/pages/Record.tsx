@@ -141,7 +141,7 @@ export default function Record(): JSX.Element {
       // 再読み込みで二重に取り込まないよう、URLからmenuIdを消す
       qs.delete('menuId')
       window.history.replaceState({}, '', window.location.pathname + (qs.toString() ? `?${qs.toString()}` : ''))
-    }).catch(() => setError('保存メニューを取得できませんでした'))
+    }).catch(() => setError('トレーニングメニューを取得できませんでした'))
   }, [])
 
   // メニューのセットを取り込んだら、自動開始の指定があれば実行を始める
@@ -369,7 +369,7 @@ export default function Record(): JSX.Element {
 
   return (
     <PageContainer>
-      <PageHeader title={inSession ? 'メニュー実行' : 'メニュー作成'}>
+      <PageHeader title={inSession ? 'トレーニングメニュー実行' : 'トレーニングメニュー作成'}>
         {!inSession && (
           <label className="flex items-center gap-2 text-sm text-gray-200">
             日付

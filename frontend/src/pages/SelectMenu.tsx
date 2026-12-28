@@ -14,15 +14,15 @@ export default function SelectMenu(): JSX.Element {
   const flowQuery = searchParams.get('flow') === 'step' ? '&flow=step' : ''
 
   useEffect(() => {
-    listRoutines().then(setSavedMenus).catch((e) => setError(e instanceof Error ? e.message : 'メニューを取得できませんでした'))
+    listRoutines().then(setSavedMenus).catch((e) => setError(e instanceof Error ? e.message : 'トレーニングメニューを取得できませんでした'))
   }, [])
 
   return (
     <PageContainer>
-      <PageHeader title="保存済みメニューを選択" />
+      <PageHeader title="トレーニングメニューを選択" />
       <div className="space-y-4">
         {error && <div role="alert" className={ui.error}>{error}</div>}
-        {savedMenus.length === 0 && <EmptyNote>保存されたメニューがありません。</EmptyNote>}
+        {savedMenus.length === 0 && <EmptyNote>保存されたトレーニングメニューがありません。</EmptyNote>}
         {savedMenus.map((m, index) => (
           <MenuCard
             key={m.id}

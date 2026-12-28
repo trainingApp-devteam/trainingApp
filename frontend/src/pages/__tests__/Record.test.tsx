@@ -56,7 +56,7 @@ describe('Record page', () => {
   test('keeps the menu creation compact: one form, a small date field, and no flow or section headings', async () => {
     await renderRecord()
 
-    const form = screen.getByRole('form', { name: 'メニュー作成' })
+    const form = screen.getByRole('form', { name: 'トレーニングメニュー作成' })
     expect(screen.getByLabelText('日付')).not.toHaveClass('w-full')
     expect(within(form).getByRole('combobox', { name: '部位' })).toBeInTheDocument()
     expect(within(form).getByRole('combobox', { name: '種目' })).toBeInTheDocument()
@@ -190,7 +190,7 @@ describe('Record page', () => {
 
     await user.click(screen.getByRole('button', { name: '実行開始' }))
 
-    expect(screen.getByRole('heading', { name: 'メニュー実行' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'トレーニングメニュー実行' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '音楽' })).toHaveTextContent('PLabcdefghij123')
     expect(localStorage.getItem('trainingApp.playlistUrl')).toBe(url)
   })
@@ -202,11 +202,11 @@ describe('Record page', () => {
     await user.click(screen.getByRole('button', { name: '実行開始' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('プレイリストのURLを確認してください')
-    expect(screen.getByRole('heading', { name: 'メニュー作成' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'トレーニングメニュー作成' })).toBeInTheDocument()
 
     await user.clear(screen.getByLabelText(/実行時に流すプレイリスト/))
     await user.click(screen.getByRole('button', { name: '実行開始' }))
-    expect(screen.getByRole('heading', { name: 'メニュー実行' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'トレーニングメニュー実行' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '音楽' })).not.toBeInTheDocument()
   })
 
@@ -218,7 +218,7 @@ describe('Record page', () => {
 
     await user.click(screen.getByRole('button', { name: 'この種目を実行' }))
     expect(screen.getByText('1種目目・現在のセット')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '次のメニューへ' }))
+    await user.click(screen.getByRole('button', { name: '次のセットへ' }))
     await user.click(screen.getByRole('button', { name: 'この種目を完了' }))
 
     // back to setting up the next exercise, nothing saved yet
@@ -323,7 +323,7 @@ describe('Record page', () => {
       // starts with the first exercise only
       expect(await screen.findByText('1種目目・現在のセット')).toBeInTheDocument()
       expect(screen.getByText('1/2')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      await user.click(screen.getByRole('button', { name: '次のセットへ' }))
       await user.click(screen.getByRole('button', { name: 'この種目を完了' }))
 
       // the next exercise of the menu is ready to run
@@ -359,7 +359,7 @@ describe('Record page', () => {
       expect(screen.getByRole('combobox', { name: 'セット間の休憩' })).toHaveValue('60')
 
       vi.useFakeTimers()
-      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      fireEvent.click(screen.getByRole('button', { name: '次のセットへ' }))
       expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('1:00')
 
       act(() => { vi.advanceTimersByTime(30_000) })
@@ -376,7 +376,7 @@ describe('Record page', () => {
     test('can end the rest early, and does not rest after the last set', async () => {
       await startTwoSets()
       vi.useFakeTimers()
-      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      fireEvent.click(screen.getByRole('button', { name: '次のセットへ' }))
       fireEvent.click(screen.getByRole('button', { name: '休憩を終える' }))
       expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
       vi.useRealTimers()
@@ -391,7 +391,7 @@ describe('Record page', () => {
       await user.selectOptions(screen.getByRole('combobox', { name: 'セット間の休憩' }), '0')
       expect(localStorage.getItem('trainingApp.restSeconds')).toBe('0')
 
-      await user.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      await user.click(screen.getByRole('button', { name: '次のセットへ' }))
       expect(screen.queryByRole('region', { name: '休憩' })).not.toBeInTheDocument()
     })
 
@@ -399,7 +399,7 @@ describe('Record page', () => {
       localStorage.setItem('trainingApp.restSeconds', '90')
       await startTwoSets()
       expect(screen.getByRole('combobox', { name: 'セット間の休憩' })).toHaveValue('90')
-      fireEvent.click(screen.getByRole('button', { name: '次のメニューへ' }))
+      fireEvent.click(screen.getByRole('button', { name: '次のセットへ' }))
       expect(screen.getByRole('timer', { name: '休憩の残り時間' })).toHaveTextContent('1:30')
     })
   })

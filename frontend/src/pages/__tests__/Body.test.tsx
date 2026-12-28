@@ -23,6 +23,9 @@ function Body() {
   return <AuthProvider><BodyPage /></AuthProvider>
 }
 
+// 画面は「登録・表示・推移」のタブに分かれている。最初は「登録」
+const openTab = (name: '登録' | '表示' | '推移') => userEvent.click(screen.getByRole('tab', { name }))
+
 const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 0).toISOString()
 const row = (id: string, type: 'height_cm' | 'weight_kg' | 'body_fat_pct' | 'waist_cm' | 'arm_cm', value: number, measuredAt: string) => ({ id, type, value, measuredAt, date: measuredAt.slice(0, 10) })
 
@@ -164,6 +167,7 @@ describe('Body page', () => {
     ])
     render(<Body />)
 
+    await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
     const items = within(history).getAllByRole('listitem')
     expect(items).toHaveLength(2)
@@ -181,6 +185,7 @@ describe('Body page', () => {
     ])
     render(<Body />)
 
+    await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
     const items = within(history).getAllByRole('listitem')
     expect(items[0]).toHaveTextContent('体重66.4kg体脂肪率—ウエスト80.5cm腕まわり33cm')
@@ -194,12 +199,15 @@ describe('Body page', () => {
       : [])
     render(<Body />)
 
+    await openTab('推移')
     const trend = await screen.findByRole('region', { name: '推移' })
-    expect(await within(trend).findByRole('img', { name: /ウエストの推移（2件）/ })).toBeInTheDocument()
-    expect(within(trend).queryByText('腕まわり')).not.toBeInTheDocument()
-    // 体重・体脂肪率は、記録が無くてもグラフの枠を出す
-    expect(within(trend).getByText('体重')).toBeInTheDocument()
-    expect(within(trend).getByText('体脂肪率')).toBeInTheDocument()
+    // 体重・体脂肪率は記録が無くてもタブを出し、腕まわりは値がないので出さない
+    expect(await within(trend).findByRole('tab', { name: 'ウエスト' })).toBeInTheDocument()
+    expect(within(trend).getByRole('tab', { name: '体重' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(trend).getByRole('tab', { name: '体脂肪率' })).toBeInTheDocument()
+    expect(within(trend).queryByRole('tab', { name: '腕まわり' })).not.toBeInTheDocument()
+    await userEvent.click(within(trend).getByRole('tab', { name: 'ウエスト' }))
+    expect(within(trend).getByRole('img', { name: /ウエストの推移（2件）/ })).toBeInTheDocument()
   })
 
   test('deletes every value saved at that measurement time after confirmation', async () => {
@@ -210,6 +218,7 @@ describe('Body page', () => {
     ])
     render(<Body />)
 
+    await openTab('表示')
     await user.click(await screen.findByRole('button', { name: '削除' }))
     await user.click(within(screen.getByRole('dialog', { name: '確認' })).getByRole('button', { name: '削除する' }))
 
@@ -225,9 +234,10 @@ describe('Body page', () => {
       : [])
     render(<Body />)
 
+    await openTab('推移')
     const trend = await screen.findByRole('region', { name: '推移' })
     expect(await within(trend).findByRole('img', { name: /体重の推移（2件）/ })).toBeInTheDocument()
-    expect(within(trend).getByText('体脂肪率')).toBeInTheDocument()
+    await user.click(within(trend).getByRole('tab', { name: '体脂肪率' }))
     expect(within(trend).getByText('この期間のデータがありません')).toBeInTheDocument()
     // the default period is 3 months
     expect(within(trend).getByRole('radio', { name: '3か月' })).toHaveAttribute('aria-checked', 'true')
@@ -246,9 +256,9 @@ describe('Body page', () => {
       : [])
     render(<Body />)
 
+    await openTab('推移')
     const trend = await screen.findByRole('region', { name: '推移' })
     expect(await within(trend).findByText('7日移動平均')).toBeInTheDocument()
-    expect(within(trend).getByText(/各測定の前の7日間/)).toBeInTheDocument()
     // 期間の最初の点でも7日分の平均を出せるよう、体重だけ期間の開始より6日前から取得する
     const calls = vi.mocked(listMeasurementHistory).mock.calls
     const weightFrom = calls.find(([type]) => type === 'weight_kg')![1] as Date
@@ -262,6 +272,7 @@ describe('Body page', () => {
       : [])
     render(<Body />)
 
+    await openTab('推移')
     const trend = await screen.findByRole('region', { name: '推移' })
     expect(await within(trend).findByRole('img', { name: /体重の推移（1件）/ })).toBeInTheDocument()
     expect(within(trend).queryByText('7日移動平均')).not.toBeInTheDocument()
@@ -273,6 +284,7 @@ describe('Body page', () => {
       .mockResolvedValueOnce([row('2', 'weight_kg', 66.4, at(15, 21)), row('3', 'body_fat_pct', 18.2, at(15, 21))])
       .mockResolvedValueOnce([row('2', 'weight_kg', 65.2, at(16, 7)), row('3', 'body_fat_pct', 17.9, at(16, 7))])
     render(<Body />)
+    await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
 
     await user.click(within(history).getByRole('button', { name: '編集' }))
@@ -303,6 +315,7 @@ describe('Body page', () => {
     const user = userEvent.setup()
     vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21))])
     render(<Body />)
+    await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
 
     await user.click(within(history).getByRole('button', { name: '編集' }))
@@ -318,6 +331,7 @@ describe('Body page', () => {
     const user = userEvent.setup()
     vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21)), row('3', 'body_fat_pct', 18.2, at(15, 21))])
     render(<Body />)
+    await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
 
     await user.click(within(history).getByRole('button', { name: '編集' }))
@@ -335,6 +349,7 @@ describe('Body page', () => {
     vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21))])
     vi.mocked(updateBodyMeasurement).mockRejectedValueOnce(new Error('入力内容を確認してください。'))
     render(<Body />)
+    await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
 
     await user.click(within(history).getByRole('button', { name: '編集' }))
@@ -345,6 +360,29 @@ describe('Body page', () => {
     expect(screen.getByRole('form', { name: '測定値の修正' })).toBeInTheDocument()
   })
 
+  test('splits the page into 登録・表示・推移 and shows one of them at a time', async () => {
+    render(<Body />)
+    await screen.findByRole('form', { name: '身体測定を登録' })
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['登録', '表示', '推移'])
+    expect(screen.queryByRole('region', { name: '履歴' })).not.toBeInTheDocument()
+
+    await openTab('表示')
+    expect(screen.getByRole('region', { name: '履歴' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: '身体測定を登録' })).not.toBeInTheDocument()
+  })
+
+  test('shows five measurements at first and more on request', async () => {
+    vi.mocked(listBodyMeasurements).mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map((day) => row(String(day), 'weight_kg', 60 + day, at(day, 8))))
+    render(<Body />)
+    await openTab('表示')
+    const history = await screen.findByRole('region', { name: '履歴' })
+
+    expect(await within(history).findAllByRole('listitem')).toHaveLength(5)
+    await userEvent.click(within(history).getByRole('button', { name: 'さらに表示' }))
+    expect(within(history).getAllByRole('listitem')).toHaveLength(7)
+  })
+
   test('shows the BMI from the latest weight and the height, and the difference to the target weight', async () => {
     vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170, targetWeightKg: 65 })
     vi.mocked(listBodyMeasurements).mockResolvedValue([
@@ -353,6 +391,7 @@ describe('Body page', () => {
     ])
     render(<Body />)
 
+    await openTab('表示')
     const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
     // 68 ÷ 1.7^2 = 23.529… → 23.5（最新の体重は1日前の70kgではなく68kg）
     expect(await within(goal).findByText('23.5')).toBeInTheDocument()
@@ -365,6 +404,7 @@ describe('Body page', () => {
     vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
     render(<Body />)
 
+    await openTab('表示')
     const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
     expect(await within(goal).findByText('目標達成')).toBeInTheDocument()
   })
@@ -373,14 +413,16 @@ describe('Body page', () => {
     vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: null, targetWeightKg: null })
     vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
     const { unmount } = render(<Body />)
+    await openTab('表示')
     const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
-    expect(await within(goal).findByText('身長を登録するとBMIを表示します（下の「身長」で登録します）。')).toBeInTheDocument()
+    expect(await within(goal).findByText('身長を登録するとBMIを表示します（「登録」で入力）。')).toBeInTheDocument()
     expect(within(goal).getByText('目標体重は未設定です（アカウント画面で登録できます）。')).toBeInTheDocument()
     unmount()
 
     vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170 })
     vi.mocked(listBodyMeasurements).mockResolvedValue([])
     render(<Body />)
+    await openTab('表示')
     const noWeight = await screen.findByRole('region', { name: 'BMI・目標体重' })
     expect(await within(noWeight).findByText('体重を登録するとBMIを表示します。')).toBeInTheDocument()
   })

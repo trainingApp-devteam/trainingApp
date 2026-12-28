@@ -11,7 +11,7 @@ import { useConfirm } from './ConfirmDialog'
 export const navItems = [
   { to: '/record', label: '記録', tab: true, phoneOnly: false },
   { to: '/history', label: '履歴', tab: true, phoneOnly: false },
-  { to: '/menu', label: 'メニュー', tab: false, phoneOnly: false },
+  { to: '/menu', label: 'トレーニングメニュー', tab: false, phoneOnly: false },
   { to: '/progress', label: '推移', tab: true, phoneOnly: false },
   { to: '/body', label: '身体測定', tab: false, phoneOnly: false },
   { to: '/account', label: 'アカウント', tab: false, phoneOnly: true },
@@ -122,7 +122,7 @@ export default function Header(): JSX.Element {
               <span aria-hidden="true" className={`block h-0.5 w-5 bg-white transition-transform ${open ? '-translate-y-2 -rotate-45' : ''}`} />
             </button>
             {open && (
-              <nav id="global-menu" aria-label="メインメニュー" className="absolute right-0 z-20 mt-2 w-48 rounded-lg bg-gray-800 p-2 shadow-xl ring-1 ring-white/10">
+              <nav id="global-menu" aria-label="メインメニュー" className="absolute right-0 z-20 mt-2 w-56 rounded-lg bg-gray-800 p-2 shadow-xl ring-1 ring-white/10">
                 <ul>
                   {(account?.role === 'ADMIN' ? [...navItems, adminNavItem] : navItems).map((item) => (
                     <li key={item.to} className={item.phoneOnly ? 'sm:hidden' : item.tab && account ? 'hidden sm:block' : undefined}>
