@@ -23,10 +23,13 @@ export default function SelectMenu(): JSX.Element {
       <div className="space-y-4">
         {error && <div role="alert" className={ui.error}>{error}</div>}
         {savedMenus.length === 0 && <EmptyNote>保存されたメニューがありません。</EmptyNote>}
-        {savedMenus.map((m) => (
-          <MenuCard key={m.id} menu={m}>
-            <StartRecordButton menu={m} onClick={() => navigate(`${recordFromMenuPath(m.id)}${flowQuery}`)} />
-          </MenuCard>
+        {savedMenus.map((m, index) => (
+          <MenuCard
+            key={m.id}
+            menu={m}
+            defaultOpen={index === 0}
+            start={<StartRecordButton menu={m} onClick={() => navigate(`${recordFromMenuPath(m.id)}${flowQuery}`)} />}
+          />
         ))}
       </div>
     </PageContainer>

@@ -18,6 +18,19 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   )
 }
 
+// 折りたためるカードの見出し（履歴・メニュー）。親を relative にすると、その範囲のどこを押しても開閉する
+export function CollapseButton({ open, controls, onToggle, children }: { open: boolean; controls: string; onToggle: () => void; children: React.ReactNode }): JSX.Element {
+  return (
+    <button type="button" aria-expanded={open} aria-controls={controls} onClick={onToggle}
+      className="flex w-full items-center justify-between gap-2 rounded-md text-left after:absolute after:inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
+      {children}
+      <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-gray-300 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  )
+}
+
 // 見出しの付いた区画。aside には件数や開閉ボタンを置く
 export function SectionCard({ title, aside, children, className = '', label }: {
   title?: string

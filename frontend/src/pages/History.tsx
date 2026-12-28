@@ -7,7 +7,7 @@ import { ui } from '../styles/ui'
 import { useConfirm } from '../components/ConfirmDialog'
 import { ExerciseSummaryList, formatRecordDate, GroupTags, SummaryTiles } from '../components/record/RecordSummaryView'
 import { bestsOfSets } from '../utils/personalBest'
-import { EmptyNote, PageContainer, PageHeader } from '../components/Layout'
+import { CollapseButton, EmptyNote, PageContainer, PageHeader } from '../components/Layout'
 import { summarizeRecord } from '../utils/recordSummary'
 
 const pageSize = 20
@@ -22,13 +22,9 @@ function RecordCard({ record, open, onToggle, onDelete }: { record: RecordItem; 
     <article className={`${ui.card} !p-4 space-y-3`} aria-label={`${date}の記録`}>
       <div className="relative space-y-2">
         <h3 className="text-base font-semibold text-gray-100 sm:text-lg">
-          <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}
-            className="flex w-full items-center justify-between gap-2 rounded-md text-left after:absolute after:inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
+          <CollapseButton open={open} controls={bodyId} onToggle={onToggle}>
             <time dateTime={record.date}>{date}</time>
-            <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-gray-300 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          </CollapseButton>
         </h3>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <GroupTags groups={summary.groups} />
