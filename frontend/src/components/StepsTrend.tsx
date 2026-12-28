@@ -15,7 +15,7 @@ function rangeFor(period: Period, now: Date = new Date()): { from: string; to: s
 }
 
 // 歩数の推移（Google Healthから取り込んだ歩数と、消費カロリーの目安）。歩数を取り込んでいない人には表示しない
-export default function StepsTrend(): JSX.Element | null {
+export default function StepsTrend({ onAvailableChange }: { onAvailableChange?: (available: boolean) => void }): JSX.Element | null {
   const [period, setPeriod] = useState<Period>('1m')
   const [data, setData] = useState<StepStatistics | null>(null)
   const [everHadSteps, setEverHadSteps] = useState(false)
@@ -40,7 +40,9 @@ export default function StepsTrend(): JSX.Element | null {
   }, [period, synced])
 
   // 一度も歩数が見つからず、エラーもないときは、何も出さない（連携していない人の画面を散らかさない）
-  if (!everHadSteps && !error && (loading || (data !== null && data.days.length === 0))) return null
+  const hidden = !everHadSteps && !error && (loading || (data !== null && data.days.length === 0))
+  useEffect(() => { onAvailableChange?.(!hidden) }, [hidden, onAvailableChange])
+  if (hidden) return null
 
   const steps = (data?.days ?? []).map((day) => ({ x: day.date, y: day.steps }))
   const kcal = (data?.days ?? []).flatMap((day) => (day.estimatedCaloriesKcal === null ? [] : [{ x: day.date, y: day.estimatedCaloriesKcal }]))

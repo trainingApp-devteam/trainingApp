@@ -246,6 +246,10 @@ test('every screen keeps text readable against the dark background', async ({ pa
   await expectReadable(page, '身体測定(エラー)')
 
   await page.goto('/progress')
+  await expectReadable(page, '推移(まとめ)')
+  await page.getByRole('tab', { name: '部位別' }).click()
+  await expectReadable(page, '推移(部位別)')
+  await page.getByRole('tab', { name: '種目別' }).click()
   await expect(page.getByRole('img', { name: /最大重量の推移/ })).toBeVisible()
   await expectReadable(page, '種目別の推移')
 

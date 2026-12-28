@@ -71,7 +71,8 @@ test('login, body weight, menu auto-start, calorie estimate, and record editing'
 
   // 種目別の推移: 記録した種目の最大重量とトレーニング量（12回×40kg = 480kg）をグラフで確認できる
   await page.goto('/progress')
-  await expect(page.getByLabel('種目')).toHaveValue(String(bench.id))
+  await page.getByRole('tab', { name: '種目別' }).click()
+  await expect(page.getByLabel('種目', { exact: true })).toHaveValue(String(bench.id))
   await expect(page.getByRole('img', { name: /最大重量の推移/ })).toBeVisible()
   await expect(page.getByRole('figure', { name: 'トレーニング量の推移グラフ' })).toContainText('最新 480 kg')
 

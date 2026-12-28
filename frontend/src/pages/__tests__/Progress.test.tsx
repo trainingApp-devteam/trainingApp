@@ -23,6 +23,8 @@ function renderPage() {
   return render(<MemoryRouter><Progress /></MemoryRouter>)
 }
 
+const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }))
+
 describe('Progress page', () => {
   beforeEach(() => {
     vi.mocked(listRecordedExercises).mockReset().mockResolvedValue([
@@ -45,6 +47,7 @@ describe('Progress page', () => {
 
   test('shows max weight and volume for the most recently recorded exercise over 3 months', async () => {
     renderPage()
+    await openTab('種目別')
 
     expect(await screen.findByRole('img', { name: /最大重量の推移（2件）/ })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /トレーニング量の推移（2件）/ })).toBeInTheDocument()
@@ -59,6 +62,7 @@ describe('Progress page', () => {
   test('switches exercise and period', async () => {
     const user = userEvent.setup()
     renderPage()
+    await openTab('種目別')
     await screen.findByRole('img', { name: /最大重量/ })
 
     await user.selectOptions(screen.getByLabelText('種目'), 'トレッドミル（1回）')
@@ -72,9 +76,34 @@ describe('Progress page', () => {
   test('guides to recording when nothing has been recorded', async () => {
     vi.mocked(listRecordedExercises).mockResolvedValue([])
     renderPage()
+    await openTab('種目別')
 
     expect(await screen.findByText(/まだ記録がありません/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'トレーニングを記録' })).toHaveAttribute('href', '/record/select')
     expect(getExerciseProgress).not.toHaveBeenCalled()
+  })
+
+  test('splits the page into tabs and shows the summary first', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(screen.getByRole('tab', { name: 'まとめ' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('まとめ')
+    // 歩数を取り込んでいない人には、歩数のタブを出さない
+    expect(screen.queryByRole('tab', { name: '歩数' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: '部位別' }))
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('部位別')
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'まとめ' })).toHaveFocus()
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('まとめ')
+  })
+
+  test('adds the steps tab when steps have been imported', async () => {
+    vi.mocked(getStepStatistics).mockResolvedValue({ from: '2026-09-01', to: '2026-10-01', days: [{ date: '2026-10-01', steps: 8000, estimatedCaloriesKcal: null }], totalSteps: 8000, totalCaloriesKcal: null, rate: { metValue: 3.5, stepsPerMinute: 100 } })
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('tab', { name: '歩数' }))
+    expect(screen.getByRole('img', { name: /歩数の推移/ })).toBeInTheDocument()
   })
 })
