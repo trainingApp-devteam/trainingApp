@@ -73,6 +73,33 @@ class PeriodSummaryTest {
     }
 
     @Test
+    void summarizesAllTheRecordsWhenFromIsOmitted() throws Exception {
+        MockHttpSession session = login(createUser());
+        long bench = exerciseId("bench_press");
+        record(session, "2024-03-05", bench, List.of(set(1, 10, 100, "NORMAL")));
+        record(session, "2026-12-22", bench, List.of(set(1, 10, 100, "NORMAL")));
+        // to より後は含めない
+        record(session, "2026-12-30", bench, List.of(set(1, 10, 100, "NORMAL")));
+
+        mockMvc.perform(get("/api/v1/statistics/summary").param("to", "2026-12-29").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionCount").value(2))
+                .andExpect(jsonPath("$.volumeKg").value(2000.0))
+                .andExpect(jsonPath("$.from").value("2024-03-05"))
+                .andExpect(jsonPath("$.to").value("2026-12-29"));
+    }
+
+    @Test
+    void returnsNoStartDateForAllTimeWithoutRecords() throws Exception {
+        MockHttpSession session = login(createUser());
+
+        mockMvc.perform(get("/api/v1/statistics/summary").param("to", "2026-12-29").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionCount").value(0))
+                .andExpect(jsonPath("$.from").doesNotExist());
+    }
+
+    @Test
     void returnsZerosAndNoCaloriesForAPeriodWithoutRecords() throws Exception {
         MockHttpSession session = login(createUser());
 

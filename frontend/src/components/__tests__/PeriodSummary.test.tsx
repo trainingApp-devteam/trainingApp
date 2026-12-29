@@ -9,7 +9,7 @@ import { summaryRanges } from '../../utils/summaryPeriods'
 vi.mock('../../api/statistics', () => ({ getPeriodSummary: vi.fn() }))
 vi.mock('../../api/bodyMeasurements', () => ({ listMeasurementHistory: vi.fn() }))
 
-const summary = (from: string, to: string, extra: Record<string, unknown> = {}) => ({
+const summary = (from: string | null, to: string, extra: Record<string, unknown> = {}) => ({
   from, to, sessionCount: 0, trainingDays: 0, setCount: 0, volumeKg: 0, estimatedCaloriesKcal: null, hasUnestimatedSets: false, ...extra,
 })
 
@@ -56,7 +56,41 @@ describe('PeriodSummary', () => {
     expect(within(region).getByText('▼ -3回')).toBeInTheDocument()
     const { current, previous } = summaryRanges('thisMonth', new Date(2026, 11, 23))
     expect(getPeriodSummary).toHaveBeenCalledWith(current.from, current.to)
-    expect(getPeriodSummary).toHaveBeenCalledWith(previous.from, previous.to)
+    expect(getPeriodSummary).toHaveBeenCalledWith(previous!.from, previous!.to)
+  })
+
+  test('compares the last year with the year before it', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from, to, { sessionCount: from === '2025-12-24' ? 120 : 100 }))
+    render(<PeriodSummary />)
+    const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
+
+    await user.selectOptions(within(region).getByLabelText('まとめる期間'), '1年')
+
+    expect(await within(region).findByText('120回')).toBeInTheDocument()
+    expect(within(region).getByText('▲ +20回')).toBeInTheDocument()
+    expect(within(region).getByText('2025/12/24〜2026/12/23（▲▼は前の1年比）')).toBeInTheDocument()
+    expect(getPeriodSummary).toHaveBeenCalledWith('2024-12-24', '2025-12-23')
+  })
+
+  test('shows all the records without a comparison', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getPeriodSummary).mockImplementation(async (from, to) => summary(from ?? '2024-03-05', to, { sessionCount: from === null ? 300 : 1, estimatedCaloriesKcal: 100, stepCount: 52000, stepDays: 5, stepCaloriesKcal: 900 }))
+    vi.mocked(listMeasurementHistory).mockResolvedValue([
+      { id: '1', type: 'weight_kg', value: 75, measuredAt: new Date(2023, 0, 10, 7).toISOString(), date: '2023-01-10' },
+      { id: '2', type: 'weight_kg', value: 69.8, measuredAt: new Date(2026, 11, 23, 7).toISOString(), date: '2026-12-23' },
+    ])
+    render(<PeriodSummary />)
+    const region = await screen.findByRole('region', { name: '週次・月次のまとめ' })
+
+    await user.selectOptions(within(region).getByLabelText('まとめる期間'), '全期間')
+
+    expect(await within(region).findByText('300回')).toBeInTheDocument()
+    expect(within(region).getByText('2024/3/5〜2026/12/23')).toBeInTheDocument()
+    expect(within(region).getByText('75 kg → 69.8 kg')).toBeInTheDocument()
+    expect(within(region).queryByText(/▲|▼|±/)).not.toBeInTheDocument()
+    expect(getPeriodSummary).toHaveBeenLastCalledWith(null, '2026-12-23')
+    expect(listMeasurementHistory).toHaveBeenLastCalledWith('weight_kg', null)
   })
 
   test('shows the weight change from the first and the last weight of the period', async () => {
