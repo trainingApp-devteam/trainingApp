@@ -17,6 +17,11 @@ function difference(current: number | null, previous: number | null | undefined,
   return `${diff > 0 ? '▲ +' : '▼ -'}${text}${unit}`
 }
 
+// 総重量は、1万kg以上なら小数を省き、カードに収まる桁数にする
+function volumeText(volumeKg: number): string {
+  return volumeKg.toLocaleString('ja-JP', { maximumFractionDigits: volumeKg >= 10000 ? 0 : 1 })
+}
+
 // 「2026-12-28」を「12/28」にする
 function monthDay(date: string): string {
   const [, month, day] = date.split('-')
@@ -85,26 +90,28 @@ export default function PeriodSummary(): JSX.Element {
           </p>
           {empty && <p className="mb-3 text-gray-300">この期間の記録はありません。</p>}
           <dl className="grid grid-cols-2 gap-2">
-            <StatTile label="回数" value={`${data.current.sessionCount}回`}
+            <StatTile label="回数" value={data.current.sessionCount.toLocaleString('ja-JP')} unit="回"
               note={difference(data.current.sessionCount, data.previous?.sessionCount, '回')} />
-            <StatTile label="日数" value={`${data.current.trainingDays}日`}
+            <StatTile label="日数" value={data.current.trainingDays.toLocaleString('ja-JP')} unit="日"
               note={difference(data.current.trainingDays, data.previous?.trainingDays, '日')} />
-            <StatTile label="セット数" value={`${data.current.setCount}セット`}
+            <StatTile label="セット数" value={data.current.setCount.toLocaleString('ja-JP')} unit="セット"
               note={difference(data.current.setCount, data.previous?.setCount, 'セット')} />
-            <StatTile label="総重量" value={`${data.current.volumeKg.toLocaleString('ja-JP', { maximumFractionDigits: 1 })} kg`}
+            <StatTile label="総重量" value={volumeText(data.current.volumeKg)} unit="kg"
               note={difference(data.current.volumeKg, data.previous?.volumeKg, ' kg', 1)} />
             <StatTile label="消費（推定）"
-              value={data.current.estimatedCaloriesKcal === null ? '未計算' : `${Math.round(data.current.estimatedCaloriesKcal).toLocaleString('ja-JP')} kcal`}
+              value={data.current.estimatedCaloriesKcal === null ? '未計算' : Math.round(data.current.estimatedCaloriesKcal).toLocaleString('ja-JP')}
+              unit={data.current.estimatedCaloriesKcal === null ? undefined : 'kcal'}
               note={difference(
                 data.current.estimatedCaloriesKcal === null ? null : Math.round(data.current.estimatedCaloriesKcal),
                 data.previous?.estimatedCaloriesKcal == null ? null : Math.round(data.previous?.estimatedCaloriesKcal),
                 ' kcal')} />
             {hasSteps && (
               <>
-                <StatTile label="歩数" value={`${(data.current.stepCount ?? 0).toLocaleString('ja-JP')}歩`}
+                <StatTile label="歩数" value={(data.current.stepCount ?? 0).toLocaleString('ja-JP')} unit="歩"
                   note={difference(data.current.stepCount ?? 0, data.previous ? data.previous.stepCount ?? 0 : null, '歩')} />
                 <StatTile label="歩数の消費"
-                  value={data.current.stepCaloriesKcal == null ? '未計算' : `${Math.round(data.current.stepCaloriesKcal).toLocaleString('ja-JP')} kcal`}
+                  value={data.current.stepCaloriesKcal == null ? '未計算' : Math.round(data.current.stepCaloriesKcal).toLocaleString('ja-JP')}
+                  unit={data.current.stepCaloriesKcal == null ? undefined : 'kcal'}
                   note={difference(
                     data.current.stepCaloriesKcal == null ? null : Math.round(data.current.stepCaloriesKcal),
                     data.previous?.stepCaloriesKcal == null ? null : Math.round(data.previous?.stepCaloriesKcal),
@@ -112,7 +119,8 @@ export default function PeriodSummary(): JSX.Element {
               </>
             )}
             <StatTile label="体重の変化"
-              value={data.weight === null ? '-' : `${data.weight.changeKg > 0 ? '+' : ''}${data.weight.changeKg} kg`}
+              value={data.weight === null ? '-' : `${data.weight.changeKg > 0 ? '+' : ''}${data.weight.changeKg}`}
+              unit={data.weight === null ? undefined : 'kg'}
               note={data.weight === null ? '2回測ると表示' : `${data.weight.startKg} kg → ${data.weight.endKg} kg`} />
           </dl>
           {data.current.hasUnestimatedSets && <p className={`mt-3 ${ui.muted}`}>消費は推定できたセットの合計です。</p>}
