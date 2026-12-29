@@ -257,6 +257,7 @@ MCPエンドポイント `POST /mcp/{鍵}`（`/api/v1`の外。`docs/openapi.yam
 - メソッド: `initialize`、`ping`、`tools/list`、`tools/call`。`id`の無い通知は本文なしの`202`。その他は JSON-RPC エラー`-32601`。
 - ツール:
   - `record_workout`（書き込み）: `date`（`YYYY-MM-DD`、省略で日本時間の今日、未来は不可）、`note`、`newSession`、`exercises[{exercise, sets[{weightKg, reps|minutes, count, rpe}], note}]`。`count`は同じ内容のセット数（「×3セット」）。種目名は標準種目に当てる（表記ゆれ・ひらがな・よく使う呼び名・一意な部分一致）。決まらない種目が1つでもあれば何も保存せず候補を返す。回数の種目に`minutes`、時間の種目に`reps`を渡すと保存しない。同じ日の記録があれば最新の記録の末尾に種目を足し（`note`は記録のメモに追記）、無ければ新しい記録を作る。消費カロリーは画面と同じく、最新の体重（身体測定）とRPE（省略時6）でサーバーが推定する。体重が未登録なら推定せずに記録し、その旨を返す。
+  - `record_body_measurements`（書き込み）: `measurements[{date, time, weightKg, bodyFatPct}]`（1〜200件、日本時間）。`weightKg`と`bodyFatPct`はどちらかが必須。`time`を省くと今日なら現在の時刻、過去の日は正午。範囲外の値や未来の日付が1件でもあれば何も保存しない。同じ項目の同じ分（`time`省略時は同じ日の同じ値）が登録済みなら飛ばし、違う値でも上書きせずに結果で知らせる。
   - `list_exercises`（読み取り）: 標準種目と部位・記録の仕方（回数/時間）。
   - `list_recent_workouts`（読み取り）: 最近の記録（`limit`1〜10、省略5）。
 - 入力の誤りはツールの結果（`isError: true`）の文章で返し、Claudeが利用者に聞き直せるようにする。

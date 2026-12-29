@@ -35,7 +35,7 @@ public class McpController {
     static final String LATEST_PROTOCOL = "2025-06-18";
     private static final Set<String> PROTOCOLS = Set.of("2025-06-18", "2025-03-26", "2024-11-05");
     private static final String INSTRUCTIONS = """
-            TrainingApp（筋トレ記録アプリ）に、利用者がチャットで伝えたトレーニングを記録します。
+            TrainingApp（筋トレ記録アプリ）に、利用者がチャットで伝えたトレーニングと体重・体脂肪率を記録します。
             「ベンチプレス 60kg×10回×3セット」は exercise=ベンチプレス, sets=[{weightKg:60, reps:10, count:3}] にします。
             セットごとに重さや回数が違えば、sets に1件ずつ並べます。自重なら weightKg を省きます。
             有酸素マシン（トレッドミル等）とストレッチは reps ではなく minutes で指定します。
@@ -44,22 +44,27 @@ public class McpController {
             「背筋 腹斜筋」のように種目名と部位を並べたものは、種目名（背筋→背筋台）で記録し、部位を note に書きます。
             種目は標準種目だけです。迷ったら list_exercises で確かめ、当てはまらなければ利用者に聞いてください。
             日付を言われなければ省略します（日本時間の今日）。「昨日」などは日付にして渡します。
-            記録したら、結果の内容を利用者に短く伝えます。""";
+            記録したら、結果の内容を利用者に短く伝えます。
+            体重・体脂肪率は record_body_measurements で記録します。体重計アプリの画面の画像が送られたら、
+            日付・時刻・体重・体脂肪率を読み取り、まとめて1回で渡します。年が画面から分からなければ利用者に聞きます。
+            筋肉量など、それ以外の項目は記録できません。""";
 
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbc;
     private final ConnectorRecorder recorder;
+    private final ConnectorBodyRecorder bodyRecorder;
     private final TrainingSessionController sessions;
     private final ZoneId zone;
     private final String version;
 
     public McpController(ObjectMapper objectMapper, JdbcTemplate jdbc, ConnectorRecorder recorder,
-            TrainingSessionController sessions,
+            ConnectorBodyRecorder bodyRecorder, TrainingSessionController sessions,
             @Value("${trainingapp.connector.time-zone:Asia/Tokyo}") String zone,
             @Value("${trainingapp.connector.version:1.0.0}") String version) {
         this.objectMapper = objectMapper;
         this.jdbc = jdbc;
         this.recorder = recorder;
+        this.bodyRecorder = bodyRecorder;
         this.sessions = sessions;
         this.zone = ZoneId.of(zone);
         this.version = version;
@@ -163,6 +168,23 @@ public class McpController {
                 "利用者が伝えた種目・重さ・回数（または時間）・セット数をTrainingAppに記録する。"
                         + "同じ日の記録があればその末尾に足す。種目名が標準種目に当たらなければ何も保存せず候補を返す。",
                 recordSchema, false));
+        Map<String, Object> measurement = new LinkedHashMap<>();
+        measurement.put("type", "object");
+        measurement.put("properties", Map.of(
+                "date", Map.of("type", "string", "format", "date", "description", "測定日 YYYY-MM-DD（日本時間）"),
+                "time", Map.of("type", "string", "description", "測定時刻 HH:mm（日本時間）。分からなければ省く"),
+                "weightKg", Map.of("type", "number", "description", "体重(kg)"),
+                "bodyFatPct", Map.of("type", "number", "description", "体脂肪率(%)")));
+        measurement.put("required", List.of("date"));
+        measurement.put("additionalProperties", false);
+        tools.add(tool("record_body_measurements", "体重・体脂肪率を記録する",
+                "体重と体脂肪率をTrainingAppの身体測定に記録する。複数の日時をまとめて渡せる。"
+                        + "同じ日時に登録済みの測定は二重に登録せず、上書きもしない。",
+                Map.of("type", "object",
+                        "properties", Map.of("measurements", Map.of("type", "array", "minItems", 1,
+                                "maxItems", ConnectorBodyRecorder.MAX_MEASUREMENTS, "items", measurement)),
+                        "required", List.of("measurements"),
+                        "additionalProperties", false), false));
         tools.add(tool("list_exercises", "種目の一覧",
                 "記録できる標準種目の一覧（部位、回数か時間か）を返す。",
                 Map.of("type", "object", "properties", Map.of(), "additionalProperties", false), true));
@@ -192,6 +214,7 @@ public class McpController {
         try {
             return switch (name) {
                 case "record_workout" -> text(recordWorkout(userId, arguments), false);
+                case "record_body_measurements" -> text(recordBodyMeasurements(userId, arguments), false);
                 case "list_exercises" -> text(listExercises(), false);
                 case "list_recent_workouts" -> text(listRecent(userId, arguments), false);
                 default -> text("不明なツールです: " + name, true);
@@ -252,6 +275,24 @@ public class McpController {
         }
         if (outcome.caloriesSkippedForWeight()) {
             text.append("体重が未登録のため、消費カロリーは推定していません（アプリの身体測定で体重を登録すると推定されます）。\n");
+        }
+        return text.toString().trim();
+    }
+
+    private String recordBodyMeasurements(long userId, JsonNode arguments) {
+        if (!(objectMapper.convertValue(arguments.path("measurements"), Object.class) instanceof List<?> list)) {
+            throw new ConnectorRecorder.InputProblem("measurements を指定してください。");
+        }
+        ConnectorBodyRecorder.Outcome outcome = bodyRecorder.record(userId, list, zone);
+        StringBuilder text = new StringBuilder();
+        text.append(outcome.first()).append(" 〜 ").append(outcome.last())
+                .append(" の測定値を ").append(outcome.added()).append(" 件登録しました。\n");
+        if (outcome.alreadyRecorded() > 0) {
+            text.append("登録済みの ").append(outcome.alreadyRecorded()).append(" 件は飛ばしました。\n");
+        }
+        if (!outcome.conflicts().isEmpty()) {
+            text.append("同じ日時に違う値があるため登録していません（直すときはアプリの身体測定で編集します）:\n");
+            outcome.conflicts().forEach(conflict -> text.append("- ").append(conflict).append("\n"));
         }
         return text.toString().trim();
     }

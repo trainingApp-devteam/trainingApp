@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react"
-import { BodyMeasurement, createBodyMeasurement, deleteBodyMeasurement, listBodyMeasurements, listMeasurementHistory, MeasurementType, updateBodyMeasurement } from '../api/bodyMeasurements'
+import { BodyMeasurement, createBodyMeasurement, deleteBodyMeasurement, listAllBodyMeasurements, listMeasurementHistory, MeasurementType, updateBodyMeasurement } from '../api/bodyMeasurements'
 import ChartTabs from '../components/ChartTabs'
 import LineChart from '../components/LineChart'
 import { TabItem, TabPanel, Tabs } from '../components/Tabs'
@@ -314,7 +314,7 @@ export default function Body(): JSX.Element {
 
   async function refresh() {
     setLoading(true)
-    try { setItems(groupMeasurements(await listBodyMeasurements())); setError(null) }
+    try { setItems(groupMeasurements(await listAllBodyMeasurements())); setError(null) }
     catch (e) { setError(e instanceof Error ? e.message : '測定データを取得できませんでした') }
     finally { setLoading(false) }
   }

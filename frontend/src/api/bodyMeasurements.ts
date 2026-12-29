@@ -17,6 +17,23 @@ export async function listBodyMeasurements(): Promise<BodyMeasurement[]> {
   }))
 }
 
+// 身体測定の履歴の一覧用。全件を取得する（新しい順）
+export async function listAllBodyMeasurements(): Promise<BodyMeasurement[]> {
+  const values: BodyMeasurement[] = []
+  for (let page = 0; ; page++) {
+    const result = await apiRequest<HistoryPage>(`/body-measurements?page=${page}&size=100`)
+    result.content.forEach((item) => values.push({
+      id: String(item.id),
+      measuredAt: item.measuredAt,
+      date: localDateString(new Date(item.measuredAt)),
+      type: item.measurementTypeCode,
+      value: item.value,
+    }))
+    if (page + 1 >= (result.totalPages ?? 1) || result.content.length === 0) break
+  }
+  return values
+}
+
 // measuredAt はISO日時（UTC）。画面ではローカル時刻で入力・表示する
 export function createBodyMeasurement(measuredAt: string, type: MeasurementType, value: number): Promise<unknown> {
   return apiRequest('/body-measurements', {

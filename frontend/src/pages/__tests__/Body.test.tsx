@@ -2,14 +2,14 @@ import React from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BodyPage from '../Body'
-import { createBodyMeasurement, deleteBodyMeasurement, listBodyMeasurements, listMeasurementHistory, updateBodyMeasurement } from '../../api/bodyMeasurements'
+import { createBodyMeasurement, deleteBodyMeasurement, listAllBodyMeasurements, listMeasurementHistory, updateBodyMeasurement } from '../../api/bodyMeasurements'
 import { getCurrentAccount, updateAccount } from '../../api/auth'
 import { notifyAuthChanged } from '../../api/authEvents'
 import { AuthProvider } from '../../auth/AuthContext'
 import { formatDateTime } from '../../utils/date'
 
 vi.mock('../../api/bodyMeasurements', () => ({
-  listBodyMeasurements: vi.fn(),
+  listAllBodyMeasurements: vi.fn(),
   createBodyMeasurement: vi.fn(async () => ({})),
   deleteBodyMeasurement: vi.fn(async () => undefined),
   updateBodyMeasurement: vi.fn(async () => ({})),
@@ -31,7 +31,7 @@ const row = (id: string, type: 'height_cm' | 'weight_kg' | 'body_fat_pct' | 'wai
 
 describe('Body page', () => {
   beforeEach(() => {
-    vi.mocked(listBodyMeasurements).mockReset().mockResolvedValue([])
+    vi.mocked(listAllBodyMeasurements).mockReset().mockResolvedValue([])
     vi.mocked(createBodyMeasurement).mockClear()
     vi.mocked(deleteBodyMeasurement).mockClear()
     vi.mocked(updateBodyMeasurement).mockReset().mockResolvedValue({})
@@ -160,7 +160,7 @@ describe('Body page', () => {
   })
 
   test('lists measurements newest first with the date and time, grouped by measurement time', async () => {
-    vi.mocked(listBodyMeasurements).mockResolvedValue([
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([
       row('1', 'weight_kg', 70, at(1, 8)),
       row('2', 'weight_kg', 66.4, at(15, 21)),
       row('3', 'body_fat_pct', 18.2, at(15, 21)),
@@ -177,7 +177,7 @@ describe('Body page', () => {
   })
 
   test('shows the waist and the arm in a row only when they are registered', async () => {
-    vi.mocked(listBodyMeasurements).mockResolvedValue([
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([
       row('1', 'weight_kg', 70, at(1, 8)),
       row('2', 'weight_kg', 66.4, at(15, 21)),
       row('3', 'waist_cm', 80.5, at(15, 21)),
@@ -212,7 +212,7 @@ describe('Body page', () => {
 
   test('deletes every value saved at that measurement time after confirmation', async () => {
     const user = userEvent.setup()
-    vi.mocked(listBodyMeasurements).mockResolvedValue([
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([
       row('2', 'weight_kg', 66.4, at(15, 21)),
       row('3', 'body_fat_pct', 18.2, at(15, 21)),
     ])
@@ -280,7 +280,7 @@ describe('Body page', () => {
 
   test('edits the time and the values of a row, then refreshes the list and the charts', async () => {
     const user = userEvent.setup()
-    vi.mocked(listBodyMeasurements)
+    vi.mocked(listAllBodyMeasurements)
       .mockResolvedValueOnce([row('2', 'weight_kg', 66.4, at(15, 21)), row('3', 'body_fat_pct', 18.2, at(15, 21))])
       .mockResolvedValueOnce([row('2', 'weight_kg', 65.2, at(16, 7)), row('3', 'body_fat_pct', 17.9, at(16, 7))])
     render(<Body />)
@@ -313,7 +313,7 @@ describe('Body page', () => {
 
   test('adds a value that was not registered yet at the same measurement time', async () => {
     const user = userEvent.setup()
-    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21))])
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21))])
     render(<Body />)
     await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
@@ -329,7 +329,7 @@ describe('Body page', () => {
 
   test('does not save an edit that empties a registered value', async () => {
     const user = userEvent.setup()
-    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21)), row('3', 'body_fat_pct', 18.2, at(15, 21))])
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21)), row('3', 'body_fat_pct', 18.2, at(15, 21))])
     render(<Body />)
     await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
@@ -346,7 +346,7 @@ describe('Body page', () => {
 
   test('shows the server validation error in the edit form and keeps the form open', async () => {
     const user = userEvent.setup()
-    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21))])
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 66.4, at(15, 21))])
     vi.mocked(updateBodyMeasurement).mockRejectedValueOnce(new Error('入力内容を確認してください。'))
     render(<Body />)
     await openTab('表示')
@@ -373,7 +373,7 @@ describe('Body page', () => {
   })
 
   test('shows five measurements at first and more on request', async () => {
-    vi.mocked(listBodyMeasurements).mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map((day) => row(String(day), 'weight_kg', 60 + day, at(day, 8))))
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map((day) => row(String(day), 'weight_kg', 60 + day, at(day, 8))))
     render(<Body />)
     await openTab('表示')
     const history = await screen.findByRole('region', { name: '履歴' })
@@ -385,7 +385,7 @@ describe('Body page', () => {
 
   test('shows the BMI from the latest weight and the height, and the difference to the target weight', async () => {
     vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170, targetWeightKg: 65 })
-    vi.mocked(listBodyMeasurements).mockResolvedValue([
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([
       row('1', 'weight_kg', 70, at(1, 8)),
       row('2', 'weight_kg', 68, at(15, 8)),
     ])
@@ -401,7 +401,7 @@ describe('Body page', () => {
 
   test('shows the goal as reached when the latest weight equals the target', async () => {
     vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170, targetWeightKg: 68 })
-    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
     render(<Body />)
 
     await openTab('表示')
@@ -411,7 +411,7 @@ describe('Body page', () => {
 
   test('explains what is missing when the height or the weight is not registered', async () => {
     vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: null, targetWeightKg: null })
-    vi.mocked(listBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([row('2', 'weight_kg', 68, at(15, 8))])
     const { unmount } = render(<Body />)
     await openTab('表示')
     const goal = await screen.findByRole('region', { name: 'BMI・目標体重' })
@@ -420,7 +420,7 @@ describe('Body page', () => {
     unmount()
 
     vi.mocked(getCurrentAccount).mockResolvedValue({ ...member, heightCm: 170 })
-    vi.mocked(listBodyMeasurements).mockResolvedValue([])
+    vi.mocked(listAllBodyMeasurements).mockResolvedValue([])
     render(<Body />)
     await openTab('表示')
     const noWeight = await screen.findByRole('region', { name: 'BMI・目標体重' })

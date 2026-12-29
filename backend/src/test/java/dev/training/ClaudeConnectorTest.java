@@ -115,7 +115,7 @@ class ClaudeConnectorTest {
 
         JsonNode tools = body(mcp(url, rpc("tools/list", Map.of())));
         List<String> names = tools.at("/result/tools").findValuesAsText("name");
-        assertTrue(names.containsAll(List.of("record_workout", "list_exercises", "list_recent_workouts")), names.toString());
+        assertTrue(names.containsAll(List.of("record_workout", "record_body_measurements", "list_exercises", "list_recent_workouts")), names.toString());
 
         JsonNode exercises = body(mcp(url, call("list_exercises", Map.of())));
         assertTrue(exercises.at("/result/content/0/text").asText().contains("ベンチプレス"));
@@ -243,6 +243,47 @@ class ClaudeConnectorTest {
         assertFalse(result.at("/result/isError").asBoolean(), result.toString());
         String text = result.at("/result/content/0/text").asText();
         assertTrue(text.contains("トランクローテーション: 11.3kg×40回"), text);
+    }
+
+    @Test
+    void recordsBodyMeasurementsOnceInJapanTime() throws Exception {
+        String url = issue(login(owner));
+        Map<String, Object> arguments = Map.of("measurements", List.of(
+                Map.of("date", "2025-07-10", "time", "06:23", "weightKg", 70.1, "bodyFatPct", 20.2),
+                Map.of("date", "2025-07-10", "time", "06:26", "weightKg", 70.1, "bodyFatPct", 20.0)));
+        JsonNode first = body(mcp(url, call("record_body_measurements", arguments)));
+        assertFalse(first.at("/result/isError").asBoolean(), first.toString());
+        assertTrue(first.at("/result/content/0/text").asText().contains("4 件登録"), first.toString());
+
+        // 同じ内容を送り直しても二重にならず、同じ日時の違う値は上書きしない
+        String again = body(mcp(url, call("record_body_measurements", arguments))).at("/result/content/0/text").asText();
+        assertTrue(again.contains("0 件登録") && again.contains("登録済みの 4 件"), again);
+        String conflict = body(mcp(url, call("record_body_measurements", Map.of("measurements", List.of(
+                Map.of("date", "2025-07-10", "time", "06:23", "weightKg", 71))))))
+                .at("/result/content/0/text").asText();
+        assertTrue(conflict.contains("登録済み 70.1 / 今回 71"), conflict);
+
+        assertEquals(4, countMeasurements(owner));
+        assertEquals(0, countMeasurements(other));
+        // 06:23（日本時間）はUTCの前日21:23
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM body_measurements bm JOIN users u ON u.id = bm.user_id "
+                + "WHERE u.username = ? AND bm.measured_at = ?", Integer.class, owner,
+                java.sql.Timestamp.from(java.time.Instant.parse("2025-07-09T21:23:00Z"))));
+    }
+
+    @Test
+    void savesNoBodyMeasurementWhenOneIsInvalid() throws Exception {
+        String url = issue(login(owner));
+        JsonNode result = body(mcp(url, call("record_body_measurements", Map.of("measurements", List.of(
+                Map.of("date", "2025-07-11", "weightKg", 70.2),
+                Map.of("date", "2025-07-12", "weightKg", 9999))))));
+        assertTrue(result.at("/result/isError").asBoolean(), result.toString());
+        assertEquals(0, countMeasurements(owner));
+    }
+
+    private int countMeasurements(String username) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM body_measurements bm JOIN users u ON u.id = bm.user_id WHERE u.username = ?",
+                Integer.class, username);
     }
 
     @Test
