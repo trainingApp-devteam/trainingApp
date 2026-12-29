@@ -33,7 +33,8 @@ export type CategoryStat = {
 
 // 期間のまとめ。体重の変化は含めない（端末のタイムゾーンで期間を決めるため、画面が身体測定から求める）
 export type PeriodSummary = {
-  from: string
+  // 全期間は、記録か歩数のある最初の日（どちらもなければ null）
+  from: string | null
   to: string
   // 記録（セッション）の数。同じ日に2回記録した場合は2回と数える
   sessionCount: number
@@ -70,9 +71,9 @@ export function getStepStatistics(from: string, to: string): Promise<StepStatist
   return apiRequest<StepStatistics>(`/statistics/steps?${params.toString()}`)
 }
 
-// from / to は 'YYYY-MM-DD'（ローカル日付、両端を含む）
-export function getPeriodSummary(from: string, to: string): Promise<PeriodSummary> {
-  const params = new URLSearchParams({ from, to })
+// from / to は 'YYYY-MM-DD'（ローカル日付、両端を含む）。from が null なら全期間
+export function getPeriodSummary(from: string | null, to: string): Promise<PeriodSummary> {
+  const params = new URLSearchParams(from ? { from, to } : { to })
   return apiRequest<PeriodSummary>(`/statistics/summary?${params.toString()}`)
 }
 
