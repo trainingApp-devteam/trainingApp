@@ -98,6 +98,60 @@ class PersistentSessionTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void logsInAgainWithTheDeviceKeyWhenTheSessionIsLost() throws Exception {
+        username = "resume" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.update("INSERT INTO users (username, password_hash, role, status) VALUES (?, ?, 'USER', 'ACTIVE')",
+                username, passwordEncoder.encode(PASSWORD));
+
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("username", username, "password", PASSWORD))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String token = objectMapper.readTree(login.getResponse().getContentAsString()).get("rememberToken").asText();
+        String body = objectMapper.writeValueAsString(Map.of("token", token));
+
+        // セッションもCookieも失われた状態
+        jdbc.update("DELETE FROM spring_session WHERE principal_name = ?", username);
+        MvcResult resumed = mockMvc.perform(post("/api/v1/auth/resume").with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(username))
+                .andReturn();
+        Cookie session = resumed.getResponse().getCookie("SESSION");
+        assertNotNull(session);
+        mockMvc.perform(get("/api/v1/auth/me").cookie(session))
+                .andExpect(status().isOk());
+
+        // ログアウトすると鍵も使えなくなる
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(session).with(csrf()))
+                .andExpect(status().is2xxSuccessful());
+        mockMvc.perform(post("/api/v1/auth/resume").with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsAnExpiredDeviceKey() throws Exception {
+        username = "expired" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.update("INSERT INTO users (username, password_hash, role, status) VALUES (?, ?, 'USER', 'ACTIVE')",
+                username, passwordEncoder.encode(PASSWORD));
+
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("username", username, "password", PASSWORD))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String token = objectMapper.readTree(login.getResponse().getContentAsString()).get("rememberToken").asText();
+        jdbc.update("UPDATE remember_tokens SET expires_at = TIMESTAMP '2000-01-01 00:00:00' "
+                + "WHERE user_id = (SELECT id FROM users WHERE username = ?)", username);
+
+        mockMvc.perform(post("/api/v1/auth/resume").with(csrf()).contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("token", token))))
+                .andExpect(status().isUnauthorized());
+    }
+
     private int sessionRows() {
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM spring_session WHERE principal_name = ?", Integer.class, username);
         return count == null ? 0 : count;

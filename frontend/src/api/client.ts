@@ -1,4 +1,5 @@
-import { ApiError } from './errors'
+import { ApiError, isServerUnavailable } from './errors'
+import { clearRememberToken, getRememberToken } from './remember'
 
 // background は、画面の裏で行う通信。時間がかかっても、起動待ちの帯を出さない
 type RequestOptions = RequestInit & { csrf?: boolean; background?: boolean }
@@ -85,7 +86,28 @@ async function request(url: string, init: RequestInit): Promise<Response> {
   }
 }
 
-async function sendApiRequest<T>(path: string, options: RequestOptions): Promise<T> {
+// これらの401はログインの失敗そのものなので、ログインし直さない
+const NO_RESUME_PATHS = ['/auth/login', '/auth/resume', '/invitations/accept']
+
+let resumeRequest: Promise<boolean> | null = null
+
+// セッションが失われていたら、端末の鍵でログインし直す。同時に呼ばれても1回だけ送る
+function resumeSession(): Promise<boolean> {
+  const token = getRememberToken()
+  if (!token) return Promise.resolve(false)
+  resumeRequest ??= sendApiRequest<unknown>('/auth/resume', { method: 'POST', body: JSON.stringify({ token }) })
+    .then(() => true)
+    .catch((error) => {
+      // サーバーが答えられないだけなら、鍵は残して、未ログインとも判断しない
+      if (isServerUnavailable(error)) throw error
+      if (error instanceof ApiError && error.status === 401) clearRememberToken()
+      return false
+    })
+    .finally(() => { resumeRequest = null })
+  return resumeRequest
+}
+
+async function sendApiRequest<T>(path: string, options: RequestOptions, retried = false): Promise<T> {
   const { csrf, background: _background, headers: suppliedHeaders, ...init } = options
   const method = (init.method || 'GET').toUpperCase()
   const needsCsrf = csrf ?? !['GET', 'HEAD', 'OPTIONS'].includes(method)
@@ -99,6 +121,10 @@ async function sendApiRequest<T>(path: string, options: RequestOptions): Promise
   }
 
   const response = await request(`${API_BASE}${path}`, { ...init, method, headers, credentials: 'include' })
+  // 401の要求はサーバーで実行されていないので、ログインし直せたら同じ内容を送り直せる
+  if (response.status === 401 && !retried && !NO_RESUME_PATHS.includes(path) && await resumeSession()) {
+    return sendApiRequest<T>(path, options, true)
+  }
   await throwIfFailed(response)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
@@ -107,7 +133,9 @@ async function sendApiRequest<T>(path: string, options: RequestOptions): Promise
 // CSVなどのファイルを取得してBlobで返す（GETのみ。別ドメインでもセッションクッキーを送る）
 export function apiDownload(path: string): Promise<Blob> {
   return tracked(async () => {
-    const response = await request(`${API_BASE}${path}`, { method: 'GET', credentials: 'include' })
+    const send = () => request(`${API_BASE}${path}`, { method: 'GET', credentials: 'include' })
+    let response = await send()
+    if (response.status === 401 && await resumeSession()) response = await send()
     await throwIfFailed(response)
     return response.blob()
   })

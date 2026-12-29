@@ -92,3 +92,50 @@ describe('apiRequest', () => {
     await expect(apiRequest('/routines', { method: 'POST', body: '{}' })).rejects.toThrow('CSRFトークンを取得できませんでした')
   })
 })
+describe('セッションが失われたとき', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.cookie = 'XSRF-TOKEN=t; path=/'
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  function server(resumeStatus: number) {
+    let loggedIn = false
+    return vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url === '/api/v1/auth/csrf') return new Response(null, { status: 204 })
+      if (url === '/api/v1/auth/resume') {
+        loggedIn = resumeStatus === 200
+        return jsonResponse({}, resumeStatus)
+      }
+      return loggedIn ? jsonResponse({ id: 1 }) : jsonResponse({ message: 'ログインしてください。' }, 401)
+    })
+  }
+
+  test('端末の鍵でログインし直して、同じ要求を送り直す', async () => {
+    localStorage.setItem('trainingapp:remember', 'key')
+    const fetchMock = server(200)
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(Promise.all([apiRequest('/auth/me'), apiRequest('/routines')])).resolves.toEqual([{ id: 1 }, { id: 1 }])
+
+    const resumes = fetchMock.mock.calls.filter((call) => call[0] === '/api/v1/auth/resume')
+    expect(resumes).toHaveLength(1)
+    expect((resumes[0][1] as RequestInit).body).toBe(JSON.stringify({ token: 'key' }))
+  })
+
+  test('鍵が使えなければ、消して未ログインのままにする', async () => {
+    localStorage.setItem('trainingapp:remember', 'old')
+    vi.stubGlobal('fetch', server(401))
+
+    await expect(apiRequest('/auth/me')).rejects.toMatchObject({ status: 401 })
+    expect(localStorage.getItem('trainingapp:remember')).toBeNull()
+  })
+
+  test('サーバーが答えられないあいだは、鍵を残す', async () => {
+    localStorage.setItem('trainingapp:remember', 'key')
+    vi.stubGlobal('fetch', server(503))
+
+    await expect(apiRequest('/auth/me')).rejects.toMatchObject({ status: 503 })
+    expect(localStorage.getItem('trainingapp:remember')).toBe('key')
+  })
+})
