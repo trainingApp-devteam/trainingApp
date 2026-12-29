@@ -302,7 +302,7 @@ function ClaudeConnectorForm(): JSX.Element {
     <section className={`${ui.card} !p-4`} aria-labelledby="account-connector-heading">
       <h3 id="account-connector-heading" className={ui.cardTitle}>Claudeから記録する</h3>
       <p className={`mb-3 ${ui.muted}`}>
-        URLをClaudeのカスタムコネクタに登録すると、チャットに「ベンチプレス 60kg×10回×3セット」のように書くだけで記録できます。
+        URLをClaudeのカスタムコネクタに登録すると、チャットに「ベンチプレス 60kg×10回×3セット」のように書くだけで記録できます。体重計アプリの画面の画像を送れば、体重・体脂肪率も登録できます。
         URLを知っている人は誰でもあなたの記録を書き込めるため、人に見せないでください。
       </p>
       {status?.issued && !url && (
