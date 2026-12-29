@@ -2,12 +2,17 @@ package dev.training.web;
 
 import dev.training.health.HealthConnectionService;
 import dev.training.security.LoginRateLimiter;
+import dev.training.security.RememberTokens;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -16,6 +21,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -33,19 +40,29 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+    // このセッションにログインした端末の鍵のハッシュ。ログアウトやパスワード変更で使う
+    private static final String REMEMBER_HASH = "rememberTokenHash";
+
     private final AuthenticationManager authenticationManager;
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
     private final LoginRateLimiter loginRateLimiter;
     private final HealthConnectionService healthConnections;
 
+    private final RememberTokens rememberTokens;
+    private final UserDetailsService userDetailsService;
+
     public AuthController(AuthenticationManager authenticationManager, JdbcTemplate jdbc, PasswordEncoder passwordEncoder,
-            LoginRateLimiter loginRateLimiter, HealthConnectionService healthConnections) {
+            LoginRateLimiter loginRateLimiter, HealthConnectionService healthConnections, RememberTokens rememberTokens,
+            UserDetailsService userDetailsService) {
         this.authenticationManager = authenticationManager;
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.loginRateLimiter = loginRateLimiter;
         this.healthConnections = healthConnections;
+        this.rememberTokens = rememberTokens;
+        this.userDetailsService = userDetailsService;
     }
 
     @GetMapping("/csrf")
@@ -76,19 +93,45 @@ public class AuthController {
             Authentication authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(normalizedUser, pass));
             loginRateLimiter.recordSuccess(normalizedUser);
-            SecurityContext context = SecurityContextHolder.createEmptyContext();
-            context.setAuthentication(authentication);
-            SecurityContextHolder.setContext(context);
-            if (request.getSession(false) != null) {
-                request.changeSessionId();
-            }
-            HttpSession session = request.getSession(true);
-            session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
-            return currentAccount(authentication.getName());
+            HttpSession session = startSession(authentication, request);
+            Map<String, Object> account = currentAccount(authentication.getName());
+            RememberTokens.Issued issued = rememberTokens.issue((long) account.get("id"));
+            session.setAttribute(REMEMBER_HASH, issued.hash());
+            account.put("rememberToken", issued.token());
+            return account;
         } catch (AuthenticationException exception) {
             loginRateLimiter.recordFailure(normalizedUser, clientIp);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_FAILED", "ユーザー名またはパスワードが正しくありません。", null);
         }
+    }
+
+    // セッションのCookieが失われたときに、端末の鍵でログインし直す
+    @PostMapping("/resume")
+    Map<String, Object> resume(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        String token = body.get("token") instanceof String value ? value : "";
+        String username = rememberTokens.username(token).orElseThrow(() -> new ApiException(
+                HttpStatus.UNAUTHORIZED, "REMEMBER_TOKEN_INVALID", "もう一度ログインしてください。", null));
+        // 原因を調べるための記録。Cookieの値や利用者は書かない
+        boolean cookieSent = request.getCookies() != null
+                && Arrays.stream(request.getCookies()).map(Cookie::getName).anyMatch("SESSION"::equals);
+        log.info("端末の鍵でログインし直しました（セッションのCookie: {}）", cookieSent ? "届いたがサーバーにセッションが無い" : "届いていない");
+        UserDetails user = userDetailsService.loadUserByUsername(username);
+        HttpSession session = startSession(
+                UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()), request);
+        session.setAttribute(REMEMBER_HASH, RememberTokens.hash(token));
+        return currentAccount(username);
+    }
+
+    private HttpSession startSession(Authentication authentication, HttpServletRequest request) {
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        if (request.getSession(false) != null) {
+            request.changeSessionId();
+        }
+        HttpSession session = request.getSession(true);
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+        return session;
     }
 
     @PostMapping("/logout")
@@ -96,6 +139,9 @@ public class AuthController {
         SecurityContextHolder.clearContext();
         HttpSession session = request.getSession(false);
         if (session != null) {
+            if (session.getAttribute(REMEMBER_HASH) instanceof String hash) {
+                rememberTokens.delete(hash);
+            }
             session.invalidate();
         }
         return ResponseEntity.noContent().build();
@@ -179,6 +225,9 @@ public class AuthController {
                 passwordEncoder.encode(newPassword), userId);
         jdbc.update("INSERT INTO audit_events (actor_user_id, action, target_type, target_id) VALUES (?, 'PASSWORD_CHANGED', 'USER', ?)",
                 userId, userId);
+        HttpSession session = request.getSession(false);
+        rememberTokens.deleteOthers(userId,
+                session != null && session.getAttribute(REMEMBER_HASH) instanceof String hash ? hash : null);
         request.changeSessionId();
         return ResponseEntity.noContent().build();
     }
@@ -234,6 +283,7 @@ public class AuthController {
         jdbc.update("UPDATE invitations SET requested_user_id = NULL WHERE requested_user_id = ?", userId);
         // Claudeコネクタの鍵（秘密のURL）
         jdbc.update("DELETE FROM connector_tokens WHERE user_id = ?", userId);
+        rememberTokens.deleteAll(userId);
         // 監査ログのうち本人が操作したものだけ削除する（管理者が本人に対して行った操作の記録は残す）
         jdbc.update("DELETE FROM audit_events WHERE actor_user_id = ?", userId);
         jdbc.update("DELETE FROM users WHERE id = ?", userId);

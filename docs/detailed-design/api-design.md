@@ -40,6 +40,7 @@
 | Method | Path | 認証/権限 | 用途 |
 | --- | --- | --- | --- |
 | `POST` | `/auth/login` | 公開 | ユーザー名・パスワードでログイン |
+| `POST` | `/auth/resume` | 公開 | 端末の鍵（ログインの応答の`rememberToken`）でログインし直す。期限切れ・未知の鍵は`401` |
 | `POST` | `/auth/logout` | ログイン必須 | セッション無効化 |
 | `POST` | `/auth/refresh` | ログイン必須 | セッションID更新 |
 | `GET` | `/auth/me` | ログイン必須 | 自分のアカウント情報（登録済みの身長 `heightCm` と目標体重 `targetWeightKg` を含む） |

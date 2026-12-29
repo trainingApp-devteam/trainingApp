@@ -212,6 +212,18 @@ Claudeコネクタの秘密のURLの鍵。1利用者につき1つ。
 | `created_at` | TIMESTAMP(6) NOT NULL |  | 発行日時 |
 | `last_used_at` | TIMESTAMP(6) NULL |  | Claudeから最後に呼ばれた日時 |
 
+### 4.11.1 `remember_tokens`（V26）
+
+ログインを保つための端末ごとの鍵。パスワードでログインするたびに1行。
+
+| カラム | 型・NULL | 制約 | 説明 |
+| --- | --- | --- | --- |
+| `id` | BIGINT NOT NULL | PK | ID |
+| `user_id` | BIGINT NOT NULL | FK users（利用者の削除で削除） | 所有者 |
+| `token_hash` | CHAR(64) NOT NULL | UNIQUE | 鍵のSHA-256（16進）。鍵そのものは保存しない |
+| `created_at` | TIMESTAMP(6) NOT NULL |  | 発行日時 |
+| `expires_at` | TIMESTAMP(6) NOT NULL |  | 期限（ログインから30日） |
+
 ### 4.12 `health_connections`（Google Healthとの連携、V22）
 
 | 列 | 型 | 制約 | 説明 |
@@ -261,7 +273,7 @@ Googleの画面から戻るときに、ログインのCookieが送られない�
 - トレーニング記録の個別削除では、所有者を検証したうえでセッション、種目項目、セットを同一トランザクションで削除する。
 - メニュー削除ではメニュー種目を同一トランザクションで削除する。
 - 参照された標準種目は物理削除せず、必要なら無効化する。記録済みの種目参照を壊さない。
-- アカウント削除（`DELETE /auth/me`）は、利用者の全データを外部キーの依存順に1トランザクションで削除する。順序は`set_records` → `session_exercises` → `training_sessions` → `routine_exercises` → `routines` → `body_measurements` → `exercise_calorie_estimates` → `invitations`（`requested_user_id`をNULLにする） → `connector_tokens` → `audit_events`（`actor_user_id`が本人のもの） → `users`。
+- アカウント削除（`DELETE /auth/me`）は、利用者の全データを外部キーの依存順に1トランザクションで削除する。順序は`set_records` → `session_exercises` → `training_sessions` → `routine_exercises` → `routines` → `body_measurements` → `exercise_calorie_estimates` → `invitations`（`requested_user_id`をNULLにする） → `connector_tokens` → `remember_tokens` → `audit_events`（`actor_user_id`が本人のもの） → `users`。
 - FKは意図しないカスケード削除を防ぐ設定のままにし、削除はアプリの順序で行う。利用者に紐づくテーブルを追加する場合は、この順序に加えて本節と業務機能設計書7.2を更新する。
 - 身体測定項目マスタは測定値から参照されている間は物理削除せず、`enabled=false`で新規入力を止める。
 
@@ -288,6 +300,7 @@ Googleの画面から戻るときに、ログインのCookieが送られない�
 - Backendの結合テストは、組み込みの実PostgreSQL（Docker不要）で実行する。本番（Neon）とメジャーバージョンが異なる場合があるため、バージョン固有の機能は使わない。開発プロファイル（H2のPostgreSQL互換モード）は動作確認用で、DB固有の挙動の検証には使わない。
 - マイグレーションの適用順、ロールバック可否、バックアップ要否をPRで説明する。
 - V16（Claudeコネクタの鍵`connector_tokens`の追加）を追加した。既存データは変更しない。
+- V26（端末の鍵`remember_tokens`の追加）を追加した。既存データは変更しない。
 - V17（標準種目「ストレッチ」の追加。部位「ストレッチ」、時間で記録、`exercise_calorie_rates`に2024 Adult Compendium 02101 Stretching, mild の2.3 METをRPE 1〜10に1行）を追加した。既存データは変更しない。
 - V21（標準種目「トランクローテーション」の追加。種目コード`trunk_rotation`、部位「腹」、回数で記録、`exercise_calorie_rates`に他の筋トレ種目と同じ係数（RPE 1〜6は3.5 MET、7〜10は6.0 MET、1回3秒。時間のセットも同じMET）を4行）を追加した。既存データは変更しない。
 

@@ -43,10 +43,36 @@ paths:
           description: Authenticated
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Account' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Account'
+                  - type: object
+                    properties:
+                      rememberToken: { type: string, description: Device key used by /auth/resume. Returned only here. }
         '401': { $ref: '#/components/responses/Error' }
         # 失敗が続いたユーザー名・接続元は、時間が過ぎるまで受け付けない。Retry-After（秒）を返す
         '429': { $ref: '#/components/responses/Error' }
+  /auth/resume:
+    post:
+      tags: [Authentication]
+      summary: Create a session from the device key, when the session cookie was lost
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Error' }
   /auth/logout:
     post:
       tags: [Authentication]
